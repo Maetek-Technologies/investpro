@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/images/logo.svg" alt="InvestPro" width="480"></p>
+
 # InvestPro
 
 A cross-platform desktop trading client for the **ClearStreet Trading API**, built with

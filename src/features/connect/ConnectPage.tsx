@@ -12,7 +12,7 @@ function BrandHeader() {
       <img src={logoUrl} alt="" width={28} height={28} className="h-7 w-7" />
       <span className="text-[20px] leading-none font-extrabold tracking-[-0.02em]">
         <span className="text-text">Invest</span>
-        <span className="text-accent-text">Pro</span>
+        <span className="text-brand">Pro</span>
       </span>
     </div>
   );

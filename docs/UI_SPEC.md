@@ -33,8 +33,9 @@ Create `src/styles/tokens.css` with exactly these variables, and import it once 
   --muted:     #95A0B0;  /* labels, meta, column headers */
 
   /* accent */
-  --accent:      #2F6BEA; /* primary button bg, logo tile */
+  --accent:      #2F6BEA; /* primary button bg */
   --accent-text: #7FB0FF; /* links, focus ring, accent text */
+  --brand:       #14D8FF; /* wordmark "Pro"; the logo's cyan */
   --accent-soft: #14223A; /* NEW / info badge bg */
   --chart-line:  #5B9BFF;
 
@@ -170,14 +171,18 @@ string-based formatter, or ask before adding a library).
 └──────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Logo**: 26 px rounded tile (`--accent`, radius 8/32 of size) with a white "IP"
-  monogram, then the wordmark "Invest" (`--text`) + "Pro" (`--accent-text`), Inter 800
-  17 px, tracking −0.02em. The SVG is in the canvas's Main board; copy it to
-  `src/assets/logo.svg`. App icons (all OSes) are generated from the same tile at
-  1024 px: `src-tauri/icons/source/icon.svg` (full bleed: Windows, Linux, tray) and
-  `icon-macos.svg` (824 px tile with a 100 px margin, for `icon.icns`). To regenerate,
-  run `pnpm tauri icon` on each source into a temporary folder. Copy the PNGs and
-  `icon.ico` from the first and `icon.icns` from the second into `src-tauri/icons/`.
+- **Logo**: the InvestPro mark at 26 px (`src/assets/logo.svg`: a slanted "iP" whose bowl
+  holds rising bars, topped by an upward arrow; cyan `#14D8FF` → green `#22C55E` gradient;
+  transparent, for dark surfaces), then the wordmark "Invest" (`--text`) + "Pro"
+  (`--brand`), Inter 800 17 px, tracking −0.02em. The same mark is `site/logo.svg`.
+  For documentation, use `docs/images/logo.svg` (or `logo.png`): mark + wordmark on a
+  dark rounded panel, so it reads on light and dark pages. App icons (all OSes) and the
+  website favicon (`site/favicon.svg`) put the mark on a navy tile (`#16213A` → `#0A0F1A`,
+  radius 22.5% of size). Sources at 1024 px: `src-tauri/icons/source/icon.svg` (full
+  bleed: Windows, Linux, tray) and `icon-macos.svg` (824 px tile with a 100 px margin,
+  for `icon.icns`). To regenerate, run `pnpm tauri icon` on each source into a temporary
+  folder. Copy the PNGs and `icon.ico` from the first and `icon.icns` from the second
+  into `src-tauri/icons/`.
 - **Account picker**: `<select>`; hidden when there's only one account. Label "Account"
   (visually hidden). Option text `Margin · ••••9816` (type from balances `margin_type`:
   `NONE` → "Cash", otherwise "Margin").

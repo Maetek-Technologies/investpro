@@ -71,6 +71,8 @@ const PAIRS: Pair[] = [
   ),
   // Accent text (links, active tab, info text) on surfaces.
   ...SURFACES.map((bg) => ({ fg: "accent-text", bg, level: "text" as const, where: "links" })),
+  // Wordmark "Pro" in the top bar and on the Connect / Unlock pages.
+  ...["bg", "s1"].map((bg) => ({ fg: "brand", bg, level: "text" as const, where: "wordmark" })),
   // Signal text in tables / tiles / forms (zebra rows, cards, page).
   ...["gain", "loss", "loss-text", "live"].flatMap((fg) =>
     ["bg", "s1", "s2", "row-alt", "bg-side"].map((bg) => ({
