@@ -1,0 +1,895 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>InvestPro User Guide</title>
+    <meta
+      name="description"
+      content="The InvestPro user guide: getting started, the safety model, Guided mode, the coach, Pro mode, settings, keyboard shortcuts and a glossary."
+    />
+    <meta name="color-scheme" content="dark" />
+    <meta name="theme-color" content="#0b0e13" />
+    <meta property="og:title" content="InvestPro User Guide" />
+    <meta
+      property="og:description"
+      content="Everything you need to use InvestPro: setup, safety, Guided and Pro mode, the coach, and more."
+    />
+    <meta property="og:type" content="website" />
+    <link rel="icon" href="logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <style>
+      /* Guide-page layout: a narrow reading column with a sticky table of contents.
+         Everything else comes from styles.css. */
+      .guide-hero {
+        padding: 64px 0 40px;
+        background:
+          radial-gradient(800px 400px at 80% -10%, var(--accent-soft), transparent 70%),
+          var(--bg);
+        border-bottom: 1px solid var(--line-soft);
+      }
+      .guide-hero h1 {
+        max-width: 24ch;
+      }
+      .guide-layout {
+        display: grid;
+        grid-template-columns: 240px minmax(0, 1fr);
+        gap: 48px;
+        align-items: start;
+        padding: 48px 0 80px;
+      }
+      @media (max-width: 900px) {
+        .guide-layout {
+          grid-template-columns: 1fr;
+        }
+        .guide-toc {
+          position: static;
+        }
+      }
+      .guide-toc {
+        position: sticky;
+        top: 84px;
+        font-size: 0.92rem;
+      }
+      .guide-toc h2 {
+        font-size: 0.8rem;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--muted);
+        margin-bottom: 12px;
+      }
+      .guide-toc ol {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 8px;
+      }
+      .guide-toc a {
+        color: var(--text-2);
+        text-decoration: none;
+      }
+      .guide-toc a:hover {
+        color: var(--text);
+      }
+      .guide-body {
+        max-width: 72ch;
+        min-width: 0;
+      }
+      .guide-body h2 {
+        margin-top: 2.2em;
+        padding-top: 0.4em;
+        border-top: 1px solid var(--line-soft);
+      }
+      .guide-body h2:first-of-type {
+        margin-top: 0;
+        border-top: 0;
+        padding-top: 0;
+      }
+      .guide-body h3 {
+        margin-top: 1.8em;
+      }
+      .guide-body p,
+      .guide-body li {
+        color: var(--text-2);
+      }
+      .guide-body strong {
+        color: var(--text);
+      }
+      .guide-body table {
+        border-collapse: collapse;
+        width: 100%;
+        margin: 1em 0;
+        font-size: 0.95rem;
+      }
+      .guide-body th,
+      .guide-body td {
+        text-align: left;
+        padding: 8px 12px;
+        border: 1px solid var(--line-soft);
+        color: var(--text-2);
+      }
+      .guide-body th {
+        background: var(--s1);
+        color: var(--text);
+        font-weight: 600;
+      }
+      .guide-body blockquote {
+        margin: 1.5em 0;
+        padding: 14px 18px;
+        border-left: 3px solid var(--accent);
+        background: var(--s1);
+        border-radius: 0 var(--r-md) var(--r-md) 0;
+        color: var(--text-2);
+      }
+      .guide-body blockquote p {
+        margin: 0;
+      }
+      .guide-intro .callout {
+        margin-top: 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+
+    <header class="topbar">
+      <div class="wrap topbar-inner">
+        <a class="brand" href="index.html" aria-label="InvestPro home">
+          <img src="logo.svg" alt="" width="28" height="28" />
+          <span>InvestPro</span>
+        </a>
+        <nav aria-label="Sections">
+          <ul class="nav">
+            <li><a href="index.html#modes">Modes</a></li>
+            <li><a href="index.html#features">Features</a></li>
+            <li><a href="index.html#safety">Safety</a></li>
+            <li><a href="index.html#download">Download</a></li>
+            <li><a href="guide.html" aria-current="page">Guide</a></li>
+            <li>
+              <a href="https://github.com/Maetek-Technologies/investpro">GitHub</a>
+            </li>
+          </ul>
+        </nav>
+      </div>
+    </header>
+
+    <main id="main">
+      <section class="guide-hero">
+        <div class="wrap">
+          <p class="eyebrow">User guide · InvestPro 0.2</p>
+          <h1>Everything you need to use InvestPro.</h1>
+          <p class="lede">
+            From connecting your account to placing your first guided trade. Written for people,
+            not engineers.
+          </p>
+        </div>
+      </section>
+
+      <div class="wrap guide-layout">
+        <nav class="guide-toc" aria-label="Guide contents">
+          <h2>Contents</h2>
+          <ol>
+            <li><a href="#welcome">Welcome</a></li>
+            <li><a href="#getting-started">1. Getting started</a></li>
+            <li><a href="#safety-tour">2. The safety tour</a></li>
+            <li><a href="#mode">3. Choosing your mode</a></li>
+            <li><a href="#guided">4. Guided mode</a></li>
+            <li><a href="#coach">5. The coach</a></li>
+            <li><a href="#pro">6. Pro mode</a></li>
+            <li><a href="#settings">7. Settings</a></li>
+            <li><a href="#shortcuts">8. Keyboard shortcuts</a></li>
+            <li><a href="#troubleshooting">9. When things go wrong</a></li>
+            <li><a href="#glossary">10. Glossary</a></li>
+          </ol>
+        </nav>
+
+        <article class="guide-body">
+          <section class="guide-intro" id="welcome">
+            <h2>Welcome</h2>
+            <p>
+              <strong>Your investments, on your desktop. Clear, calm, and built to protect your
+              money.</strong>
+            </p>
+            <p>
+              InvestPro is a free, open-source desktop app for trading with your ClearStreet
+              account — and it's the rare trading app that cares as much about how it feels to use
+              as what it can do.
+            </p>
+            <p>
+              <strong>Easy on the eyes, easy on the mind.</strong> A clean, dark interface designed
+              to be calm instead of loud. Numbers line up so you can read them at a glance, and
+              colors always mean the same thing: green for gains, red for losses, a gentle violet
+              whenever you're playing with practice money, teal for the AI coach, and amber
+              whenever something is live. Everything works with just your keyboard, and the app
+              runs fast and native on your computer — no web browser in sight.
+            </p>
+            <p>
+              <strong>Two ways to trade.</strong> <em>Pro mode</em> is the full toolkit for
+              experienced investors: live dashboards, stock and option chains, screeners,
+              watchlists, price alerts, professional charts, and an order desk that handles even
+              the most complex trades. <em>Guided mode</em> is for everyone else: answer a few
+              questions about yourself, get a simple plan, practice with pretend money at real
+              market prices, and make each trade step by step — the app checks your work and warns
+              you about common mistakes before you commit. An optional AI coach explains confusing
+              terms, reviews your trades, and gives you a monthly recap of your habits. It never
+              places a trade for you. Ever.
+            </p>
+            <p>
+              <strong>Safety built in, not bolted on.</strong> Real trading is always off when you
+              open the app. Every trade needs your explicit confirmation in a pop-up the app can't
+              fake or skip, and a record is saved before anything is sent. If your internet blips
+              mid-trade, InvestPro follows up until it knows exactly what happened — no mystery
+              orders, no duplicates. And your account key is locked away in your computer's own
+              secure storage, never shared, never shown, never logged.
+            </p>
+            <p>
+              <strong>Works on Mac, Windows, and Linux.</strong> Free, open source, no account
+              required, no subscription, no middleman.
+            </p>
+            <div class="callout callout-live" role="note">
+              <strong>InvestPro places real orders with real money.</strong> It is a tool, not
+              advice. You're responsible for every trade you make.
+            </div>
+          </section>
+
+          <section id="getting-started">
+            <h2>1. Getting started</h2>
+
+            <h3>Install and launch</h3>
+            <p>
+              InvestPro runs on macOS, Windows and Linux.
+              <a href="index.html#download">Download instructions</a> are on the home page. When
+              you first open it, you'll see the <strong>Connect</strong> screen.
+            </p>
+
+            <h3>Connect your ClearStreet account</h3>
+            <ol class="list">
+              <li>Copy the API key from your ClearStreet dashboard.</li>
+              <li>
+                Paste it into the <strong>API key</strong> field. InvestPro reads its expiry date
+                from the key and shows it to you.
+              </li>
+              <li>Press <strong>Connect</strong>.</li>
+            </ol>
+            <p>
+              Your key is stored in your computer's own secure storage (the macOS Keychain, Windows
+              Credential Manager, or the Linux Secret Service). It is never shown again, never
+              written to a file, and never sent anywhere except ClearStreet.
+            </p>
+            <p>
+              <strong>On Linux without a keychain:</strong> InvestPro saves your key in an
+              encrypted file instead and asks you to choose a passphrase (at least 10 characters).
+              You'll enter that passphrase each time InvestPro starts. After five wrong attempts,
+              there's a 30-second wait. If you ever forget the passphrase, "Forgot passphrase"
+              deletes the file and you can paste your key again.
+            </p>
+
+            <h3>The first-run experience</h3>
+            <ul class="list">
+              <li>
+                <strong>New installs</strong> start in <strong>Guided mode with practice
+                money</strong> and walk you through a short welcome (about 5 minutes): a few
+                questions about you, a simple plan, and a practice account.
+              </li>
+              <li>
+                <strong>Existing installs</strong> start in <strong>Pro mode</strong>. You can
+                switch modes any time from the chip in the top bar.
+              </li>
+            </ul>
+
+            <h3>The main window</h3>
+            <ul class="list">
+              <li>
+                <strong>Top bar</strong> — account picker, search (⌘K / Ctrl+K), market status
+                ("Market open · closes 16:00 ET"), the <strong>LIVE TRADING</strong> switch, the
+                red <strong>Cancel all</strong> button, and the ✦ button (Omni AI in Pro mode, the
+                Coach in Guided mode).
+              </li>
+              <li><strong>Side nav</strong> — your screens, in order.</li>
+              <li>
+                <strong>Status bar</strong> — connection health, how fresh each kind of data is
+                ("Quotes 2s ago"), and when your key expires. If data gets old, it turns amber and
+                says "stale".
+              </li>
+            </ul>
+          </section>
+
+          <section id="safety-tour">
+            <h2>2. The safety tour: how InvestPro protects you</h2>
+            <p>
+              The first time you connect, a four-step tour explains the safety model. You can
+              reopen it any time from <strong>Settings → Safety → Show safety tour</strong>. The
+              short version:
+            </p>
+            <ol class="steps">
+              <li>
+                <h3>Live trading starts off — every time</h3>
+                <p>
+                  While the top-bar switch reads LIVE TRADING OFF, nothing can be submitted: no new
+                  orders, no replaces, no option instructions. Turning it on needs a click on the
+                  switch and <em>Turn on</em> in a system dialog. Turning it off is one click. It
+                  also turns itself off when your key expires, is removed or locked, when you
+                  switch accounts or paste a new key, and when you close the window to the tray.
+                </p>
+              </li>
+              <li>
+                <h3>Every order is previewed first</h3>
+                <p>
+                  Press <em>Preview batch</em> and ClearStreet checks the orders; InvestPro shows
+                  the estimated cost or proceeds and your buying power after. Preview never sends
+                  anything. Only orders in a preview can be submitted, and a preview lasts 60
+                  seconds.
+                </p>
+              </li>
+              <li>
+                <h3>You confirm every action in a system dialog</h3>
+                <p>
+                  Submit, replace, cancel, cancel all and option instructions each open a dialog
+                  that lists exactly what will be sent. Nothing goes to ClearStreet until you press
+                  the confirm button. No keyboard shortcut can submit an order, turn on live
+                  trading, or cancel all. Order changes are never retried automatically — if
+                  ClearStreet's answer doesn't arrive, the order shows as UNKNOWN and you decide
+                  what to do next.
+                </p>
+              </li>
+              <li>
+                <h3>Cancel all is your kill switch</h3>
+                <p>
+                  The red <em>Cancel all (n)</em> button cancels every open order in the selected
+                  account. It works even when live trading is off (you still confirm first). Filled
+                  shares are not reversed.
+                </p>
+              </li>
+            </ol>
+          </section>
+
+          <section id="mode">
+            <h2>3. Choosing your mode</h2>
+            <p>
+              The chip in the top bar ("Guided" or "Pro") opens
+              <strong>Settings → Mode</strong>.
+            </p>
+            <ul class="list">
+              <li>
+                <strong>Guided mode</strong> is the simpler experience: a plan, practice money,
+                step-by-step trades, a journal, lessons, and the coach.
+              </li>
+              <li>
+                <strong>Pro mode</strong> is the full terminal. To switch to Pro from Guided, you
+                need an accepted plan and you must pass a short <strong>Pro mode check</strong> (a
+                few questions confirming you understand what real orders do).
+              </li>
+              <li>
+                <strong>Practice vs. real money</strong> is a separate choice inside Guided mode.
+                Switching to real money always asks in a system dialog.
+              </li>
+            </ul>
+          </section>
+
+          <section id="guided">
+            <h2>4. Guided mode</h2>
+            <p>
+              Guided mode's side nav: <strong>Today, Discover, Holdings, Trade, Journal,
+              Learn</strong>, then <strong>Practice</strong> (only with practice money) and
+              <strong>Settings</strong>.
+            </p>
+            <p>
+              While you're using practice money, a violet <strong>PRACTICE</strong> badge appears
+              everywhere and a violet line frames the screen, so practice never looks like real.
+              With real money, a <strong>REAL MONEY</strong> chip shows instead.
+            </p>
+
+            <h3>4.1 Your first run: welcome, questions, and your plan</h3>
+            <p>The welcome flow takes about 5 minutes and has four steps:</p>
+            <ol class="list">
+              <li>
+                <strong>Welcome</strong> — a short introduction.
+              </li>
+              <li>
+                <strong>About you</strong> — seven questions: what you're investing for, when you
+                might need the money, your experience, what you'd do in a 20% drop, whether
+                avoiding losses or growth matters more, emergency savings, and high-interest debt.
+                (If you have no emergency savings or carry credit-card debt, InvestPro gently notes
+                that many people handle those first — but you can continue.)
+              </li>
+              <li>
+                <strong>My plan</strong> — your plan, which Guided mode uses to check every trade.
+                You set a <strong>target mix</strong> (broad funds / single companies / cash,
+                adding up to 100%), <strong>limits</strong> (most in any one company, a hard
+                ceiling, and a cool-off threshold), a <strong>review frequency</strong>, and a
+                summary in your own words. Margin, short selling, options, day trading and OTC
+                stocks are kept off in Guided mode. The plan starts from a starter template (or a
+                coach draft, if the coach is on). You can accept it or save it as a draft; a draft
+                isn't used until you accept it.
+              </li>
+              <li>
+                <strong>Practice or real?</strong> — Practice is pre-selected and recommended.
+                Choose your practice amount (default $10,000, from $1,000 to $1,000,000).
+              </li>
+            </ol>
+            <p>
+              You can skip for now, but Today will keep showing a "Finish your plan" card until a
+              plan is accepted.
+            </p>
+
+            <h3>4.2 Today</h3>
+            <p>Your home screen. From top to bottom:</p>
+            <ul class="list">
+              <li>
+                <strong>Plan health</strong> — "You're on track", "Slightly off your plan", or
+                "Needs your attention", with plain-language reasons: drift from your target mix, a
+                position over its limit, a big move today, earnings soon, an unconfirmed order, or
+                an expiring key. A mix bar compares <em>Now</em> with <em>Your plan</em>.
+              </li>
+              <li>
+                <strong>Today's brief</strong> (coach) — a short daily summary of your holdings,
+                news and events.
+              </li>
+              <li>
+                <strong>Needs your attention</strong> — the same reasons as a list, each with a
+                <em>Review</em>, <em>Rebalance…</em> or <em>Open lesson</em> action.
+              </li>
+              <li>
+                <strong>Holdings</strong> — a plain-language table: what each holding <em>is</em>
+                ("Broad fund" or "Single company · sector"), its value, gain since you bought it,
+                and its share of your portfolio (with an "over limit" badge when it's above your
+                plan's limit).
+              </li>
+            </ul>
+
+            <h3>4.3 Discover</h3>
+            <p>
+              Ideas to look into, based on your plan — "Nothing here is a recommendation." Starter
+              ideas include core broad funds, dividend payers, large steady companies, and a search
+              for companies you already know.
+            </p>
+
+            <h3>4.4 Making a trade (step by step)</h3>
+            <p>
+              The trade flow has six steps, and the PRACTICE badge or REAL MONEY chip is always
+              visible:
+            </p>
+            <ol class="list">
+              <li>
+                <strong>What</strong> — search for a stock or fund (options and OTC aren't
+                available in Guided mode), and choose Buy or Sell.
+              </li>
+              <li>
+                <strong>Why</strong> (required) — pick your reason: "It's part of my core plan",
+                "I believe in the company long-term", "Rebalancing to my plan", and so on.
+                InvestPro adds gentle notes for risky reasons — for "Someone recommended it" it
+                reminds you to check how it fits your plan; for "It's going up fast" it warns
+                about chasing.
+              </li>
+              <li>
+                <strong>How much</strong> — enter dollars or shares. A live gauge shows how many
+                shares that is, what the position would be as a share of your portfolio (with your
+                limit and ceiling marked), and your cash left after. Orders that break your plan's
+                rules are blocked with an explanation.
+              </li>
+              <li>
+                <strong>How</strong> — InvestPro places a <em>protected</em> order by default: a
+                limit order a little above today's ask (or below the bid when selling), for today
+                only, so it won't fill at a worse price. You can change the order type, price, and
+                duration.
+              </li>
+              <li>
+                <strong>Coach check</strong> — "Before you decide": a list of facts, each with a
+                ✓, ⚠ or ✗ — plan limits, cash left, earnings soon, chasing a spike, panic
+                selling, possible wash sales, day trades, and the 30-second cool-off for large
+                orders. The coach adds a short note explaining them (or, if the coach is off, the
+                facts still apply).
+              </li>
+              <li>
+                <strong>Review and confirm</strong> — the trade in plain words, the estimate, and
+                whether it's practice or real money. Large orders get a 30-second countdown before
+                the send button works. Press <em>Send order…</em> and confirm in the system dialog
+                (real money).
+              </li>
+            </ol>
+
+            <h3>4.5 Practice</h3>
+            <p>"Pretend money, real prices. Nothing here is sent to ClearStreet."</p>
+            <ul class="list">
+              <li>Tiles for practice value, cash, gain since start, and trades made.</li>
+              <li>Open practice orders (cancel with one click — no dialog) and recent fills.</li>
+              <li>
+                <strong>Graduate to real money</strong> — a checklist: accept your plan, make 5
+                practice trades with a reason, do one rebalance, finish the basics lessons. It's a
+                suggestion, never a gate.
+              </li>
+              <li><strong>Reset practice account…</strong> to start over with a new amount.</li>
+            </ul>
+            <p class="fine">
+              Note: practice cash settles right away; real trades take a business day to settle.
+            </p>
+
+            <h3>4.6 Journal</h3>
+            <p>
+              "Why you made each trade, and what you learned." Every trade records your reason,
+              the checks shown at the time, and what happened next. Filter by All / Practice /
+              Real.
+            </p>
+
+            <h3>4.7 Learn</h3>
+            <p>
+              Eight short lessons (3–5 minutes each) in four groups: <strong>Basics</strong> (what
+              is a stock, what is an index fund, diversification), <strong>Placing orders</strong>
+              (limit vs market), <strong>Risk</strong> (earnings days, what drops feel like), and
+              <strong>Taxes basics</strong> (short vs long-term gains, wash sales). Each lesson
+              ends with a short quiz and a <em>Mark as done</em> button, and lessons are linked
+              from everywhere the idea comes up — glossary words, trade checks, and plan-health
+              reasons.
+            </p>
+          </section>
+
+          <section id="coach">
+            <h2>5. The coach</h2>
+            <p>
+              The coach is an optional AI assistant (powered by Claude, using <strong>your
+              own</strong> Anthropic API key). It explains, reviews and suggests —
+              <strong>it never places an order.</strong>
+            </p>
+
+            <h3>Setting it up</h3>
+            <p>
+              Open the coach (✦ in the top bar, or ⌘J / Ctrl+J) and press
+              <em>Set up the coach</em>. The consent screen lists <em>exactly</em> what is sent to
+              Anthropic (your plan, holdings, journal, prices, your questions) and what never is
+              (your API keys, your account number or name). Then paste your Anthropic key — it must
+              be for a <strong>single workspace</strong>, not your whole organization — and set a
+              <strong>monthly limit</strong> ($1–$100, default $10). The coach stops for the rest
+              of the month when it reaches the limit.
+            </p>
+
+            <h3>What it can do</h3>
+            <ul class="list">
+              <li>
+                <strong>Answer questions</strong> about your screen — suggested questions appear
+                as chips on every screen ("Am I on track with my plan?", "What does this company
+                do?").
+              </li>
+              <li>
+                <strong>Explain terms and companies</strong>, with citations and links back to
+                lessons.
+              </li>
+              <li><strong>Write a daily brief</strong> on Today, and a monthly review of your habits.</li>
+              <li><strong>Note your trades</strong> — a short explanation of the checks shown before you decide.</li>
+              <li>
+                <strong>Turn words into tools</strong> — describe an alert ("tell me if Apple drops
+                below $180") or a search, and it fills in the form for you to review.
+              </li>
+              <li>
+                <strong>Suggest rebalances</strong> — as a batch you preview and confirm yourself,
+                through the same safety gates as any other trade.
+              </li>
+            </ul>
+            <p>
+              Every suggestion card carries the note: <em>"The coach only suggests. Nothing happens
+              until you review and confirm."</em> Every answer carries a disclaimer: the coach is
+              educational, not investment advice, and it can be wrong.
+            </p>
+            <p>
+              A spend meter in the dock footer shows "This month: $X of $Y". You can change the
+              limit, the model per task, or turn the coach off entirely in
+              <strong>Settings → Coach</strong>.
+            </p>
+          </section>
+
+          <section id="pro">
+            <h2>6. Pro mode</h2>
+            <p>
+              Pro mode's side nav: <strong>Portfolio, Orders, Markets, Watchlists, Screeners,
+              Options, Research, Alerts</strong>, then <strong>Settings</strong>.
+            </p>
+
+            <h3>6.1 Portfolio</h3>
+            <p>
+              Your dashboard: four tiles (net liquidation, day P&amp;L, buying power, margin
+              used), an <strong>Exposure</strong> section (gross, net, long and short), a
+              portfolio history chart (1D / 1W / 1M / YTD), and your positions table. The right
+              rail shows a watchlist and your recent fills. Click any position to open its
+              instrument page.
+            </p>
+
+            <h3>6.2 Markets</h3>
+            <p>
+              A read-only overview: market hours and sessions (New York time), index ETF tiles
+              (SPY, QQQ, DIA, IWM), the US economic calendar for the next 7 days, and top
+              headlines.
+            </p>
+
+            <h3>6.3 Placing orders</h3>
+            <p>
+              The <strong>Orders</strong> screen has the order ticket on the left and the batch
+              preview and order lists on the right.
+            </p>
+            <ol class="list">
+              <li>
+                <strong>Fill in the ticket</strong>: symbol (with a live quote strip), Buy/Sell,
+                quantity, order type (Limit, Market, Stop, Stop limit, Trailing stop, Trailing
+                stop limit), the fields that type needs, time in force (Day, Good till cancel, and
+                more), and strategy (SOR, VWAP, TWAP, DMA). Invalid combinations are disabled with
+                a tooltip, not hidden.
+              </li>
+              <li>
+                <strong>Shorts are checked for you.</strong> If a sell would open a short, an
+                amber callout says so; if you hold shares, the sell is split into a closing leg
+                and an opening leg, with borrow rate and Rule 201 notes. Blocked shorts (hard to
+                borrow, not shortable, cash account) explain why, and writing options isn't
+                supported.
+              </li>
+              <li>
+                <strong>Add to batch</strong> (up to 50 orders) and press <em>Preview batch</em>.
+                Each order shows READY or REJECTED with the reason. The estimate assumes a full
+                fill at the limit price — it's not a guarantee.
+              </li>
+              <li>
+                <strong>Turn on live trading</strong> (top bar), then <em>Submit</em>. A system
+                dialog lists every order, the account, and the estimate. Press the confirm button
+                to send; anything else sends nothing.
+              </li>
+            </ol>
+            <p>
+              <strong>Order lists</strong> have three tabs: Open, Fills today, All orders. From an
+              open order you can <strong>Replace</strong> (preview the change, then confirm in a
+              system dialog) or <strong>Cancel</strong>.
+            </p>
+            <p>
+              <strong>UNKNOWN orders.</strong> If a submit's result never arrived, the order shows
+              as <em>UNKNOWN · CHECKING</em> or <em>UNKNOWN · NOT FOUND</em> (amber). InvestPro
+              looks it up by its client ID automatically and never resubmits on its own. You can
+              <em>Check now</em>, <em>Dismiss</em>, or <em>Send again…</em> (which builds a fresh
+              preview with a new client ID — nothing is sent until you submit it like any batch).
+            </p>
+            <p>
+              <strong>Cancel all (n)</strong> in the top bar cancels every open order after one
+              confirmation. It works even with live trading off.
+            </p>
+
+            <h3>6.4 Instruments, watchlists and screeners</h3>
+            <ul class="list">
+              <li>
+                <strong>Instrument page</strong> — quote, badges (easy to borrow, marginable,
+                fractionable), Buy / Sell buttons, chart, option chain, and tabs for overview,
+                news and events.
+              </li>
+              <li>
+                <strong>Watchlists</strong> — create lists, add symbols, see live quotes, and
+                trade straight from a row.
+              </li>
+              <li>
+                <strong>Screeners</strong> — build filters (field, operator, value), run them,
+                sort results, save screeners, and send results to a watchlist.
+              </li>
+            </ul>
+
+            <h3>6.5 Options</h3>
+            <ul class="list">
+              <li>
+                <strong>Option chains</strong> — expiry tabs, calls and puts around the strikes,
+                with bid, ask, last, IV, delta and open interest. Click a price to load the
+                ticket.
+              </li>
+              <li>
+                <strong>The Options screen</strong> — find an underlying, see contracts
+                <strong>expiring in the next 7 days</strong> (with ITM / near-the-money flags),
+                all your option positions, and your option instructions.
+              </li>
+              <li>
+                <strong>Option instructions</strong> — for held long contracts, an
+                <em>Instruction…</em> button opens a dialog: Exercise / Do not exercise / Contrary
+                exercise, and a quantity. It goes through the same native confirmation, and
+                results are kept in the Instructions list on the Orders page.
+              </li>
+            </ul>
+
+            <h3>6.6 Research</h3>
+            <p>
+              Per-symbol research: fundamentals, income statement, balance sheet, cash flow,
+              analyst consensus and price targets, earnings call transcripts, corporate events
+              (earnings, dividends, splits, IPOs), and news. News headlines open in your system
+              browser.
+            </p>
+
+            <h3>6.7 Alerts</h3>
+            <p>
+              Create rules like "price above 215.00", "moves 5% from previous close", or "position
+              P&amp;L below −$500". Fired alerts raise a desktop notification and highlight the
+              row. Note: alerts are only checked while InvestPro is running — turn on
+              <strong>tray mode</strong> in Settings to keep them running in the background.
+            </p>
+
+            <h3>6.8 Omni AI</h3>
+            <p>
+              The ✦ button opens <strong>Omni</strong>, ClearStreet's own AI chat. It can suggest
+              orders, changes and cancels, open charts and screeners — but it only <em>fills in
+              the forms</em>. "Omni only fills in the form. Nothing is sent without your preview
+              and system confirmation." Omni needs a one-time consent screen before it can read
+              your account data; you can turn it off in Settings.
+            </p>
+
+            <h3>6.9 Chart window</h3>
+            <p>
+              <strong>Open chart</strong> on an instrument opens a separate window with the
+              TradingView Advanced Chart. It's for display only — order prices always come from
+              ClearStreet, and chart data may differ from ClearStreet prices.
+            </p>
+          </section>
+
+          <section id="settings">
+            <h2>7. Settings</h2>
+            <p>
+              Cards in order: <strong>Safety</strong> (reopen the safety tour),
+              <strong>Mode</strong> (Guided/Pro, practice/real), <strong>Account</strong>
+              (connected account, replace or delete your key), <strong>Trading</strong> (row
+              density, default order type and time in force), <strong>Polling</strong> (read-only
+              update intervals), <strong>Notifications</strong> (alert notifications,
+              option-expiry reminders, tray mode), <strong>Coach</strong> (Guided only: status,
+              spend, monthly limit, models, key), <strong>Omni</strong>, <strong>Updates</strong>,
+              and <strong>About</strong> (version, build, logs folder).
+            </p>
+            <ul class="list">
+              <li>
+                <strong>Replacing or disconnecting your key turns live trading off.</strong>
+                Disconnect deletes the saved key after you confirm.
+              </li>
+              <li>
+                <strong>Updates</strong>: release builds check quietly once at launch. Installing
+                always asks in a system dialog, turns live trading off, and waits until no order
+                is being sent.
+              </li>
+              <li>
+                <strong>Logs</strong> (About → Open logs folder) cover the last 7 days and never
+                include your API key.
+              </li>
+            </ul>
+          </section>
+
+          <section id="shortcuts">
+            <h2>8. Keyboard shortcuts</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Keys</th>
+                  <th scope="col">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td>⌘K / Ctrl+K</td>
+                  <td>Focus search</td>
+                </tr>
+                <tr>
+                  <td>⌘1…⌘8 / Ctrl+1…8</td>
+                  <td>Side nav items, in order</td>
+                </tr>
+                <tr>
+                  <td>⌘J / Ctrl+J</td>
+                  <td>Toggle Omni (Pro) / the coach (Guided)</td>
+                </tr>
+                <tr>
+                  <td>B / S (on an instrument page, outside a text field)</td>
+                  <td>Open the ticket as Buy / Sell</td>
+                </tr>
+                <tr>
+                  <td>⌘Enter / Ctrl+Enter (in the ticket)</td>
+                  <td>Preview batch</td>
+                </tr>
+                <tr>
+                  <td>Esc</td>
+                  <td>Close a popover, dock, or dialog</td>
+                </tr>
+              </tbody>
+            </table>
+            <p>
+              There is deliberately <strong>no shortcut</strong> that submits an order, turns on
+              live trading, or cancels all.
+            </p>
+          </section>
+
+          <section id="troubleshooting">
+            <h2>9. When things go wrong</h2>
+            <ul class="list">
+              <li>
+                <strong>"Key expired or revoked."</strong> Live updates pause and live trading
+                turns off. Paste a new key from the banner or Settings.
+              </li>
+              <li>
+                <strong>"Can't reach ClearStreet. Retrying…"</strong> A network problem;
+                InvestPro keeps trying.
+              </li>
+              <li>
+                <strong>"ClearStreet is rate limiting requests."</strong> Updates slow down
+                automatically. Order changes during a rate-limit pause are refused with "Nothing
+                was sent" — they never go out late.
+              </li>
+              <li>
+                <strong>An order shows UNKNOWN.</strong> See
+                <a href="#pro">Placing orders</a> above. InvestPro never resubmits on its own;
+                check the order list before acting on it again.
+              </li>
+              <li>
+                <strong>Errors show a request ID.</strong> If you report a problem, include the
+                request ID shown under the error — it's in the log files (Settings → About → Open
+                logs folder).
+              </li>
+              <li>
+                <strong>Something looks like a bug?</strong> "Something went wrong inside
+                InvestPro. This is a bug; please report it." — please do, on the project's
+                <a href="https://github.com/Maetek-Technologies/investpro/issues">GitHub
+                repository</a>.
+              </li>
+            </ul>
+          </section>
+
+          <section id="glossary">
+            <h2>10. Glossary</h2>
+            <p>
+              Terms with a dotted underline in Guided mode are glossary chips — hover or focus
+              them for a plain-language definition, and "Read more" where a lesson covers the
+              idea.
+            </p>
+            <ul class="list">
+              <li>
+                <strong>Broad fund</strong> — an investment that holds hundreds of companies in
+                one. Also called an index fund or ETF.
+              </li>
+              <li>
+                <strong>Diversification</strong> — spreading your money out so one company's bad
+                year doesn't sink you.
+              </li>
+              <li>
+                <strong>Limit order</strong> — an order that only fills at your price or better.
+              </li>
+              <li>
+                <strong>Market order</strong> — an order that fills immediately at the current
+                price.
+              </li>
+              <li>
+                <strong>Wash sale</strong> — selling at a loss and buying the same thing back
+                within 30 days, which can affect your taxes.
+              </li>
+              <li>
+                <strong>Day trade</strong> — buying and selling the same thing on the same day.
+              </li>
+              <li>
+                <strong>Short selling</strong> — selling something you don't own, hoping to buy it
+                back cheaper. (Not available in Guided mode.)
+              </li>
+              <li>
+                <strong>ITM (in the money)</strong> — for an option, the underlying's price is
+                past the strike.
+              </li>
+            </ul>
+          </section>
+
+          <div class="cta">
+            <a class="btn btn-primary" href="index.html#download">Download InvestPro</a>
+            <a class="btn" href="index.html">Back to the home page</a>
+          </div>
+        </article>
+      </div>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap">
+        <p>
+          © 2026 Maetek Technologies. InvestPro is licensed under the
+          <a href="https://github.com/Maetek-Technologies/investpro/blob/main/LICENSE"
+            >Apache License 2.0</a
+          >. It is provided as is, without warranties of any kind, and is not financial advice. You
+          are responsible for every order you place with it.
+        </p>
+        <p>
+          <a href="index.html">Home</a> ·
+          <a href="https://github.com/Maetek-Technologies/investpro">Source code</a> ·
+          <a href="https://github.com/Maetek-Technologies/investpro/blob/main/CHANGELOG.md"
+            >Changelog</a
+          >
+        </p>
+      </div>
+    </footer>
+  </body>
+</html>
