@@ -4,6 +4,17 @@ All notable changes to InvestPro. Versions follow [Semantic Versioning](https://
 the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` is
 always the same (see `docs/RELEASING.md`).
 
+## 0.2.2 (2026-12-13)
+
+A new look for InvestPro.
+
+### Changed
+
+- New logo and app icon: a slanted "iP" with rising bars and an upward arrow, in cyan and
+  green. It replaces the blue "IP" tile in the app icon (macOS, Windows, tray), the top
+  bar, the Connect and Unlock screens, and on the website. "Pro" in the wordmark is now
+  the logo's cyan.
+
 ## 0.2.1 (2026-12-11)
 
 InvestPro now belongs to Maetek Technologies and is licensed under the Apache License 2.0.
