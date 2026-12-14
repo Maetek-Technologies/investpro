@@ -18,8 +18,9 @@
   --muted: #95a0b0; /* labels, meta, column headers */
 
   /* accent */
-  --accent: #2f6bea; /* primary button bg, logo tile */
+  --accent: #2f6bea; /* primary button bg */
   --accent-text: #7fb0ff; /* links, focus ring, accent text */
+  --brand: #14d8ff; /* wordmark "Pro"; the logo's cyan (UI_SPEC §4) */
   --accent-soft: #14223a; /* NEW / info badge bg */
   --chart-line: #5b9bff;
 

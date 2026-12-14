@@ -19,6 +19,7 @@
   --color-accent: var(--accent);
   --color-accent-text: var(--accent-text);
   --color-accent-soft: var(--accent-soft);
+  --color-brand: var(--brand);
   --color-chart-line: var(--chart-line);
   --color-omni-bubble: var(--omni-bubble);
   --color-omni-card: var(--omni-card);

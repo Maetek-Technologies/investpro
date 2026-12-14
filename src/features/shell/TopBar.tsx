@@ -69,7 +69,7 @@ export function TopBar() {
           <img src={logoUrl} alt="" width={26} height={26} className="h-[26px] w-[26px]" />
           <span className="text-[17px] leading-none font-extrabold tracking-[-0.02em]">
             <span className="text-text">Invest</span>
-            <span className="text-accent-text">Pro</span>
+            <span className="text-brand">Pro</span>
           </span>
         </div>
 
