@@ -1,6 +1,6 @@
 # InvestPro User Guide
 
-*For InvestPro 0.2.x — macOS, Windows and Linux.*
+_For InvestPro 0.2.x — macOS, Windows and Linux._
 
 ---
 
@@ -12,13 +12,13 @@ InvestPro is a free, open-source desktop app for trading with your ClearStreet a
 
 **Easy on the eyes, easy on the mind.** A clean, dark interface designed to be calm instead of loud. Numbers line up so you can read them at a glance, and colors always mean the same thing: green for gains, red for losses, a gentle violet whenever you're playing with practice money, teal for the AI coach, and amber whenever something is live. Everything works with just your keyboard, and the app runs fast and native on your computer — no web browser in sight.
 
-**Two ways to trade.** *Pro mode* is the full toolkit for experienced investors: live dashboards, stock and option chains, screeners, watchlists, price alerts, professional charts, and an order desk that handles even the most complex trades. *Guided mode* is for everyone else: answer a few questions about yourself, get a simple plan, practice with pretend money at real market prices, and make each trade step by step — the app checks your work and warns you about common mistakes before you commit. An optional AI coach explains confusing terms, reviews your trades, and gives you a monthly recap of your habits. It never places a trade for you. Ever.
+**Two ways to trade.** _Pro mode_ is the full toolkit for experienced investors: live dashboards, stock and option chains, screeners, watchlists, price alerts, professional charts, and an order desk that handles even the most complex trades. _Guided mode_ is for everyone else: answer a few questions about yourself, get a simple plan, practice with pretend money at real market prices, and make each trade step by step — the app checks your work and warns you about common mistakes before you commit. An optional AI coach explains confusing terms, reviews your trades, and gives you a monthly recap of your habits. It never places a trade for you. Ever.
 
 **Safety built in, not bolted on.** Real trading is always off when you open the app. Every trade needs your explicit confirmation in a pop-up the app can't fake or skip, and a record is saved before anything is sent. If your internet blips mid-trade, InvestPro follows up until it knows exactly what happened — no mystery orders, no duplicates. And your account key is locked away in your computer's own secure storage, never shared, never shown, never logged.
 
 **Works on Mac, Windows, and Linux.** Free, open source, no account required, no subscription, no middleman.
 
-> *InvestPro is a tool, not advice. You're responsible for every trade you make.*
+> _InvestPro is a tool, not advice. You're responsible for every trade you make._
 
 ---
 
@@ -85,8 +85,8 @@ key again.
 The first time you connect, a four-step tour explains the safety model. You can reopen it
 any time from **Settings → Safety → Show safety tour**. The short version:
 
-1. **Live trading starts off — every time.** While the top-bar switch reads *LIVE TRADING
-   OFF*, nothing can be submitted: no new orders, no replaces, no option instructions.
+1. **Live trading starts off — every time.** While the top-bar switch reads _LIVE TRADING
+   OFF_, nothing can be submitted: no new orders, no replaces, no option instructions.
    You can still look around and preview. Turning it on needs a click on the switch and
    **Turn on** in a system dialog. Turning it off is one click, no confirmation. It also
    turns itself off when your key expires, is removed or locked, when you switch accounts
@@ -153,6 +153,7 @@ The welcome flow takes about 5 minutes and has four steps:
 
    The plan starts from a starter template (or a coach draft, if the coach is on). You can
    **Accept plan** or **Save as draft**; a draft isn't used until you accept it.
+
 4. **Practice or real?** — Practice is pre-selected and recommended. Choose your practice
    amount (default $10,000, from $1,000 to $1,000,000).
 
@@ -166,11 +167,11 @@ Your home screen. From top to bottom:
 - **Plan health** — "You're on track", "Slightly off your plan", or "Needs your
   attention", with plain-language reasons: drift from your target mix, a position over
   its limit, a big move today, earnings soon, an unconfirmed order, or an expiring key.
-  A mix bar compares *Now* with *Your plan*.
+  A mix bar compares _Now_ with _Your plan_.
 - **Today's brief** (coach) — a short daily summary of your holdings, news and events.
 - **Needs your attention** — the same reasons as a list, each with a **Review**,
   **Rebalance…** or **Open lesson** action.
-- **Holdings** — a plain-language table: what each holding *is* ("Broad fund" or "Single
+- **Holdings** — a plain-language table: what each holding _is_ ("Broad fund" or "Single
   company · sector"), its value, gain since you bought it, and its share of your
   portfolio (with an "over limit" badge when it's above your plan's limit).
 
@@ -194,7 +195,7 @@ The trade flow has six steps, and the PRACTICE badge or REAL MONEY chip is alway
    what the position would be as a share of your portfolio (with your limit and ceiling
    marked), and your cash left after. Orders that break your plan's rules are blocked
    with an explanation.
-4. **How** — InvestPro places a *protected* order by default: a limit order a little
+4. **How** — InvestPro places a _protected_ order by default: a limit order a little
    above today's ask (or below the bid when selling), for today only, so it won't fill
    at a worse price. You can change the order type, price, and duration.
 5. **Coach check** — "Before you decide": a list of facts, each with a ✓, ⚠ or ✗ —
@@ -241,7 +242,7 @@ API key). It explains, reviews and suggests — **it never places an order.**
 ### Setting it up
 
 Open the coach (✦ in the top bar, or ⌘J / Ctrl+J) and press **Set up the coach**. The
-consent screen lists *exactly* what is sent to Anthropic (your plan, holdings, journal,
+consent screen lists _exactly_ what is sent to Anthropic (your plan, holdings, journal,
 prices, your questions) and what never is (your API keys, your account number or name).
 Then paste your Anthropic key — it must be for a **single workspace**, not your whole
 organization — and set a **monthly limit** ($1–$100, default $10). The coach stops for
@@ -259,8 +260,8 @@ the rest of the month when it reaches the limit.
 - **Suggest rebalances** — as a batch you preview and confirm yourself, through the same
   safety gates as any other trade.
 
-Every suggestion card carries the note: *"The coach only suggests. Nothing happens until
-you review and confirm."* Every answer carries a disclaimer: the coach is educational,
+Every suggestion card carries the note: _"The coach only suggests. Nothing happens until
+you review and confirm."_ Every answer carries a disclaimer: the coach is educational,
 not investment advice, and it can be wrong.
 
 A spend meter in the dock footer shows "This month: $X of $Y". You can change the limit,
@@ -309,7 +310,7 @@ lists on the right.
 can **Replace** (preview the change, then confirm in a system dialog) or **Cancel**.
 
 **UNKNOWN orders.** If a submit's result never arrived, the order shows as
-*UNKNOWN · CHECKING* or *UNKNOWN · NOT FOUND* (amber). InvestPro looks it up by its
+_UNKNOWN · CHECKING_ or _UNKNOWN · NOT FOUND_ (amber). InvestPro looks it up by its
 client ID automatically and never resubmits on its own. You can **Check now**,
 **Dismiss**, or **Send again…** (which builds a fresh preview with a new client ID —
 nothing is sent until you submit it like any batch).
@@ -354,7 +355,7 @@ keep them running in the background.
 ### 6.8 Omni AI
 
 The ✦ button opens **Omni**, ClearStreet's own AI chat. It can suggest orders, changes
-and cancels, open charts and screeners — but it only *fills in the forms*. "Omni only
+and cancels, open charts and screeners — but it only _fills in the forms_. "Omni only
 fills in the form. Nothing is sent without your preview and system confirmation." Omni
 needs a one-time consent screen before it can read your account data; you can turn it off
 in Settings.
@@ -387,14 +388,14 @@ default order type and time in force), **Polling** (read-only update intervals),
 
 ## 8. Keyboard shortcuts
 
-| Keys | Action |
-|---|---|
-| ⌘K / Ctrl+K | Focus search |
-| ⌘1…⌘8 / Ctrl+1…8 | Side nav items, in order |
-| ⌘J / Ctrl+J | Toggle Omni (Pro) / the coach (Guided) |
-| B / S (on an instrument page, outside a text field) | Open the ticket as Buy / Sell |
-| ⌘Enter / Ctrl+Enter (in the ticket) | Preview batch |
-| Esc | Close a popover, dock, or dialog |
+| Keys                                                | Action                                 |
+| --------------------------------------------------- | -------------------------------------- |
+| ⌘K / Ctrl+K                                         | Focus search                           |
+| ⌘1…⌘8 / Ctrl+1…8                                    | Side nav items, in order               |
+| ⌘J / Ctrl+J                                         | Toggle Omni (Pro) / the coach (Guided) |
+| B / S (on an instrument page, outside a text field) | Open the ticket as Buy / Sell          |
+| ⌘Enter / Ctrl+Enter (in the ticket)                 | Preview batch                          |
+| Esc                                                 | Close a popover, dock, or dialog       |
 
 There is deliberately **no shortcut** that submits an order, turns on live trading, or
 cancels all.
@@ -438,5 +439,5 @@ for a plain-language definition, and "Read more" where a lesson covers the idea.
 
 ---
 
-*InvestPro is free and open source (Apache 2.0). It is a tool, not advice — you're
-responsible for every trade you make.*
+_InvestPro is free and open source (Apache 2.0). It is a tool, not advice — you're
+responsible for every trade you make._
