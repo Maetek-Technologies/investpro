@@ -163,6 +163,8 @@ Prism can't remember orders or simulate timeouts, so a tiny Node server (built-i
   `POST /v1/screener` evaluates filters/sorts/columns and pages; saved screeners are
   stateful (seeded with "Over $10B") until reset. Done-when check: run the saved screener,
   "Send to watchlist…" → Core adds GME and skips AAPL, XLE, TSLA. See `mock/README.md`.
+  A `logo_url` column (first by default) points at `GET /__mock/logos/{SYMBOL}.svg`, a
+  small SVG letter badge served by the mock (PROH has no logo, to show the placeholder).
 
 - **Markets** (`mock/markets.mjs`, P8-01): index ETFs SPY/QQQ/DIA/IWM (instrument by id or
   symbol + snapshot; not in lists, search or the screener universe), US economic events

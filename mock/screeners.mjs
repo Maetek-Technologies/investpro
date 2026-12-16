@@ -76,6 +76,30 @@ const PROFILES = {
   },
 };
 
+/** Where the mock serves logos. The mock build of the app loads them from its own origin. */
+const MOCK_ORIGIN = "http://localhost:4011";
+
+/** Logo URL for a seed symbol (PROH has none, to show the placeholder). */
+export function mockLogoUrl(symbol) {
+  if (typeof symbol !== "string" || symbol === "PROH") return null;
+  return `${MOCK_ORIGIN}/__mock/logos/${encodeURIComponent(symbol)}.svg`;
+}
+
+const LOGO_COLOURS = ["#3b82f6", "#10b981", "#f59e0b", "#8b5cf6", "#ef4444", "#0ea5e9"];
+
+/** A small SVG badge with the symbol's first letter; null for a bad name. */
+export function mockLogoSvg(symbol) {
+  if (!/^[A-Z]{1,8}$/.test(symbol)) return null;
+  let h = 0;
+  for (const ch of symbol) h = (h * 31 + ch.charCodeAt(0)) % LOGO_COLOURS.length;
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
+    `<rect width="32" height="32" rx="6" fill="${LOGO_COLOURS[h]}"/>` +
+    `<text x="16" y="22" font-family="sans-serif" font-size="16" font-weight="700" ` +
+    `text-anchor="middle" fill="#fff">${symbol[0]}</text></svg>`
+  );
+}
+
 const OPERATORS = {
   DECIMAL: [
     "LESS_THAN",
@@ -198,6 +222,7 @@ const FIELDS = [
   ["symbol", "Symbol", "Trading symbol", 0, (i) => i.symbol],
   ["name", "Name", "Company or fund name", 0, (i) => i.name ?? null],
   ["sector", "Sector", "GICS sector", 0, (_i, _s, p) => p.sector ?? null],
+  ["logo_url", "Logo", "Company logo image URL", 0, (i) => mockLogoUrl(i.symbol)],
   ["price", "Price", "Last trade price", 1, (_i, s) => s?.last_trade?.price ?? null],
   [
     "volume",
@@ -248,6 +273,7 @@ const FIELDS = [
 ];
 
 const DEFAULT_RESPONSE_FIELDS = [
+  "logo_url",
   "symbol",
   "name",
   "price",

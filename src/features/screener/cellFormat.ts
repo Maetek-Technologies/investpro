@@ -48,3 +48,14 @@ export function columnKey(col: { field: ScreenerColumn["field"] }): string {
   const f = col.field;
   return `${f.name}|${f.period ?? ""}|${f.lookback ?? ""}`;
 }
+
+/** Same rule as Rust's `logos::is_logo_field`: these columns hold an image URL. */
+export function isLogoField(name: string): boolean {
+  const n = name.toLowerCase();
+  return n.includes("logo") || n.includes("image") || n.includes("icon");
+}
+
+/** True for a results column that holds logo images. */
+export function isLogoColumn(col: { field: ScreenerColumn["field"] }): boolean {
+  return isLogoField(col.field.name);
+}

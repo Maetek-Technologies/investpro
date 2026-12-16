@@ -476,11 +476,24 @@ Not drawn on the canvas; build them from the same components:
   - Errors under the row: "Choose a field.", "Enter a value.", "Enter a number.", "Enter a
     whole number.", "Enter a date (YYYY-MM-DD)." (checked on Run; Rust's `filters.<i>`
     messages land on the same row).
-  - "Add filter", "Run" (primary; "Running…"). "Sorted by {Field}, ascending|descending"
-    when a sort is set. Clicking a results header sorts by it (DESC first, then toggles)
-    and re-runs.
-  - Results: columns in response order (the `instrument_id` column hidden), header = the
-    column's `name`. Cells: `CURR_USD` → `$` money, compact from a million ("$3.15T",
+  - "Sort by" select ("No sort" + catalog fields, logo fields left out) and "Order" select
+    ("Descending (largest first)" / "Ascending (smallest first)"; disabled with No sort),
+    above "Add filter", "Run" (primary; "Running…"). The sort is used on the next Run and
+    saved with the screener; a new screener starts with Market Cap, descending (when the
+    catalog has `market_cap`). Clicking a results header sets the sort to it (DESC first,
+    then toggles) and re-runs. Header arrows show the sort the rows on screen were run with.
+  - The builder card is collapsible (added 2026-12-15): its title is a disclosure button
+    (triangle, `aria-expanded`). It collapses after a Run that returns rows (not after an
+    empty result) and shows "{n} filter(s) · Sorted by {Field}, ascending|descending" (or
+    "No filters" / "Not sorted") next to the title. It stays open while the name form,
+    a row error or a save error is showing. "Add filter" in the empty results opens it.
+  - Results: a checkbox column first ("Select all loaded results" in the header, indeterminate
+    when some are checked; "Select {SYM}" per row, disabled without an instrument id;
+    clicking it never opens the instrument; a new run clears the checks). Then logo
+    columns (field name containing `logo`, `image` or `icon`): a 20 px image from
+    `fetch_logo`, a neutral `--s3` square while loading or without a logo, header text
+    visually hidden, not sortable. Then the other columns in response order (the
+    `instrument_id` column hidden), header = the column's `name`. Cells: `CURR_USD` → `$` money, compact from a million ("$3.15T",
     "$45.00B"); `PERCENT` → `fmtPctRaw` ("+2.35%"); `INTEGER` → grouped ("4,321", compact
     from a million); `DECIMAL` → `fmtPrice`/compact; `ANALYST_RATING` → "Strong buy"; others
     as given; missing "—". Symbols mono, `white-space: pre`. Row click (Enter/Space) →
@@ -500,12 +513,15 @@ Not drawn on the canvas; build them from the same components:
     offered, unoffered period, wrong value count, number literal, unknown option key, bad
     sort/column) are dropped and listed in an amber callout "Some parts couldn't be loaded
     and were left out:". Saved screeners use the same loader.
-  - "Send to watchlist…" (results header, toggles an inline panel): Watchlist select →
+  - "Send to watchlist…" ("Send {n} to watchlist…" while rows are checked; results header,
+    toggles an inline panel). With rows checked only those are sent ("Adds the n result(s)
+    you checked."); with none, every loaded row ("Tip: check rows in the results to send
+    only those."). Watchlist select →
     "Add n symbols" ("Adding i of n…") → summary callout "Added a symbols to {name}. Skipped
     s already in it. Couldn't add f." with a list of failures. Adds by instrument UUID, one
     at a time via `get_watchlist` + `add_watchlist_item`; symbols already in the watchlist
     (or duplicated in the results, or answered 409) are skipped; a network/401/429 error
-    stops and reports "n not tried.". With more pages: "Only the n loaded results are added
+    stops and reports "n not tried.". With more pages and nothing checked: "Only the n loaded results are added
     (of total). Use Load more to include the rest." No watchlists: "No watchlists yet.
     Create one on the Watchlists page first."
 - **Options chain**: expiry tabs, strikes down the middle, calls left / puts right,

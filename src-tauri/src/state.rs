@@ -46,6 +46,8 @@ pub struct AppState {
     pub alert_pause: Arc<AlertsPauseNotifier>,
     /// News links `get_news` returned recently; `open_news_link` opens only these (P6-02).
     pub news_links: Arc<crate::research::NewsLinks>,
+    /// Logo URLs screener results returned, and the fetched images (`fetch_logo`).
+    pub logos: Arc<crate::logos::LogoService>,
     /// Shipped broad-fund list, instrument ids resolved once per run (N1-05).
     pub broad_funds: Arc<crate::learn::BroadFunds>,
     /// Guided/Pro and Practice/Real (SAFETY.md §9.1, N-8).

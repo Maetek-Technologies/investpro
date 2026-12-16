@@ -15,6 +15,7 @@ pub mod history;
 pub mod keystore;
 pub mod learn;
 pub mod logging;
+pub mod logos;
 pub mod mode;
 pub mod omni;
 pub mod option_chain;
@@ -634,6 +635,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         alerts,
         alert_pause,
         news_links: Arc::new(research::NewsLinks::new()),
+        logos: Arc::new(logos::LogoService::new(Box::new(
+            logos::HttpLogoFetcher::new()?,
+        ))),
         broad_funds,
         mode,
         plan_health,
@@ -770,6 +774,7 @@ pub fn run() {
             commands::screeners::save_screener,
             commands::screeners::update_saved_screener,
             commands::screeners::delete_saved_screener,
+            commands::screeners::fetch_logo,
             commands::omni::omni_entitlement_status,
             commands::omni::omni_agreements,
             commands::omni::omni_enable,

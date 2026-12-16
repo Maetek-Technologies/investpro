@@ -1,5 +1,6 @@
-// "Send to watchlist…" (P5-02): adds every loaded result to a chosen watchlist with the
-// existing watchlist commands, skipping symbols already in it, and reports the counts.
+// "Send to watchlist…" (P5-02): adds the checked results (or, with none checked, every
+// loaded result) to a chosen watchlist with the existing watchlist commands, skipping
+// symbols already in it, and reports the counts.
 import { useId, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button, Callout, Field, Select } from "../../components";
@@ -94,10 +95,20 @@ export type SendToWatchlistProps = {
   /** More results exist than are loaded. */
   hasMore: boolean;
   totalItems?: number;
+  /** `rows` are the rows the user checked (not every loaded row). */
+  selectedOnly?: boolean;
   onClose: () => void;
 };
 
-export function SendToWatchlist({ rows, hasMore, totalItems, onClose }: SendToWatchlistProps) {
+export const SELECT_HINT = "Tip: check rows in the results to send only those.";
+
+export function SendToWatchlist({
+  rows,
+  hasMore,
+  totalItems,
+  selectedOnly = false,
+  onClose,
+}: SendToWatchlistProps) {
   const selectId = useId();
   const queryClient = useQueryClient();
   const lists = useWatchlists();
@@ -177,7 +188,16 @@ export function SendToWatchlist({ rows, hasMore, totalItems, onClose }: SendToWa
           Close
         </Button>
       </div>
-      {hasMore && (
+      {selectedOnly ? (
+        <p className="text-[12px] text-muted" data-testid="send-scope">
+          Adds the {n} {n === 1 ? "result" : "results"} you checked.
+        </p>
+      ) : (
+        <p className="text-[12px] text-muted" data-testid="send-scope">
+          {SELECT_HINT}
+        </p>
+      )}
+      {hasMore && !selectedOnly && (
         <p className="text-[12px] text-muted">
           Only the {n} loaded results are added
           {totalItems !== undefined ? ` (of ${totalItems})` : ""}. Use Load more to include the

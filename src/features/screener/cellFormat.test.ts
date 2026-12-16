@@ -48,3 +48,13 @@ describe("formatCell", () => {
     expect(isNumericColumn(cell("AAPL", "STRING"))).toBe(false);
   });
 });
+
+describe("isLogoField", () => {
+  it("matches Rust's logo field rule", async () => {
+    const { isLogoField } = await import("./cellFormat");
+    expect(isLogoField("logo_url")).toBe(true);
+    expect(isLogoField("ImageUrl")).toBe(true);
+    expect(isLogoField("icon")).toBe(true);
+    expect(isLogoField("symbol")).toBe(false);
+  });
+});

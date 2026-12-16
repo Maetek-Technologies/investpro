@@ -64,6 +64,7 @@
     "allow-save-screener",
     "allow-update-saved-screener",
     "allow-delete-saved-screener",
+    "allow-fetch-logo",
     "allow-omni-entitlement-status",
     "allow-omni-agreements",
     "allow-omni-enable",

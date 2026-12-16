@@ -1,10 +1,14 @@
 // Screener results (UI_SPEC §5.6): columns come from the response; the always-prepended
-// `instrument_id` column is hidden and used for the row link. Headers sort (re-run).
+// `instrument_id` column is hidden and used for the row link. Headers sort (re-run). A
+// leading checkbox column selects rows for "Send to watchlist…"; logo columns come first
+// after it and show the image (see Logo.tsx).
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { DataTable, type DataTableColumn } from "../../components";
 import { TriangleDownIcon, TriangleUpIcon } from "../../components/icons";
 import type { ScreenerColumn, ScreenerSort } from "../../lib/types";
-import { columnKey, formatCell, isNumericColumn } from "./cellFormat";
+import { columnKey, formatCell, isLogoColumn, isNumericColumn } from "./cellFormat";
+import { Logo } from "./Logo";
 
 export type ResultRow = {
   instrumentId: string | null;
@@ -44,7 +48,47 @@ export type ResultsTableProps = {
   sorts: readonly ScreenerSort[];
   onSort: (field: ScreenerColumn["field"], direction: "ASC" | "DESC") => void;
   sortDisabled?: boolean;
+  /** Instrument ids of the checked rows. */
+  selected: ReadonlySet<string>;
+  /** Checks or unchecks one row. */
+  onSelect: (instrumentId: string, checked: boolean) => void;
+  /** Checks or unchecks every loaded row. */
+  onSelectAll: (checked: boolean) => void;
 };
+
+const CHECKBOX = "h-4 w-4 shrink-0 cursor-pointer accent-accent disabled:cursor-not-allowed";
+
+// The row itself is a link: clicks and keys on the checkbox mustn't reach it.
+const stopClick = (e: MouseEvent) => e.stopPropagation();
+const stopKeys = (e: KeyboardEvent) => e.stopPropagation();
+
+function SelectAll({
+  checked,
+  indeterminate,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  indeterminate: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = indeterminate;
+  }, [indeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      className={CHECKBOX}
+      aria-label="Select all loaded results"
+      checked={checked}
+      disabled={disabled}
+      onChange={(e) => onChange(e.target.checked)}
+    />
+  );
+}
 
 function sameField(a: ScreenerColumn["field"], b: ScreenerColumn["field"]): boolean {
   return (
@@ -54,13 +98,67 @@ function sameField(a: ScreenerColumn["field"], b: ScreenerColumn["field"]): bool
   );
 }
 
-export function ResultsTable({ rows, sorts, onSort, sortDisabled }: ResultsTableProps) {
+export function ResultsTable({
+  rows,
+  sorts,
+  onSort,
+  sortDisabled,
+  selected,
+  onSelect,
+  onSelectAll,
+}: ResultsTableProps) {
   const navigate = useNavigate();
-  const header = rows[0]?.cells ?? [];
+  const cells = rows[0]?.cells ?? [];
+  // Logo columns first (after the checkboxes), the rest in response order.
+  const header = [...cells.filter(isLogoColumn), ...cells.filter((c) => !isLogoColumn(c))];
   const primary = sorts[0];
+
+  const selectable = rows.filter((r) => r.instrumentId !== null);
+  const checkedCount = selectable.filter((r) => selected.has(r.instrumentId ?? "")).length;
+
+  const selectColumn: DataTableColumn<ResultRow> = {
+    key: "__select",
+    width: "40px",
+    header: (
+      <SelectAll
+        checked={selectable.length > 0 && checkedCount === selectable.length}
+        indeterminate={checkedCount > 0 && checkedCount < selectable.length}
+        disabled={selectable.length === 0}
+        onChange={onSelectAll}
+      />
+    ),
+    cell: (row) => {
+      const id = row.instrumentId;
+      return (
+        // The label fills the cell so a near miss doesn't open the instrument.
+        <label className="-mx-3 flex h-9 items-center px-3" onClick={stopClick}>
+          <input
+            type="checkbox"
+            className={CHECKBOX}
+            aria-label={`Select ${row.symbol ?? "instrument"}`}
+            checked={id !== null && selected.has(id)}
+            disabled={id === null}
+            onKeyDown={stopKeys}
+            onChange={(e) => {
+              if (id !== null) onSelect(id, e.target.checked);
+            }}
+          />
+        </label>
+      );
+    },
+  };
 
   const columns: DataTableColumn<ResultRow>[] = header.map((h) => {
     const key = columnKey(h);
+    if (isLogoColumn(h)) {
+      return {
+        key,
+        width: "44px",
+        headerHidden: true,
+        header: h.name,
+        cell: (row) => <Logo url={row.cells.find((x) => columnKey(x) === key)?.value} />,
+      };
+    }
     const active = primary && sameField(primary.field, h.field);
     const dir = active ? (primary.direction ?? "DESC") : null;
     const next: "ASC" | "DESC" = dir === "DESC" ? "ASC" : "DESC";
@@ -105,7 +203,7 @@ export function ResultsTable({ rows, sorts, onSort, sortDisabled }: ResultsTable
   return (
     <DataTable
       caption="Screener results"
-      columns={columns}
+      columns={[selectColumn, ...columns]}
       rows={rows}
       rowKey={(r) => keys.get(r) ?? ""}
       onRowClick={(r) => {
