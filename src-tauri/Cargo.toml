@@ -1,6 +1,6 @@
 [package]
 name = "investpro"
-version = "0.2.2"
+version = "0.2.3"
 description = "Desktop trading client for the ClearStreet Trading API"
 authors = ["Maetek Technologies"]
 license = "Apache-2.0"

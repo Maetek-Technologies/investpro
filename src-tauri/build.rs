@@ -56,6 +56,7 @@ const COMMANDS: &[&str] = &[
     "save_screener",
     "update_saved_screener",
     "delete_saved_screener",
+    "fetch_logo",
     "omni_entitlement_status",
     "omni_agreements",
     "omni_enable",

@@ -724,7 +724,16 @@ pub async fn run_screener(
     state: State<'_, AppState>,
 ) -> Result<ScreenerPage, AppError> {
     let catalog = CATALOG.get(state.api.as_ref(), Instant::now()).await?;
-    run_screener_service(state.api.as_ref(), &catalog, &req).await
+    let page = run_screener_service(state.api.as_ref(), &catalog, &req).await?;
+    // Only URLs ClearStreet returned can be loaded with `fetch_logo`.
+    state.logos.remember_screener_rows(&page.rows);
+    Ok(page)
+}
+
+/// `fetch_logo(url)`: a logo from screener results as a `data:` URI (see `logos.rs`).
+#[tauri::command]
+pub async fn fetch_logo(url: String, state: State<'_, AppState>) -> Result<String, AppError> {
+    crate::logos::fetch_logo_service(&state.logos, &url).await
 }
 
 #[tauri::command]

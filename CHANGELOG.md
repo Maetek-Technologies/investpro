@@ -4,6 +4,29 @@ All notable changes to InvestPro. Versions follow [Semantic Versioning](https://
 the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` is
 always the same (see `docs/RELEASING.md`).
 
+## 0.2.3 (2026-12-15)
+
+Screener improvements.
+
+### Added
+
+- Company logos in screener results. InvestPro loads them itself (only addresses
+  ClearStreet returned, https only, small image files only), so the app window still
+  never contacts other websites.
+- A "Sort by" and "Order" choice in the screener builder, saved with the screener. New
+  screeners start sorted by market value, largest first.
+- Checkboxes on screener results, with "Select all loaded results". "Send to watchlist…"
+  sends only the checked stocks, or every loaded result when none are checked.
+
+### Changed
+
+- The screener's filters card can be collapsed, and it collapses by itself after a run
+  that finds results, showing a short summary of the filters and sort.
+
+### Fixed
+
+- Logo columns in screener results showed a web address instead of the logo.
+
 ## 0.2.2 (2026-12-13)
 
 A new look for InvestPro.

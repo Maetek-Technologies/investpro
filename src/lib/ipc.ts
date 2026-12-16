@@ -287,6 +287,11 @@ export const getScreenerCatalog = () => invoke<ScreenerCatalog>("get_screener_ca
 export const runScreener = (req: ScreenerSearchRequest) =>
   invoke<ScreenerPage>("run_screener", { req });
 export const listSavedScreeners = () => invoke<ScreenerEntry[]>("list_saved_screeners");
+/**
+ * A logo URL from screener results as a `data:` image (the CSP blocks remote images; Rust
+ * fetches it). Only URLs a recent `run_screener` returned can be loaded.
+ */
+export const fetchLogo = (url: string) => invoke<string>("fetch_logo", { url });
 export const saveScreener = (req: CreateScreenerRequest) =>
   invoke<ScreenerEntry>("save_screener", { req });
 export const updateSavedScreener = (id: string, req: PatchScreenerRequest) =>

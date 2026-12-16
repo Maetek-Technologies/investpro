@@ -172,10 +172,11 @@ earnings date, to exercise `IS_NULL`). Decimals are compared as strings, never f
 
 | Route                                  | Behaviour                                                                                                                                                       |
 | -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /v1/screener/catalog`             | 11 fields over 8 kinds (`STRING`, `DECIMAL`, `INTEGER`, `ANALYST_RATING`, `DATE`; `change_pct` has lookbacks 1d/1w/1m, `earnings_per_share` periods q/ttm).     |
+| `GET /v1/screener/catalog`             | 12 fields over 8 kinds (`STRING`, `DECIMAL`, `INTEGER`, `ANALYST_RATING`, `DATE`; `change_pct` has lookbacks 1d/1w/1m, `earnings_per_share` periods q/ttm).     |
 | `POST /v1/screener`                    | Applies `filters` (all spec operators, `CASE_INSENSITIVE`, `today` and field variables; unenabled filters skipped), `sorts`, `columns` (default set otherwise). |
 |                                        | Every row starts with the `instrument_id` column; `type` is `CURR_USD`/`PERCENT` where it applies. `page_size` (default 25) / opaque `page_token`.              |
 |                                        | Unknown field, operator not valid for the value type, wrong value count or unoffered period/lookback → 400; a non-numeric literal on a number field → 422.      |
+| `GET /__mock/logos/{SYMBOL}.svg`       | SVG letter badge; the `logo_url` column (first in the default columns) points here. PROH has no logo.                                                           |
 | `GET/POST /v1/saved-screeners`         | Seeded with one: "Over $10B" (`market_cap ≥ 10000000000`, sorted by market cap). Create needs a non-empty `name`.                                               |
 | `GET/PATCH/PUT/DELETE …/{screener_id}` | Non-UUID id → 400, unknown → 404. `PATCH`: absent/`null` unchanged, `[]` clears, `name: ""` → 400, unknown keys → 422 (spec).                                   |
 

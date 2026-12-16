@@ -49,6 +49,7 @@ import { readOmniScreener } from "./omniHandoff";
 import { savedScreenersKey, screenerPath, useSavedScreeners, useScreenerCatalog } from "./queries";
 import { ResultsTable, toResultRow, type ResultRow } from "./ResultsTable";
 import { SendToWatchlist } from "./SendToWatchlist";
+import { defaultSorts, SortPicker, sortLabel } from "./SortPicker";
 
 export const NO_SAVED_TEXT = "No saved screeners yet. Build one and press Save screener.";
 export const BEFORE_RUN_TEXT = "Add filters and press Run to see matching instruments.";
@@ -147,7 +148,7 @@ export function ScreenerPage() {
       <Workspace
         key="new"
         info={info}
-        initial={{ rows: [newRow()], sorts: [], columns: undefined, ignored: [] }}
+        initial={{ rows: [newRow()], sorts: defaultSorts(info), columns: undefined, ignored: [] }}
       />
     );
   }
@@ -258,6 +259,10 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
   const [serverErrors, setServerErrors] = useState<Map<number, string>>(new Map());
   const [results, setResults] = useState<Results | null>(null);
   const [sending, setSending] = useState(false);
+  // Instrument ids checked in the results (for "Send to watchlist…"). Cleared by a new run.
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
+  // The filters card collapses after a run that found something (see `filtersCollapsed`).
+  const [collapsed, setCollapsed] = useState(false);
   const [nameForm, setNameForm] = useState<null | "new" | "rename">(null);
   const [baseline, setBaseline] = useState(() =>
     entry ? screenerSignature(rowsToFilters(initial.rows), initial.sorts, initial.columns) : "",
@@ -308,6 +313,8 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
       };
       setResults(next);
       setSending(false);
+      setSelected(new Set());
+      if (next.rows.length > 0) setCollapsed(true);
       announce(
         next.rows.length === 0
           ? NO_RESULTS_TEXT
@@ -425,10 +432,44 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
   const runError = run.isError ? toAppError(run.error) : null;
   const runErrorIsRows = runError?.kind === "validation" && serverErrors.size > 0;
 
+  // Anything that needs the user's attention in the card keeps it open.
+  const filtersCollapsed =
+    collapsed && nameForm === null && errors.size === 0 && saveErrors.length === 0;
+  const filterCount = filters.length;
+  const collapsedSummary = [
+    filterCount === 0 ? "No filters" : `${filterCount} ${filterCount === 1 ? "filter" : "filters"}`,
+    sorts.length > 0 ? `Sorted by ${sortLabel(sorts[0], info)}` : "Not sorted",
+  ].join(" · ");
+  const addFilter = () => {
+    setRows((rs) => [...rs, newRow()]);
+    setCollapsed(false);
+  };
+
+  // Checked rows (in results order); with none checked, every loaded row is sent.
+  const checkedRows = results
+    ? results.rows.filter((r) => r.instrumentId !== null && selected.has(r.instrumentId))
+    : [];
+  const toggleSelected = (id: string, checked: boolean) =>
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (checked) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  const selectAll = (checked: boolean) =>
+    setSelected(
+      checked && results
+        ? new Set(results.rows.flatMap((r) => (r.instrumentId ? [r.instrumentId] : [])))
+        : new Set(),
+    );
+
   return (
     <>
       <Card
         title={entry ? entry.name : "Filters"}
+        collapsed={filtersCollapsed}
+        onToggleCollapsed={() => setCollapsed(!filtersCollapsed)}
+        collapsedSummary={collapsedSummary}
         actions={
           <>
             {dirty && <span className="text-[12px] text-live">Unsaved changes</span>}
@@ -530,14 +571,20 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
               onRemove={() => removeRow(i)}
             />
           ))}
+          <SortPicker
+            info={info}
+            sorts={sorts}
+            disabled={run.isPending}
+            onChange={(next) => {
+              setSorts(next);
+              setServerErrors(new Map());
+            }}
+          />
           <div className="flex items-center gap-3">
-            <Button onClick={() => setRows((rs) => [...rs, newRow()])}>Add filter</Button>
+            <Button onClick={addFilter}>Add filter</Button>
             <Button variant="primary" disabled={run.isPending} onClick={() => doRun()}>
               {run.isPending ? "Running…" : "Run"}
             </Button>
-            {sorts.length > 0 && (
-              <span className="text-[12px] text-muted">Sorted by {sortLabel(sorts[0], info)}</span>
-            )}
           </div>
         </div>
       </Card>
@@ -548,14 +595,17 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
         actions={
           results && results.rows.length > 0 ? (
             <Button size="sm" onClick={() => setSending((s) => !s)} aria-expanded={sending}>
-              Send to watchlist…
+              {checkedRows.length > 0
+                ? `Send ${checkedRows.length} to watchlist…`
+                : "Send to watchlist…"}
             </Button>
           ) : undefined
         }
       >
         {sending && results && (
           <SendToWatchlist
-            rows={results.rows}
+            rows={checkedRows.length > 0 ? checkedRows : results.rows}
+            selectedOnly={checkedRows.length > 0}
             hasMore={Boolean(results.nextPageToken)}
             totalItems={results.totalItems}
             onClose={() => setSending(false)}
@@ -579,7 +629,7 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
           <EmptyState
             text={NO_RESULTS_TEXT}
             action={
-              <Button size="sm" onClick={() => setRows((rs) => [...rs, newRow()])}>
+              <Button size="sm" onClick={addFilter}>
                 Add filter
               </Button>
             }
@@ -588,7 +638,11 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
           <>
             <ResultsTable
               rows={results.rows}
-              sorts={sorts}
+              // The arrows show how these rows were sorted, not an unrun picker change.
+              sorts={results.request.sorts ?? []}
+              selected={selected}
+              onSelect={toggleSelected}
+              onSelectAll={selectAll}
               sortDisabled={run.isPending}
               onSort={(field, direction) => {
                 const next = [{ field, direction }];
@@ -617,12 +671,6 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
       </Card>
     </>
   );
-}
-
-function sortLabel(s: ScreenerSort, info: CatalogInfo): string {
-  const field = info.byName.get(s.field.name);
-  const name = field?.displayName ?? s.field.name;
-  return `${name}, ${s.direction === "ASC" ? "ascending" : "descending"}`;
 }
 
 type NameFormProps = {

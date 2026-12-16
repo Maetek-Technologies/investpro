@@ -326,7 +326,7 @@ and `unpriced: true`.
 `run_screener(req: ScreenerSearchRequest) → ScreenerRowList`,
 `list_saved_screeners() → ScreenerEntry[]`, `save_screener(req: CreateScreenerRequest) → ScreenerEntry`,
 `update_saved_screener(id, req: PatchScreenerRequest) → ScreenerEntry`,
-`delete_saved_screener(id) → void`.
+`delete_saved_screener(id) → void`, `fetch_logo(url) → string`.
 
 **As built (P5-01, P5-02).** None of these touch orders; POSTs/PATCH/DELETE go through
 `send_json` (never retried, 15 s timeout). `req` objects use the spec's snake_case shapes
@@ -341,6 +341,7 @@ saved screener or an Omni `open_screener` action can be forwarded unchanged.
 | `save_screener` | `req: CreateScreenerRequest` | `ScreenerEntry` | `POST /v1/saved-screeners`. `name` trimmed, 1–64 chars. |
 | `update_saved_screener` | `id: string, req: PatchScreenerRequest` | `ScreenerEntry` | `PATCH /v1/saved-screeners/{id}`: only fields given are sent; `[]` clears (spec). Nothing given → `validation` `details.changes`. |
 | `delete_saved_screener` | `id: string` | `void` | Reads the screener (`GET …/{id}`) for the **native confirm** "Delete screener “{name}”?" (safe button → `cancelled_by_user`), then `DELETE …/{id}`. |
+| `fetch_logo` | `url: string` | `string` (a `data:image/…;base64,…` URI) | Added 2026-12-15. The CSP stays `img-src 'self' data:`, so Rust loads logo images for the webview (`logos.rs`). Only URLs that a recent `run_screener` returned in a logo column (field name containing `logo`, `image` or `icon`) are fetched; others fail. https only, default port, a DNS host (no IP literals, no `localhost`; the mock build also allows its own `http://localhost:4011`); redirects (≤ 3) must pass the same check. Its own HTTP client: no ClearStreet key, no cookies, no retries, 10 s timeout. At most 256 KB; the bytes must be PNG, JPEG, GIF, WebP or SVG (sniffed, not trusted from headers). Cached in memory (1,000 images / 24 MB; a failure isn't tried again for 10 min); 6 fetches at a time. Any failure → `api` "Couldn't load this logo." (the UI shows a placeholder). |
 
 - **Validation (Rust is authoritative).** `run_screener`, `save_screener` and
   `update_saved_screener` check the request against the catalog before sending: field

@@ -30,6 +30,7 @@ vi.mock("../../lib/ipc", () => ({
   listWatchlists: vi.fn(),
   getWatchlist: vi.fn(),
   addWatchlistItem: vi.fn(),
+  fetchLogo: vi.fn(),
 }));
 
 const m = {
@@ -42,6 +43,7 @@ const m = {
   lists: vi.mocked(ipc.listWatchlists),
   get: vi.mocked(ipc.getWatchlist),
   add: vi.mocked(ipc.addWatchlistItem),
+  logo: vi.mocked(ipc.fetchLogo),
 };
 
 const CORE_ID = "9a1b2c3d-4e5f-4a6b-8c7d-0e1f2a3b4c5d";
@@ -115,13 +117,15 @@ describe("ScreenerPage", () => {
             right: [{ value: "10000000000" }],
           },
         ],
+        // A new screener starts sorted by Market Cap, largest first.
+        sorts: [{ field: { name: "market_cap" }, direction: "DESC" }],
       }),
     );
     const table = await screen.findByRole("table", { name: "Screener results" });
     const headers = within(table)
       .getAllByRole("columnheader")
       .map((h) => h.textContent);
-    expect(headers).toEqual(["Symbol", "Price", "Market Cap"]);
+    expect(headers).toEqual(["", "Symbol", "Price", "Market Cap"]);
     expect(within(table).getByText("$3.15T")).toBeInTheDocument();
     expect(within(table).getByText("$210.12")).toBeInTheDocument();
     expect(screen.getByText("Showing 2 of 2")).toBeInTheDocument();
@@ -165,7 +169,10 @@ describe("ScreenerPage", () => {
     await user.click(await screen.findByRole("button", { name: "Remove filter 1" }));
     await user.click(screen.getByRole("button", { name: "Run" }));
     expect(await screen.findByText(NO_RESULTS_TEXT)).toBeInTheDocument();
-    expect(m.run).toHaveBeenCalledWith({ filters: [] });
+    expect(m.run).toHaveBeenCalledWith({
+      filters: [],
+      sorts: [{ field: { name: "market_cap" }, direction: "DESC" }],
+    });
 
     m.run.mockRejectedValueOnce({
       kind: "network",
@@ -226,7 +233,8 @@ describe("ScreenerPage", () => {
     renderAt(`/screeners/${SAVED_ID}`);
     expect(await screen.findByText("Showing 2 of 3")).toBeInTheDocument();
 
-    // Edit the filter value after the run, then load more.
+    // Edit the filter value after the run (the card collapsed; open it), then load more.
+    await user.click(screen.getByRole("button", { name: "Over $10B" }));
     const value = screen.getByLabelText("Value (filter 1)");
     await user.clear(value);
     await user.type(value, "5");
@@ -285,6 +293,7 @@ describe("ScreenerPage", () => {
     expect(m.save).toHaveBeenCalledWith({
       name: "Mine",
       filters: [{ left: { name: "symbol" }, op: { name: "EQUAL" }, right: [{ value: "AAPL" }] }],
+      sorts: [{ field: { name: "market_cap" }, direction: "DESC" }],
     });
     await waitFor(() => expect(location()).toBe("/screeners/11111111-2222-4333-8444-555555555555"));
   });
@@ -361,7 +370,8 @@ describe("ScreenerPage", () => {
     );
     expect(screen.getByLabelText("Field (filter 1)")).toHaveValue("sector");
     expect(screen.getByLabelText("Value (filter 2)")).toHaveValue("10000000000");
-    expect(screen.getByText("Sorted by Market Cap, descending")).toBeInTheDocument();
+    expect(screen.getByLabelText("Sort by")).toHaveValue("market_cap");
+    expect(screen.getByLabelText("Order")).toHaveValue("DESC");
     expect(screen.getByText(BEFORE_RUN_TEXT)).toBeInTheDocument();
     expect(m.run).not.toHaveBeenCalled();
   });
@@ -379,6 +389,143 @@ describe("ScreenerPage", () => {
     );
     expect(m.add).toHaveBeenCalledTimes(1);
     expect(m.add).toHaveBeenCalledWith(CORE_ID, GME_ID);
+  });
+});
+
+describe("ScreenerPage: logos, sort, collapse, selection", () => {
+  beforeEach(() => {
+    for (const fn of Object.values(m)) fn.mockReset();
+    m.catalog.mockResolvedValue(CATALOG);
+    m.list.mockResolvedValue([SAVED]);
+    m.run.mockResolvedValue(PAGE);
+    m.lists.mockResolvedValue([{ id: CORE_ID, name: "Core", created_at: "2026-11-02T14:30:00Z" }]);
+  });
+
+  it("shows logo columns as images loaded through Rust, first, with a placeholder on failure", async () => {
+    const withLogo = (r: ReturnType<typeof row>, url: string | null) => [
+      ...r,
+      { name: "Logo", field: { name: "logo_url", value_type: "STRING" }, value: url },
+    ];
+    m.run.mockResolvedValue({
+      rows: [
+        withLogo(
+          row(AAPL_ID, "AAPL", "210.12", "3150000000000"),
+          "https://cdn.example.com/aapl.png",
+        ),
+        withLogo(row(GME_ID, "GME", "24.00", "11000000000"), "https://cdn.example.com/gme.png"),
+      ],
+      totalItems: 2,
+    });
+    m.logo.mockImplementation((url) =>
+      url.endsWith("aapl.png")
+        ? Promise.resolve("data:image/png;base64,iVBORw0KGgo=")
+        : Promise.reject({ kind: "api", message: "Couldn't load this logo." }),
+    );
+    renderAt(`/screeners/${SAVED_ID}`);
+    const table = await screen.findByRole("table", { name: "Screener results" });
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((h) => h.textContent);
+    // Checkbox column, then the logo (header visually hidden), then the rest.
+    expect(headers).toEqual(["", "Logo", "Symbol", "Price", "Market Cap"]);
+    const img = await within(table).findByTestId("screener-logo");
+    expect(img).toHaveAttribute("src", "data:image/png;base64,iVBORw0KGgo=");
+    expect(within(table).getAllByTestId("screener-logo-placeholder")).toHaveLength(1);
+    expect(within(table).queryByText(/https:\/\//)).not.toBeInTheDocument();
+    expect(m.logo).toHaveBeenCalledWith("https://cdn.example.com/aapl.png");
+  });
+
+  it("the filters card collapses after a run with results and opens again", async () => {
+    const user = userEvent.setup();
+    renderAt(`/screeners/${SAVED_ID}`);
+    expect(await screen.findByText("Showing 2 of 2")).toBeInTheDocument();
+    const toggle = screen.getByRole("button", { name: "Over $10B" });
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+    expect(screen.getByTestId("card-summary")).toHaveTextContent(
+      "1 filter · Sorted by Market Cap, descending",
+    );
+    expect(screen.getByLabelText("Value (filter 1)")).not.toBeVisible();
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByLabelText("Value (filter 1)")).toBeVisible();
+  });
+
+  it("stays open when the run finds nothing", async () => {
+    m.run.mockResolvedValue({ rows: [], totalItems: 0 });
+    renderAt(`/screeners/${SAVED_ID}`);
+    expect(await screen.findByText(NO_RESULTS_TEXT)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Over $10B" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  });
+
+  it("the sort picker sets the sort used by Run and saved with the screener", async () => {
+    const user = userEvent.setup();
+    renderAt(`/screeners/${SAVED_ID}`);
+    expect(await screen.findByText("Showing 2 of 2")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Over $10B" }));
+    expect(screen.getByLabelText("Sort by")).toHaveValue("market_cap");
+
+    await user.selectOptions(screen.getByLabelText("Sort by"), "price");
+    await user.selectOptions(screen.getByLabelText("Order"), "ASC");
+    expect(screen.getByText("Unsaved changes")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    await waitFor(() =>
+      expect(m.run).toHaveBeenLastCalledWith({
+        filters: SAVED.filters,
+        sorts: [{ field: { name: "price" }, direction: "ASC" }],
+      }),
+    );
+
+    // "No sort" clears it; Order is then disabled.
+    await user.click(screen.getByRole("button", { name: "Over $10B" }));
+    await user.selectOptions(screen.getByLabelText("Sort by"), "");
+    expect(screen.getByLabelText("Order")).toBeDisabled();
+    m.update.mockResolvedValue(SAVED);
+    await user.click(screen.getByRole("button", { name: "Save changes" }));
+    expect(m.update).toHaveBeenCalledWith(SAVED_ID, {
+      filters: SAVED.filters,
+      sorts: [],
+      columns: [],
+    });
+  });
+
+  it("sends only the checked rows; the checkbox doesn't open the instrument", async () => {
+    const user = userEvent.setup();
+    m.get.mockResolvedValue(core([]));
+    m.add.mockResolvedValue(undefined);
+    renderAt(`/screeners/${SAVED_ID}`);
+    const table = await screen.findByRole("table", { name: "Screener results" });
+
+    await user.click(within(table).getByRole("checkbox", { name: "Select GME" }));
+    expect(location()).toBe(`/screeners/${SAVED_ID}`);
+    expect(
+      within(table).getByRole("checkbox", { name: "Select all loaded results" }),
+    ).toHaveProperty("indeterminate", true);
+
+    await user.click(screen.getByRole("button", { name: "Send 1 to watchlist…" }));
+    expect(await screen.findByTestId("send-scope")).toHaveTextContent(
+      "Adds the 1 result you checked.",
+    );
+    await user.click(screen.getByRole("button", { name: "Add 1 symbol" }));
+    expect(await screen.findByTestId("send-summary")).toHaveTextContent("Added 1 symbol to Core.");
+    expect(m.add).toHaveBeenCalledTimes(1);
+    expect(m.add).toHaveBeenCalledWith(CORE_ID, GME_ID);
+  });
+
+  it("select all checks every loaded row; unchecking all sends everything again", async () => {
+    const user = userEvent.setup();
+    renderAt(`/screeners/${SAVED_ID}`);
+    const table = await screen.findByRole("table", { name: "Screener results" });
+    const all = within(table).getByRole("checkbox", { name: "Select all loaded results" });
+    await user.click(all);
+    expect(within(table).getByRole("checkbox", { name: "Select AAPL" })).toBeChecked();
+    expect(within(table).getByRole("checkbox", { name: "Select GME" })).toBeChecked();
+    expect(screen.getByRole("button", { name: "Send 2 to watchlist…" })).toBeInTheDocument();
+    await user.click(all);
+    expect(screen.getByRole("button", { name: "Send to watchlist…" })).toBeInTheDocument();
+    expect(unnamedControls()).toEqual([]);
   });
 });
 

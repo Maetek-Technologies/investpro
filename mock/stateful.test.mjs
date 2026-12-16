@@ -207,7 +207,14 @@ function invokeReq(handler, req) {
         this.headersSent = true;
       },
       end(chunk = "") {
-        resolve({ status, headers: resHeaders, json: chunk ? JSON.parse(chunk) : null });
+        const body = String(chunk);
+        const isJson = /json/.test(String(resHeaders["content-type"] ?? "json"));
+        resolve({
+          status,
+          headers: resHeaders,
+          body,
+          json: chunk && isJson ? JSON.parse(body) : null,
+        });
       },
     };
     handler(req, res);
@@ -1296,6 +1303,26 @@ describe("screeners (P5-01, P5-02)", () => {
     assert.ok(fields.kind.every((k) => k < kinds.length));
     assert.ok(fields.name.includes("market_cap"));
     assert.deepEqual(ops.ANALYST_RATING, ["EQUAL", "ONE_OF", "IS_NULL", "IS_NOT_NULL"]);
+  });
+
+  it("returns a logo_url column by default and serves the logos", async () => {
+    const { handler } = createMockHandler({ proxy: noProxy });
+    const res = await invokeReq(handler, authed("POST", "/v1/screener", {}));
+    assert.equal(res.status, 200);
+    const logos = new Map(
+      res.json.data.map((row) => [
+        row.find((c) => c.field.name === "symbol").value,
+        row.find((c) => c.field.name === "logo_url").value,
+      ]),
+    );
+    assert.equal(logos.get("AAPL"), "http://localhost:4011/__mock/logos/AAPL.svg");
+    assert.equal(logos.get("PROH"), null, "one seed symbol has no logo");
+    const svg = await invokeReq(handler, withBody("GET", "/__mock/logos/AAPL.svg", ""));
+    assert.equal(svg.status, 200);
+    assert.match(svg.headers["content-type"], /^image\/svg\+xml/);
+    assert.match(svg.body, /^<svg /);
+    const bad = await invokeReq(handler, withBody("GET", "/__mock/logos/%3Cx%3E.svg", ""));
+    assert.equal(bad.status, 404);
   });
 
   it("filters, sorts and prepends instrument_id; numbers stay strings", async () => {

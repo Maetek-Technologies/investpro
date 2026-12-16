@@ -16,7 +16,7 @@ import { addExpiringOption } from "./expiring.mjs";
 import { createMarketsRoutes } from "./markets.mjs";
 import { OMNI_SCENARIOS, createOmniRoutes } from "./omni.mjs";
 import { createOrderRoutes } from "./orders.mjs";
-import { createScreenerRoutes } from "./screeners.mjs";
+import { createScreenerRoutes, mockLogoSvg } from "./screeners.mjs";
 import { PRICE_SCENARIOS, setPriceFromBody, stepPrices } from "./prices.mjs";
 import { createSeedState } from "./seed.mjs";
 
@@ -708,6 +708,21 @@ export function createMockHandler({
 
     // Control endpoints are always accessible (no auth required).
     if (pathname.startsWith("/__mock/")) {
+      // GET /__mock/logos/{SYMBOL}.svg: the screener's `logo_url` column points here.
+      const logo = /^\/__mock\/logos\/([^/]+)\.svg$/.exec(pathname);
+      if (method === "GET" && logo) {
+        const svg = mockLogoSvg(decodeURIComponent(logo[1]));
+        if (!svg) {
+          sendApiError(res, 404, "No such logo");
+          return;
+        }
+        res.writeHead(200, {
+          "content-type": "image/svg+xml",
+          "content-length": String(Buffer.byteLength(svg, "utf8")),
+        });
+        res.end(svg);
+        return;
+      }
       if (method === "POST" && pathname === "/__mock/scenario") {
         void handleScenario(req, res);
         return;
