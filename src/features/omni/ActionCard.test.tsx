@@ -119,7 +119,7 @@ describe("SUGGESTED ORDER (PREFILL_ORDER NEW)", () => {
     await waitFor(() => expect(useTicketStore.getState().batch).toHaveLength(1));
     const item = useTicketStore.getState().batch[0];
     expect(item.draft).toMatchObject({ draftId: "d-1", source: "omni", limitPrice: "150.00" });
-    expect(screen.getByTestId("location")).toHaveTextContent("/orders");
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/orders"));
     // The batch row carries the badge; the user still has to Preview, then Submit.
     const row = await screen.findByTestId("batch-row");
     expect(within(row).getByText(FROM_OMNI)).toBeInTheDocument();
