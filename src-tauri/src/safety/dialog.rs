@@ -24,15 +24,28 @@ pub trait ConfirmDialog: Send + Sync {
 /// | macOS (`NSAlert`) | **first** slot | only a button titled exactly "Cancel" (any slot) gets Escape; otherwise Escape does nothing, and there is no close button |
 /// | Windows (`TaskDialogIndirect`) | **first** slot | returns `Cancel`, which is neither label |
 /// | Linux (GTK 3) | no default is set; whichever widget has focus | the plugin maps it to the **second** slot's label |
+/// | Android (`AlertDialog`) | no default | Back or a tap outside reports the **second** slot's label |
 ///
 /// So the safe label goes first on macOS and Windows (Enter = safe; Escape = safe or
 /// nothing) and second on Linux (Escape/close = safe; Enter depends on focus, which may be
-/// the confirm button: a remaining gap). On every platform [`is_confirmed`] accepts only
+/// the confirm button: a remaining gap) and Android (Back / tap outside = safe). With the
+/// safe label first on Android, dismissing the dialog would **confirm** it. On every platform [`is_confirmed`] accepts only
 /// the exact confirm label, so any other result (close, Escape, an unexpected value) is
 /// the safe outcome. Closing the gap fully needs the plugin/rfd to expose the default and
 /// cancel buttons (upstream change) or direct platform calls (a new dependency).
 pub fn button_slots<'a>(safe_label: &'a str, confirm_label: &'a str) -> (&'a str, &'a str) {
-    if cfg!(target_os = "linux") {
+    slots_for(DISMISS_REPORTS_SECOND_SLOT, safe_label, confirm_label)
+}
+
+/// Platforms where the plugin reports a dismissed dialog as its second button.
+const DISMISS_REPORTS_SECOND_SLOT: bool = cfg!(any(target_os = "linux", target_os = "android"));
+
+fn slots_for<'a>(
+    dismiss_reports_second_slot: bool,
+    safe_label: &'a str,
+    confirm_label: &'a str,
+) -> (&'a str, &'a str) {
+    if dismiss_reports_second_slot {
         (confirm_label, safe_label)
     } else {
         (safe_label, confirm_label)
@@ -130,12 +143,24 @@ mod tests {
     #[test]
     fn s4_safe_button_sits_where_the_platform_puts_enter_or_escape() {
         let slots = button_slots("Keep off", "Turn on");
-        if cfg!(target_os = "linux") {
-            // GTK: Escape/close maps to the second slot.
+        if cfg!(any(target_os = "linux", target_os = "android")) {
+            // GTK: Escape/close maps to the second slot. Android: Back / tap outside does.
             assert_eq!(slots, ("Turn on", "Keep off"));
         } else {
             // macOS/Windows: the first slot is the Enter default.
             assert_eq!(slots, ("Keep off", "Turn on"));
         }
+    }
+
+    /// Android and Linux report a dismissed dialog (Back, tap outside, Escape) as a press of
+    /// the second button, so that button must never be the confirm one.
+    #[test]
+    fn s4_dismissing_never_confirms_where_it_reports_the_second_button() {
+        let (_, second) = slots_for(true, "Cancel", "Submit 1 order");
+        let dismissed = MessageDialogResult::from(second.to_string());
+        assert!(!is_confirmed(&dismissed, "Cancel", "Submit 1 order"));
+        let (_, second) = slots_for(true, "Keep off", "Turn on");
+        let dismissed = MessageDialogResult::from(second.to_string());
+        assert!(!is_confirmed(&dismissed, "Keep off", "Turn on"));
     }
 }

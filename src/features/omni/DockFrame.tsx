@@ -6,6 +6,7 @@ import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode
 import { IconButton } from "../../components";
 import { CloseIcon } from "../../components/icons";
 import { useSettings, useUpdateSettings } from "../../lib/settings";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { useOmniStore } from "./omniStore";
 
 export const DOCK_MIN = 380;
@@ -29,6 +30,7 @@ export type DockFrameProps = {
 
 /** Mount only while the dock is open. */
 export function DockFrame({ id, title, closeLabel, resizeLabel, children }: DockFrameProps) {
+  const phone = useIsPhone();
   const setOpen = useOmniStore((s) => s.setOpen);
   const settings = useSettings();
   const saveSettings = useUpdateSettings();
@@ -80,26 +82,34 @@ export function DockFrame({ id, title, closeLabel, resizeLabel, children }: Dock
     <aside
       id={id}
       aria-labelledby={`${id}-title`}
-      className="relative flex h-full shrink-0 flex-col border-l border-line bg-bg-side"
-      style={{ width }}
+      className={
+        phone
+          ? // Over the page, between the top bar (64 px) and the bottom bar (57 px), so the
+            // live-trading switch and Cancel all stay in reach.
+            "fixed inset-x-0 top-16 bottom-[57px] z-30 flex flex-col bg-bg-side"
+          : "relative flex h-full shrink-0 flex-col border-l border-line bg-bg-side"
+      }
+      style={phone ? undefined : { width }}
       onKeyDown={onDockKey}
       data-testid={id}
     >
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label={resizeLabel}
-        aria-valuemin={DOCK_MIN}
-        aria-valuemax={DOCK_MAX}
-        aria-valuenow={width}
-        tabIndex={0}
-        className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-line"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onKeyDown={onHandleKey}
-      />
+      {!phone && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label={resizeLabel}
+          aria-valuemin={DOCK_MIN}
+          aria-valuemax={DOCK_MAX}
+          aria-valuenow={width}
+          tabIndex={0}
+          className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-line"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          onKeyDown={onHandleKey}
+        />
+      )}
       <header className="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-line px-3">
         <h2 id={`${id}-title`} className="text-[15px] font-semibold text-text">
           {title}

@@ -11,7 +11,8 @@
 //!   once, so rows written later by a new install can't flip it on the next start. An
 //!   unreadable row is treated as a brand-new install (the restrictive state).
 //! - Guided → Pro ([`ModeService::set_pro`]): the **first** unlock needs an accepted plan
-//!   and a passed Pro check (`kv` `pro_check_passed_at`), checked here in Rust; once Pro has
+//!   and a passed Pro check (`kv` `pro_check_passed_at`), checked here in Rust. Android needs
+//!   only the check ([`PLAN_REQUIRED`], user decision 2026-12-18). Once Pro has
 //!   been unlocked (`proUnlockedAt` set) only the dialog is needed (user decision
 //!   2026-12-10: switch freely). Either way the native "Turn on Pro mode?" dialog, which
 //!   names the selected account, must be confirmed. Pro → Guided is one click. Guided
@@ -58,6 +59,11 @@ use crate::safety::replace::ReplaceStore;
 
 /// `kv` key of the persisted state (DB_SCHEMA.md 0003).
 pub const MODE_STATE_KEY: &str = "mode_state";
+/// Whether the first Pro unlock needs an accepted plan (N-8). Not on Android: the phone app
+/// starts with Pro mode, which doesn't use the plan's limits (user decision 2026-12-18). The
+/// Pro check and the native dialog are needed everywhere.
+const PLAN_REQUIRED: bool = !cfg!(target_os = "android");
+
 /// `kv` key set when the Pro mode check is passed (RFC 3339).
 pub const PRO_CHECK_PASSED_KEY: &str = "pro_check_passed_at";
 
@@ -290,6 +296,8 @@ pub struct ModeService {
     drop_paper_tokens: OnceLock<Arc<dyn Fn() + Send + Sync>>,
     /// Bound on the after-change hook ([`HOOK_TIMEOUT`]; shorter in tests).
     hook_timeout: Duration,
+    /// [`PLAN_REQUIRED`]; set by tests to cover both platforms.
+    plan_required: bool,
 }
 
 /// Clears `asking` when the dialog flow ends, however it ends.
@@ -341,6 +349,7 @@ impl ModeService {
             after_change: OnceLock::new(),
             drop_paper_tokens: OnceLock::new(),
             hook_timeout: HOOK_TIMEOUT,
+            plan_required: PLAN_REQUIRED,
         })
     }
 
@@ -384,6 +393,13 @@ impl ModeService {
     #[cfg(test)]
     fn with_hook_timeout(mut self, timeout: Duration) -> Self {
         self.hook_timeout = timeout;
+        self
+    }
+
+    /// The rule of the other platform, for tests.
+    #[cfg(test)]
+    fn with_plan_required(mut self, required: bool) -> Self {
+        self.plan_required = required;
         self
     }
 
@@ -437,9 +453,10 @@ impl ModeService {
             return Ok(vec![]);
         }
         let db = self.db.clone();
+        let plan_required = self.plan_required;
         tokio::task::spawn_blocking(move || {
             let mut blockers = vec![];
-            if db::get_current_plans(&db)?.accepted.is_none() {
+            if plan_required && db::get_current_plans(&db)?.accepted.is_none() {
                 blockers.push(ProBlocker::PlanNotAccepted);
             }
             if db::kv_get(&db, PRO_CHECK_PASSED_KEY)?.is_none() {
@@ -569,13 +586,16 @@ impl ModeService {
         let entry = audit::entry(AuditAction::ModeChange, account_id, None, vec![], summary);
         audit::record(&self.db, entry, "ok", None).await;
 
-        // The change is committed: a failed blockers read must not hide it. Assume both
-        // blockers (the restrictive answer; the UI re-reads `mode_get` later).
+        // The change is committed: a failed blockers read must not hide it. Assume every
+        // blocker this platform has (the restrictive answer; the UI re-reads `mode_get` later).
         let blockers = match self.blockers().await {
             Ok(b) => b,
             Err(e) => {
                 tracing::warn!(kind = ?e.kind, error = %e.message, "couldn't read the Pro mode blockers after a mode change");
-                vec![ProBlocker::PlanNotAccepted, ProBlocker::CheckNotPassed]
+                let plan = self.plan_required.then_some(ProBlocker::PlanNotAccepted);
+                plan.into_iter()
+                    .chain([ProBlocker::CheckNotPassed])
+                    .collect()
             }
         };
         let state = Self::state_of(next, epoch, blockers);
@@ -857,6 +877,10 @@ mod tests {
     }
 
     fn harness_full(db: Arc<Db>, hook_timeout: Duration) -> H {
+        harness_for(db, hook_timeout, true)
+    }
+
+    fn harness_for(db: Arc<Db>, hook_timeout: Duration, plan_required: bool) -> H {
         let log = Arc::new(Log::default());
         let (l1, l2, l3, l4) = (log.clone(), log.clone(), log.clone(), log.clone());
         // Closed until the service loads the persisted money (as in `lib.rs`).
@@ -893,7 +917,8 @@ mod tests {
                 }),
             )
             .expect("load")
-            .with_hook_timeout(hook_timeout),
+            .with_hook_timeout(hook_timeout)
+            .with_plan_required(plan_required),
         );
         H {
             db,
@@ -987,6 +1012,50 @@ mod tests {
         assert!(shown(&d).is_empty(), "no dialog");
         assert_eq!(h.mode.current().0, Mode::Guided);
         assert!(h.modes.lock().expect("lock").is_empty());
+    }
+
+    #[test]
+    fn n8_only_android_skips_the_plan() {
+        assert_eq!(PLAN_REQUIRED, !cfg!(target_os = "android"));
+    }
+
+    #[tokio::test]
+    async fn n8_android_needs_the_check_and_dialog_but_no_plan() {
+        let db = Arc::new(Db::open_in_memory().expect("db"));
+        let h = harness_for(db, HOOK_TIMEOUT, false);
+        let s = h.mode.state().await.expect("state");
+        assert_eq!(s.mode, Mode::Guided);
+        assert!(!s.can_turn_on_pro);
+        assert_eq!(s.pro_blockers, vec![ProBlocker::CheckNotPassed]);
+
+        // No check: refused without a dialog.
+        let d = dialog([true]);
+        let err = h
+            .mode
+            .set_pro(d.clone(), Some(MARGIN), &selected)
+            .await
+            .expect_err("blocked");
+        assert_eq!(err.message, CHECK_NOT_PASSED_MESSAGE);
+        assert!(shown(&d).is_empty(), "no dialog");
+
+        // Check passed: the dialog still decides.
+        pass_check(&h.db);
+        assert!(h.mode.state().await.expect("state").can_turn_on_pro);
+        let err = h
+            .mode
+            .set_pro(dialog([false]), Some(MARGIN), &selected)
+            .await
+            .expect_err("declined");
+        assert_eq!(err.kind, ErrorKind::CancelledByUser);
+        assert_eq!(h.mode.current().0, Mode::Guided);
+
+        let d = dialog([true]);
+        h.mode
+            .set_pro(d.clone(), Some(MARGIN), &selected)
+            .await
+            .expect("pro");
+        assert_eq!(shown(&d).len(), 1);
+        assert_eq!(h.mode.current(), (Mode::Pro, Money::Real));
     }
 
     #[tokio::test]

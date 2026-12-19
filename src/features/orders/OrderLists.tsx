@@ -105,7 +105,7 @@ export function OrderLists({ actions, unknownActions, className }: OrderListsPro
             onClick={() => setTab(t.id)}
             onKeyDown={(e) => onTabKeyDown(e, i)}
             className={cx(
-              "inline-flex h-8 items-center gap-2 rounded-sm px-3 text-[13px] transition-colors duration-150 ease-out",
+              "inline-flex h-8 items-center gap-2 rounded-sm px-3 text-[13px] max-md:h-12 transition-colors duration-150 ease-out",
               selected
                 ? "bg-s3 font-semibold text-text"
                 : "text-text-2 hover:bg-s2 hover:text-text",

@@ -2,7 +2,7 @@
 // safety tour waits for it. Pro mode is untouched.
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../../lib/ipc";
 import type { InvestorProfile, ModeState, SessionState } from "../../lib/types";
 import { useModeStore } from "../shell/modeStore";
@@ -45,6 +45,8 @@ function renderProbe() {
     </MemoryRouter>,
   );
 }
+
+afterEach(() => vi.unstubAllGlobals());
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -91,6 +93,30 @@ describe("first run", () => {
     useSessionStore.getState().setSession({ state: "no_key" } as SessionState);
     await Promise.resolve();
     expect(ipc.profileGet).not.toHaveBeenCalled();
+  });
+
+  it("opens the Pro check on Android until Pro was turned on, and holds the tour", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    useModeStore.getState().setState({ ...GUIDED, proBlockers: ["check_not_passed"] });
+    renderProbe();
+    await waitFor(() =>
+      expect(screen.getByTestId("where")).toHaveTextContent("/settings/pro-check"),
+    );
+    expect(screen.getByTestId("held")).toHaveTextContent("true");
+    expect(ipc.profileGet).not.toHaveBeenCalled();
+  });
+
+  it("doesn't force the Pro check on Android once Pro was turned on", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    useModeStore.getState().setState({
+      ...GUIDED,
+      canTurnOnPro: true,
+      proBlockers: [],
+      proUnlockedAt: "2026-12-18T00:00:00Z",
+    });
+    renderProbe();
+    await waitFor(() => expect(screen.getByTestId("held")).toHaveTextContent("false"));
+    expect(screen.getByTestId("where")).toHaveTextContent("/today");
   });
 
   it("a failed read doesn't force the flow", async () => {

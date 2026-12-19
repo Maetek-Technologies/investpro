@@ -118,6 +118,7 @@ export function ResultsTable({
 
   const selectColumn: DataTableColumn<ResultRow> = {
     key: "__select",
+    phone: "title",
     width: "40px",
     header: (
       <SelectAll
@@ -131,7 +132,7 @@ export function ResultsTable({
       const id = row.instrumentId;
       return (
         // The label fills the cell so a near miss doesn't open the instrument.
-        <label className="-mx-3 flex h-9 items-center px-3" onClick={stopClick}>
+        <label className="-mx-3 flex h-9 items-center px-3 max-md:h-12" onClick={stopClick}>
           <input
             type="checkbox"
             className={CHECKBOX}
@@ -148,12 +149,13 @@ export function ResultsTable({
     },
   };
 
-  const columns: DataTableColumn<ResultRow>[] = header.map((h) => {
+  const columns: DataTableColumn<ResultRow>[] = header.map((h, i) => {
     const key = columnKey(h);
     if (isLogoColumn(h)) {
       return {
         key,
         width: "44px",
+        phone: "title",
         headerHidden: true,
         header: h.name,
         cell: (row) => <Logo url={row.cells.find((x) => columnKey(x) === key)?.value} />,
@@ -166,6 +168,8 @@ export function ResultsTable({
     return {
       key,
       numeric: isNumericColumn(h),
+      label: h.name,
+      phone: isSymbol ? "title" : i < 8 ? "value" : "more",
       sort: dir === "ASC" ? "ascending" : dir === "DESC" ? "descending" : "none",
       header: (
         <button

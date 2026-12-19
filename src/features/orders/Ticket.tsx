@@ -570,7 +570,7 @@ export function Ticket() {
   return (
     <Card
       title="Order ticket"
-      className="w-[400px] shrink-0"
+      className="w-[400px] shrink-0 max-md:w-full"
       actions={
         <span className="font-num text-[12px] text-muted tabular-nums" data-testid="batch-count">
           Batch: {batchCount} of {MAX_BATCH}

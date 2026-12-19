@@ -45,12 +45,16 @@ export function Change({
   return (
     <span
       data-sign={sign}
-      className={cx("inline-flex items-center gap-1 font-num tabular-nums", tone, className)}
+      className={cx(
+        "inline-flex items-center gap-1 font-num tabular-nums max-md:flex-wrap",
+        tone,
+        className,
+      )}
     >
       {arrow && sign === "positive" && <TriangleUpIcon size={10} />}
       {arrow && sign === "negative" && <TriangleDownIcon size={10} />}
-      <span>{main}</span>
-      {pctText !== null && <span>({pctText})</span>}
+      <span className="whitespace-nowrap">{main}</span>
+      {pctText !== null && <span className="whitespace-nowrap">({pctText})</span>}
     </span>
   );
 }

@@ -57,7 +57,9 @@ pub async fn update_settings(
     let updated = tokio::task::spawn_blocking(move || settings.update(&patch))
         .await
         .map_err(AppError::from)??;
-    state.pollers.set_tray_mode(updated.tray_mode);
+    state
+        .pollers
+        .set_tray_mode(cfg!(desktop) && updated.tray_mode);
     // Tray icon on/off (P5-04). Building it waits for the main thread: keep that off the
     // async runtime. A failure leaves the setting saved and is only logged.
     let tray_mode = updated.tray_mode;

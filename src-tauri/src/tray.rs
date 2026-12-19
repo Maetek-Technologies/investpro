@@ -7,14 +7,22 @@
 //! instruments (`pollers::quotes::set_window_hidden`); the views poll again on show. With it off there is no icon and closing the window behaves as
 //! before. The icon is created and removed from Rust only; the webview gets no tray
 //! permission.
+//!
+//! Android has no tray: the icon code is desktop only and [`sync`] does nothing there. What
+//! happens when the app leaves the screen is in `screens.rs`.
 
+use tauri::AppHandle;
+#[cfg(desktop)]
+use tauri::Manager;
+#[cfg(desktop)]
 use tauri::menu::{Menu, MenuItem};
+#[cfg(desktop)]
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Manager};
 
 use crate::pollers::PollerHub;
 use crate::pollers::quotes::QuoteSubscriptions;
 use crate::safety::live::LiveTrading;
+#[cfg(desktop)]
 use crate::state::AppState;
 
 pub const TRAY_ID: &str = "investpro-tray";
@@ -58,6 +66,7 @@ pub fn menu_action(id: &str) -> Option<MenuAction> {
 
 /// Creates the tray icon when `enabled` and removes it otherwise. Idempotent. Blocks
 /// until the main thread has built the icon: call from setup or a blocking task.
+#[cfg(desktop)]
 pub fn sync(app: &AppHandle, enabled: bool) -> tauri::Result<()> {
     if !enabled {
         app.remove_tray_by_id(TRAY_ID);
@@ -84,7 +93,14 @@ pub fn sync(app: &AppHandle, enabled: bool) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Android has no tray icon.
+#[cfg(mobile)]
+pub fn sync(_app: &AppHandle, _enabled: bool) -> tauri::Result<()> {
+    Ok(())
+}
+
 /// Shows, restores and focuses the main window, and tells the pollers it is visible.
+#[cfg(desktop)]
 pub fn show_main(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         for (what, res) in [
@@ -103,6 +119,7 @@ pub fn show_main(app: &AppHandle) {
 }
 
 /// Hides the main window to the tray.
+#[cfg(desktop)]
 pub fn hide_main(window: &tauri::Window) {
     if let Err(e) = window.hide() {
         tracing::warn!(error = %e, "couldn't hide the main window");

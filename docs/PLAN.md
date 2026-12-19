@@ -25,7 +25,7 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
 
 | Area | Decision |
 |---|---|
-| Platforms | Windows, macOS, Linux |
+| Platforms | Windows, macOS, Linux; Android in progress (`ANDROID_PLAN.md`) |
 | Frontend | React + TypeScript (Vite) |
 | Backend | Pure Rust HTTP client (`reqwest`), no ClearStreet SDK |
 | Trading scope | Orders + execution strategies (SOR/VWAP/TWAP/DMA) + option exercise instructions + **easy-to-borrow short selling only**. Hard-to-borrow shorts are blocked in-app (Q1) |
@@ -93,6 +93,8 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
   (`open_news_link` opens http(s) links `get_news` returned); no opener permission is
   granted to any webview.
 - `rusqlite` (bundled SQLite) for local records (§5 Local persistence)
+- Android only (user-approved 2026-12-18): `android-native-keyring-store` + `keyring-core`
+  (keys, instead of `keyring`), `webpki-root-certs` (CA roots). See `ANDROID_PLAN.md` §2
 - Also: `uuid` (v7 client IDs), `chrono`, `base64` (JWT `exp`), `zeroize`, `rand`,
   `async-trait`, `url`, `tracing-subscriber`, `tracing-appender`. Exact list:
   `TASKS.md` P0-01

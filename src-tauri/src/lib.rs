@@ -12,6 +12,7 @@ pub mod expiry;
 pub mod exposure;
 pub mod guided;
 pub mod history;
+pub mod http;
 pub mod keystore;
 pub mod learn;
 pub mod logging;
@@ -24,6 +25,8 @@ pub mod paper;
 pub mod pollers;
 pub mod research;
 pub mod safety;
+#[cfg(any(target_os = "android", test))]
+pub mod screens;
 pub mod session;
 pub mod settings;
 pub mod state;
@@ -79,7 +82,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     // Pollers start paused until the session reaches Connected.
     let pollers = Arc::new(PollerHub::new_paused(health_emit));
-    pollers.set_tray_mode(settings.get().tray_mode);
+    pollers.set_tray_mode(cfg!(desktop) && settings.get().tray_mode);
 
     let db = Arc::new(db::open(&app.path().app_data_dir()?.join(config::DB_FILE))?);
     // SAFETY.md §5: orders whose POST was interrupted by the app stopping are unknown;
@@ -584,7 +587,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // P8-04: one quiet update check at launch, prod build only. Errors are only logged; a
     // newer version shows a status-bar notice. It never downloads or installs.
-    #[cfg(feature = "prod")]
+    #[cfg(all(feature = "prod", desktop))]
     updater::plugin::spawn_startup_check(&handle);
 
     // Coach (N4): the Anthropic key has its own keychain entry. The client stays inside the
@@ -647,6 +650,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         coach_answers,
         uses_key_file,
     });
+    #[cfg(target_os = "android")]
+    screens::attach(app.handle().clone());
     Ok(())
 }
 
@@ -661,7 +666,7 @@ pub fn run() {
     // second prod launch exits at once; the running app shows and focuses its main window
     // (also when hidden to the tray). The second launch's argv and cwd are ignored and
     // never logged.
-    #[cfg(feature = "prod")]
+    #[cfg(all(feature = "prod", desktop))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
         tracing::info!("another launch was started; showing the running window");
         tray::show_main(app);
@@ -669,7 +674,7 @@ pub fn run() {
     // Updater (P7-01), **prod build only**, used from Rust only (`check_for_update` /
     // `install_update`); no updater or process permission is granted to any webview. It
     // never installs by itself; it checks once quietly at launch (P8-04, in `setup`).
-    #[cfg(feature = "prod")]
+    #[cfg(all(feature = "prod", desktop))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
     builder
         // Last update `check_for_update` found (empty in mock/dev builds).
@@ -699,6 +704,7 @@ pub fn run() {
             match event {
                 // Tray mode (P5-04): closing hides the window; pollers keep running. Only
                 // when the tray icon really exists, so the window can always come back.
+                #[cfg(desktop)]
                 tauri::WindowEvent::CloseRequested { api, .. }
                     if tray::close_action(
                         state.settings.get().tray_mode
@@ -708,9 +714,12 @@ pub fn run() {
                     api.prevent_close();
                     tray::hide_main(window);
                 }
+                // On Android, being on screen or not is handled in `screens.rs`.
+                #[cfg(desktop)]
                 tauri::WindowEvent::Focused(true) => {
                     pollers::quotes::set_window_hidden(&state.quotes, &state.pollers, false)
                 }
+                #[cfg(desktop)]
                 tauri::WindowEvent::Focused(false) | tauri::WindowEvent::Resized(_) => {
                     let hidden = !window.is_visible().unwrap_or(true)
                         || window.is_minimized().unwrap_or(false);

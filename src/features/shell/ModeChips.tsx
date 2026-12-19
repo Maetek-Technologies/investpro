@@ -24,7 +24,7 @@ export function ModeChip() {
       type="button"
       aria-label={modeChipLabel(mode)}
       onClick={() => navigate(`/settings#${MODE_ANCHOR}`)}
-      className="inline-flex h-8 shrink-0 items-center rounded-sm px-2.5 text-[12px] font-semibold text-text-2 transition-colors hover:bg-s2 hover:text-text"
+      className="inline-flex h-8 shrink-0 items-center rounded-sm px-2.5 text-[12px] max-md:h-12 font-semibold text-text-2 transition-colors hover:bg-s2 hover:text-text"
     >
       {MODE_LABEL[mode]}
     </button>
@@ -59,7 +59,7 @@ export function ContentFrame({ children }: { children: ReactNode }) {
     <main
       data-practice-frame={practice ? "" : undefined}
       className={cx(
-        "relative min-h-0 flex-1 overflow-auto p-6",
+        "relative min-h-0 flex-1 overflow-auto p-3 md:p-6",
         practice && "border-t-2 border-practice-line",
       )}
     >

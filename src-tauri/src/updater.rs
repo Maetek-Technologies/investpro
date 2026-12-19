@@ -298,8 +298,8 @@ pub fn rfc3339_from_unix(secs: i64) -> Option<String> {
     chrono::DateTime::<chrono::Utc>::from_timestamp(secs, 0).map(|d| d.to_rfc3339())
 }
 
-/// The real updater (`tauri-plugin-updater`), prod build only.
-#[cfg(feature = "prod")]
+/// The real updater (`tauri-plugin-updater`), desktop prod build only.
+#[cfg(all(feature = "prod", desktop))]
 pub mod plugin {
     use std::sync::Arc;
 

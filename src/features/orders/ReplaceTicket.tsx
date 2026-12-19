@@ -28,6 +28,7 @@ import { OrderText } from "./OpenOrdersTable";
 import { usesLimitOffset, usesLimitPrice, usesStopPrice, usesTrailing } from "./ticketOptions";
 import { useOpenOrders, useSelectedAccountId } from "./useOrderData";
 import { useTicketStore } from "./useTicketStore";
+import { OrderLine } from "../../components/OrderLine";
 
 export const REPLACE_NOTE = "Preview never sends. Replacing opens a system confirmation dialog.";
 export const NO_LONGER_OPEN = "This order is no longer open. Nothing can be replaced.";
@@ -195,7 +196,7 @@ export function ReplaceTicket({ order, suggested }: ReplaceTicketProps) {
   return (
     <Card
       title="Replace order"
-      className="w-[400px] shrink-0"
+      className="w-[400px] shrink-0 max-md:w-full"
       actions={
         <Button
           variant="ghost"
@@ -310,13 +311,9 @@ export function ReplaceTicket({ order, suggested }: ReplaceTicketProps) {
             data-testid="replace-preview"
           >
             <span className="text-[12px] font-semibold text-muted">Before</span>
-            <span className="font-num text-[13px] whitespace-pre text-text-2 tabular-nums">
-              {preview.before}
-            </span>
+            <OrderLine text={preview.before} className="text-[13px] text-text-2" />
             <span className="mt-1 text-[12px] font-semibold text-muted">After</span>
-            <span className="font-num text-[13px] whitespace-pre text-text tabular-nums">
-              {preview.after}
-            </span>
+            <OrderLine text={preview.after} className="text-[13px] text-text" />
           </div>
         )}
         {submitReason && (

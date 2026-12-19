@@ -205,14 +205,14 @@ export function SearchBox({
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onKeyDown={onKeyDown}
-        className="h-8 w-full rounded-sm border border-line bg-bg px-3 text-[13px] text-text placeholder:text-muted transition-colors duration-150 ease-out hover:border-muted"
+        className="h-8 w-full rounded-sm border border-line bg-bg px-3 text-[13px] text-text max-md:h-12 max-md:text-[16px] placeholder:text-muted transition-colors duration-150 ease-out hover:border-muted"
       />
 
       {showPopover && (
         <div
           // Keep focus in the input while clicking inside the popover.
           onMouseDown={(e) => e.preventDefault()}
-          className="absolute top-[calc(100%+4px)] left-0 z-50 w-[420px] overflow-hidden rounded-md border border-line bg-s1 shadow-lg"
+          className="absolute top-[calc(100%+4px)] left-0 z-50 w-[420px] max-w-[calc(100vw-32px)] overflow-hidden rounded-md border border-line bg-s1 shadow-lg"
         >
           {waiting && results.length === 0 ? (
             <div aria-label="Searching" className="flex flex-col gap-2 p-3">
@@ -248,7 +248,7 @@ export function SearchBox({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(inst)}
                   className={
-                    "flex h-9 items-center gap-3 px-3 text-[13px] " +
+                    "flex h-9 items-center gap-3 px-3 text-[13px] max-md:h-12 " +
                     (reason ? "cursor-not-allowed " : "cursor-pointer ") +
                     (i === activeIndex ? "bg-s3" : "")
                   }

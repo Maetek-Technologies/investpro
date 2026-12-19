@@ -1,0 +1,230 @@
+# InvestPro for Android: plan
+
+Same repo, same Rust core, same React app. The Android project is
+`src-tauri/gen/android/` (generated once by `tauri android init`, then edited by hand and
+committed). Task format and Definition of Done: as in `TASKS.md` and `CLAUDE.md`.
+
+## 1. Decisions (user, 2026-12-18)
+
+| ID | Decision |
+|---|---|
+| D-A1 | **Pro mode first**, then Guided mode. |
+| D-A2 | **Alerts notify in the background**, through a foreground service (§4). |
+| D-A3 | Distributed as a **signed APK** on GitHub Releases, not Google Play. |
+| D-A4 | New Android-only crates approved: `android-native-keyring-store`, `keyring-core`, `webpki-root-certs`. |
+| D-A5 | The phone app shows the **Pro check at first run** until Guided mode is built (A5). |
+| D-A6 | Opening the **chart does not turn live trading off**. Leaving the app still does. |
+| D-A7 | Turning on live trading needs a **fingerprint or PIN**. |
+| D-A8 | Turning on Pro mode needs **no accepted plan** on Android; the Pro check and the dialog stay (2026-12-18, SAFETY N-8). |
+
+Open questions are in §6.
+
+## 2. What is different on Android
+
+| Area | Desktop | Android |
+|---|---|---|
+| API keys | OS keychain | Same entries, encrypted with a key held by the Android Keystore (`keystore/keychain.rs`) |
+| HTTPS certificates | The OS verifier | Mozilla's CA roots built into the app (`http.rs`). Certificates the user installs on the phone are not trusted. New roots arrive with app updates |
+| Confirm dialog | Safe button first (Windows, macOS) | Safe button **second**: Back or a tap outside reports the second button (`safety/dialog.rs`) |
+| Leaving the app | Tray mode, or the window closes | When no InvestPro screen is visible any more, live trading goes off and the pollers pause (`screens.rs`) |
+| Tray, single instance, updater | Yes | None. New versions are installed from the APK |
+| Chart | Second window | Second screen, `ChartActivity`, with no permissions |
+| Backups | n/a | Turned off: no cloud backup or device transfer of the database or keys |
+
+Order safety stays in Rust and is shared. Nothing in `SAFETY.md` is relaxed for Android.
+
+## 3. Tasks
+
+### A0: Foundation
+
+#### A0-01 Core compiles for Android
+- **Files**: `Cargo.toml`, `http.rs`, `keystore/`, `tray.rs`, `lib.rs`, `chart.rs`,
+  `updater.rs`, `commands/{app,updates}.rs`, `gen/android/`
+- **Done when**: `cargo check --lib --target aarch64-linux-android` passes for the mock and
+  prod builds with no warnings; desktop tests, clippy and fmt still pass.
+
+#### A0-02 Dialog and live-trading safety
+- **Files**: `safety/dialog.rs`, `safety/submit.rs`, `tray.rs`, `SAFETY.md`
+- **Done when**: `s4_dismissing_never_confirms_where_it_reports_the_second_button` and
+  `s4_app_suspended_during_dialog_sends_nothing` pass.
+
+#### A0-03 Debug APK
+- **Depends on**: A0-01
+- **Done when**: `pnpm tauri android build --debug --apk --target aarch64` produces an APK.
+
+#### A0-04 First run on a device
+- **Depends on**: A0-03
+- **Steps**: install the mock build; reach the PC's mock server with
+  `adb reverse tcp:4011 tcp:4011`.
+- **Done when**, on a real phone: the app starts; a key survives a restart and is gone after
+  "Forget key"; an HTTPS request succeeds and a bad certificate is refused; the chart opens,
+  can't call any command, and Back returns to the app; logs contain no key.
+
+#### A0-05 Confirm dialog on a device (blocks every prod build)
+- **Depends on**: A0-04
+- **Done when**, against the mock, for submit, replace, cancel, cancel all, option
+  instruction and "Turn on live trading?": Back, a tap outside, Home, screen lock and
+  rotation all send nothing, and the app can still be used afterwards. Killing the app while
+  a request is in flight leaves the order **unknown** and it is reconciled at next start.
+
+#### A0-07 Chart keeps live trading on (D-A6)
+- **Status**: built and unit-tested; not yet checked on a device. Tauri doesn't forward
+  `onStart`/`onStop`, so `AppActivity` reports them to `screens.rs`. **Every new
+  activity must extend it.** Android may send `onStop` a moment after the user leaves.
+- **Files**: `screens.rs`, `lib.rs`, `Screens.kt`, `AppActivity.kt`, `SAFETY.md` S-3
+- **Steps**: treat "the app left the screen" as *no* InvestPro screen being visible. Moving
+  main → chart or chart → main (Back) changes nothing. Home, app switch or screen lock from
+  **either** screen turns live trading off. A flag that only skips the next main-screen
+  pause is not enough: leaving the app from the chart must count too. If it can't tell, off.
+- **Done when**: a test covers each of those moves, and they are checked on a device.
+
+#### A0-08 Fingerprint or PIN for live trading (D-A7)
+- **Depends on**: A0-05
+- **Steps**: checked from Rust, after the native "Turn on live trading?" dialog and before
+  the switch goes on. Failed, cancelled or unavailable = live trading stays off. A phone with
+  no screen lock can't turn it on. The check itself must not trip A0-07 (older
+  Android versions may show the PIN on a separate system screen, which stops ours). The plugin is a new
+  dependency: tell the user which one.
+- **Done when**: a test shows each non-success result leaves it off; checked on a device.
+
+#### A0-06 CI
+- **Depends on**: A0-03
+- **Files**: `.github/workflows/ci.yml`
+- **Done when**: every PR builds the debug APK (mock) on Ubuntu.
+
+### A1: Phone shell
+
+#### A1-01 Layout switch and bottom navigation
+- **Files**: `features/shell/*`, `UI_SPEC.md` (new section)
+- **Steps**: below 768 px wide, replace the side nav with a bottom bar: **Portfolio, Orders,
+  Markets, Watchlists, More**. More lists Screeners, Options, Research, Alerts, Settings.
+  Respect the status bar, gesture bar and on-screen keyboard.
+- **Done when**: every Pro route is reachable by touch at 360 px with no sideways page
+  scroll; desktop is unchanged.
+
+#### A1-02 Phone top bar
+- **Done when**: the live-trading switch and **Cancel all** are always visible on every
+  screen; search opens full screen; account, mode and market status are one tap away.
+
+#### A1-03 Tables as cards
+- **Files**: `components/DataTable.tsx` and its users
+- **Steps**: a phone layout for `DataTable`: each row is a card; columns say whether they are
+  the title, a main value, or behind "More".
+- **Done when**: no table needs sideways scrolling at 360 px, except the option chain.
+  Padded OSI symbols are still shown in full (CLAUDE.md rule 6).
+
+#### A1-04 Touch
+- **Done when**: touch targets are at least 48 px; nothing needs hover or a keyboard;
+  price and quantity fields open the decimal keypad and still hold strings; Back closes the
+  open sheet, then goes back, then leaves the app.
+
+### A2: Pro mode on the phone
+
+Each task: usable at 360 px, existing tests pass, new layout tests, checked on a device.
+
+| Task | Screens |
+|---|---|
+| A2-01 | Connect and key entry, Pro check at first run (D-A5), Settings (no tray, updater or logs-folder rows) |
+| A2-02 | Portfolio, positions, exposure, history chart |
+| A2-03 | Order ticket: all types, strategies, the short-sale callout, validation |
+| A2-04 | Batch, preview and submit; open orders; replace; cancel; unknown orders |
+| A2-05 | Markets, instrument page, watchlists |
+| A2-06 | Screeners: filters in a sheet, results as cards |
+| A2-07 | Options: positions, chain (calls or puts, scrolls sideways with strikes fixed), instructions |
+| A2-08 | Research |
+| A2-09 | Omni as a full screen |
+
+### A3: Background alerts (§4)
+
+#### A3-01 Foreground service
+- **Files**: `gen/android/.../AlertService.kt`, manifest, `alerts.rs`, `pollers/`
+- **Done when**: with "Watch alerts in the background" on, an alert fires with the app off
+  screen and the phone locked; live trading stays off; only the instruments with alerts are
+  polled; Stop in the notification stops it.
+
+#### A3-02 Permission and honest status
+- **Done when**: notification permission is asked for when the user first turns alerts on,
+  not at launch; if it is refused or Android stops the service, the Alerts screen says
+  alerts are not being watched.
+
+### A4: Release
+
+#### A4-01 Signing
+- **Steps**: the **user** creates and backs up the release keystore. It is never committed;
+  CI gets it from repo secrets. Losing it means users must uninstall before updating.
+- **Done when**: the release workflow adds a signed prod APK to the **draft** release.
+
+#### A4-02 New-version notice
+- **Done when**: the app says a newer release exists and opens its page; it installs nothing.
+
+#### A4-03 Live checklist
+- **Read**: `docs/notes/phase3-live-checklist.md`
+- **Done when**: A0-05 passes on the release build and the **user** has run the checklist by
+  hand with small orders.
+
+### A5: Guided mode
+
+| Task | Screens |
+|---|---|
+| A5-01 | Guided navigation, Welcome, profile and plan |
+| A5-02 | Today, Discover, Holdings |
+| A5-03 | Trade and Review |
+| A5-04 | Practice |
+| A5-05 | Journal, Learn |
+| A5-06 | Coach as a full screen, consent and key |
+
+Until A5 is done, first run on the phone goes to the Pro check, then Pro (D-A5; built in A2-01).
+
+## 4. Background alerts
+
+ClearStreet has no alerts or push messages, so the app has to keep checking prices itself.
+Android suspends an app that is off screen, so the checks need a **foreground service**: the
+app keeps running while a permanent "Watching alerts" notification is shown. This is the
+phone version of tray mode.
+
+- Off by default; the user turns it on.
+- It only reads quotes for instruments with alerts. Live trading is off while it runs.
+- It uses battery and data, and some phone makers still stop such services. The app has to
+  say when alerts are not being watched, and never imply they are.
+- A server that sends push messages was rejected: it would have to hold the API key
+  (CLAUDE.md rule 2).
+
+## 5. Risks
+
+| Risk | Plan |
+|---|---|
+| A dismissed dialog counts as a confirm | Fixed in code, tested; checked on a device in A0-05. Re-check after every `tauri-plugin-dialog` update |
+| The dialog is destroyed (rotation, Android reclaims the app) and never answers | A0-05. No answer must send nothing and must not block the next order |
+| The chart screen can't open on older Android versions | A0-04 decides the lowest supported version |
+| TradingView pages misbehave in the phone's web view | A0-04 |
+| Accidental taps on small screens | 48 px targets; the native dialog stays on every order action |
+
+## 6. Open questions
+
+| ID | Question | Default if not answered |
+|---|---|---|
+| Q-A4 | Lowest Android version? | Decided by A0-04 |
+
+## 7. Status (2026-12-18, branch `feat/android`, uncommitted)
+
+- A0-01, A0-02: done in code; type-check, clippy and tests pass.
+- A0-03: the first APK packaged, but without `assets/tauri.conf.json`, which the notification
+  plugin reads when it loads. Don't install it; the rebuilt one has the file.
+- A0-07: built and unit-tested; device check open.
+- A1-01, A1-02: built, with tests (`PhoneShell.test.tsx`), and looked at in Chrome at 360 px
+  with fake data. Open: device check; small buttons inside pages (A1-04).
+- A1-03: built. Tables are cards (UI_SPEC §7.1); order lines wrap (`OrderLine`) so the price
+  is never cut off. Looked at in Chrome with sample positions and orders. Not looked at with
+  data: batch preview, Replace, option chain, instrument page, screener results, watchlists.
+- A1-04: shared buttons, inputs and tabs are 48 px. Open: the Back button (sheet, then back,
+  then leave), small links and list rows, hover-only hints.
+- The Alerts screen still describes tray mode on the phone (A3).
+- Next: the rest of A1-04, then A0-08 and A2.
+- Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
+  (for `pnpm mock`).
+- **Building on Windows**: `tauri android build` needs symbolic links, so Developer Mode has
+  to be on. Without it the build stops after the Rust library; copying the library to
+  `jniLibs/arm64-v8a` and `tauri.conf.json` to `assets`, then running
+  `gradlew assembleArm64Debug -x rustBuildArm64Debug`, also works.
+- Claude Code sessions on this PC need `pnpm_config_node_linker=hoisted` and `CI=true`.
+  `ANDROID_HOME` and `NDK_HOME` are set for the user; open a new terminal to see them.

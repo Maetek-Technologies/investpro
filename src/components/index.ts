@@ -22,6 +22,7 @@ export { isStale, LastUpdated, type LastUpdatedProps } from "./LastUpdated";
 export { LiveRegion } from "./LiveRegion";
 export { Money, type MoneyProps } from "./Money";
 export { NumberInput, type NumberInputProps } from "./NumberInput";
+export { OrderLine } from "./OrderLine";
 export {
   PRACTICE_BADGE_LABEL,
   PRACTICE_BADGE_TEXT,
@@ -40,6 +41,7 @@ export {
 } from "./RichText";
 export { Segmented, type SegmentedOption, type SegmentedProps } from "./Segmented";
 export { Select, type SelectOption, type SelectProps } from "./Select";
+export { Sheet, type SheetProps } from "./Sheet";
 export { Skeleton, type SkeletonProps } from "./Skeleton";
 export {
   ORDER_STATUSES,

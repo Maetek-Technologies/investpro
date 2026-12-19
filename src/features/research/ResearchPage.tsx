@@ -42,7 +42,7 @@ function ResearchHome() {
           <SearchBox
             label="Search symbols for research"
             globalShortcut={false}
-            className="w-80"
+            className="w-80 max-w-full"
             onSelect={(inst) => navigate(researchPath(inst.id))}
           />
         </div>

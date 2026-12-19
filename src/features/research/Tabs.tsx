@@ -67,7 +67,7 @@ export function Tabs<T extends string>({
               onClick={() => onChange(t.id)}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cx(
-                "inline-flex h-8 items-center rounded-sm px-3 text-[13px] transition-colors duration-150 ease-out",
+                "inline-flex h-8 items-center rounded-sm px-3 text-[13px] max-md:h-12 transition-colors duration-150 ease-out",
                 selected
                   ? "bg-s3 font-semibold text-text"
                   : "text-text-2 hover:bg-s2 hover:text-text",

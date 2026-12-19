@@ -15,6 +15,7 @@ code, and read the doc for your area before touching it.
 | Screens, styling, components, copy | `docs/UI_SPEC.md` (tokens and exact strings) |
 | Local storage | `docs/DB_SCHEMA.md` |
 | Tests, mock server | `docs/TESTING.md` |
+| Android | `docs/ANDROID_PLAN.md` (decisions, tasks, what differs from desktop) |
 | API field names/shapes | `docs/clearstreet-openapi.yaml` (source of truth; gitignored, proprietary) |
 
 If a doc and the spec disagree, the **spec wins** for API shapes; tell the user about the
@@ -65,7 +66,7 @@ InvestPro/
 
 ## Tooling and commands
 
-Package manager: **pnpm** (v12). Node 22+ (developed on 26). Rust stable (latest), edition 2024. React 19, Vite 8, TypeScript 6, Tailwind CSS 4.
+Package manager: **pnpm** (v12). Node 24.18+ (developed on 26). Rust stable (latest), edition 2024. React 19, Vite 8, TypeScript 6, Tailwind CSS 4.
 
 | Purpose | Command |
 |---|---|

@@ -325,7 +325,7 @@ impl HttpLogoFetcher {
                 attempt.follow()
             }
         });
-        let http = reqwest::Client::builder()
+        let http = crate::http::client_builder()
             .user_agent(concat!("InvestPro/", env!("CARGO_PKG_VERSION")))
             .connect_timeout(CONNECT_TIMEOUT)
             .timeout(TIMEOUT)

@@ -3,6 +3,7 @@ import { DataTable, EmptyState, StatusBadge, type DataTableColumn } from "../../
 import { fmtClientId, fmtPrice, fmtTime } from "../../lib/format";
 import type { Order, UnknownOrderStatus } from "../../lib/types";
 import { filledText, orderSummary, tifStrategy } from "./orderFormat";
+import { OrderLine } from "../../components/OrderLine";
 
 export const EMPTY_OPEN_TEXT = "No open orders.";
 export const EMPTY_ALL_TEXT = "No orders yet.";
@@ -18,9 +19,7 @@ type Row = { kind: "order"; order: Order } | { kind: "unknown"; row: UnknownOrde
 
 /** Order text in mono with `white-space: pre` so OSI symbols keep their spaces. */
 export function OrderText({ order }: { order: Order }) {
-  return (
-    <span className="font-num whitespace-pre text-text tabular-nums">{orderSummary(order)}</span>
-  );
+  return <OrderLine text={orderSummary(order)} className="text-text" />;
 }
 
 function ClientId({ id }: { id: string }) {
@@ -47,6 +46,7 @@ const STATUS_COL: DataTableColumn<Row> = {
 
 const ORDER_COL: DataTableColumn<Row> = {
   key: "order",
+  phone: "title",
   header: "Order",
   cell: (r) =>
     r.kind === "order" ? (
@@ -72,6 +72,7 @@ const TIF_COL: DataTableColumn<Row> = {
 const CLIENT_COL: DataTableColumn<Row> = {
   key: "client",
   header: "Client ID",
+  phone: "more",
   cell: (r) => <ClientId id={r.kind === "order" ? r.order.client_order_id : r.row.clientOrderId} />,
 };
 
@@ -117,6 +118,7 @@ export function OpenOrdersTable({
     columns.push({
       key: "actions",
       header: "Actions",
+      phone: "full",
       cell: (r) =>
         r.kind === "order" ? (actions?.(r.order) ?? null) : (unknownActions?.(r.row) ?? null),
     });
@@ -137,7 +139,7 @@ export function OpenOrdersTable({
 
 const ALL_COLUMNS: readonly DataTableColumn<Order>[] = [
   { key: "status", header: "Status", cell: (o) => <StatusBadge status={o.status} /> },
-  { key: "order", header: "Order", cell: (o) => <OrderText order={o} /> },
+  { key: "order", header: "Order", phone: "title", cell: (o) => <OrderText order={o} /> },
   { key: "filled", header: "Filled", numeric: true, cell: filledText },
   {
     key: "avg",
@@ -146,7 +148,12 @@ const ALL_COLUMNS: readonly DataTableColumn<Order>[] = [
     cell: (o) => (o.average_fill_price ? fmtPrice(o.average_fill_price) : "—"),
   },
   { key: "tif", header: "TIF · Strategy", cell: tifStrategy },
-  { key: "client", header: "Client ID", cell: (o) => <ClientId id={o.client_order_id} /> },
+  {
+    key: "client",
+    header: "Client ID",
+    phone: "more",
+    cell: (o) => <ClientId id={o.client_order_id} />,
+  },
   {
     key: "updated",
     header: "Updated",

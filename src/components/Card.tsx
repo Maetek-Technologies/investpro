@@ -47,7 +47,7 @@ export function Card({
       {hasHeader && (
         <header
           className={cx(
-            "flex min-h-12 items-center justify-between gap-3 px-4 py-2",
+            "flex min-h-12 items-center justify-between gap-3 px-4 py-2 max-md:flex-wrap",
             !isCollapsed && "border-b border-line-soft",
           )}
         >
@@ -84,7 +84,11 @@ export function Card({
           ) : (
             <span />
           )}
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          {actions && (
+            <div className="flex shrink-0 items-center gap-2 max-md:max-w-full max-md:shrink max-md:flex-wrap">
+              {actions}
+            </div>
+          )}
         </header>
       )}
       <div id={bodyId} hidden={isCollapsed} className={cx("min-w-0 flex-1", !flush && "p-4")}>

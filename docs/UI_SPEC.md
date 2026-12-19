@@ -217,6 +217,35 @@ Routes: `/portfolio` (default), `/orders`, `/markets` (§5.11), `/instrument/:id
 `/connect/passphrase`, `/unlock`. `/research` (no id) shows the Research search. Unknown
 paths redirect to `/portfolio`.
 
+### 4.1 Phone layout (Android, below 768 px)
+
+```
+┌ Top bar, 64 px ──────────────────────────┐
+│ [●] [🔍]        [LIVE OFF] [Cancel all (n)] │
+├──────────────────────────────────────────┤
+│ Content area (route), 12 px padding        │
+├──────────────────────────────────────────┤
+│ Portfolio  Orders  Markets  Watchlists  More │
+└──────────────────────────────────────────┘
+```
+
+- Same routes and screens as §4. Desktop windows are at least 1280 px wide, so they never
+  get this layout (`lib/useIsPhone.ts`).
+- **Always visible, on every screen**: the live trading switch ("LIVE ON" / "LIVE OFF",
+  read out as "LIVE TRADING ON" / "OFF"; same colours as §6.1) and Cancel all. A failed
+  switch shows its reason under the top bar, since there is no tooltip.
+- **Status button** (`aria-label` "Account and status. {connection}"): its dot is the status
+  bar's connection dot. Opens a sheet with the account picker, mode, market status, poller
+  times and key expiry. There is no status bar.
+- **Search** opens a full-screen panel.
+- **Bottom bar**: the first four side-nav items and **More** (the other items, then Omni AI;
+  in Guided, the coach). More is highlighted while one of its pages is open.
+- **Sheets** (`components/Sheet.tsx`): modal; closed by the button, Esc, a tap outside or
+  going to another page. Focus goes back to the button that opened them.
+- The Omni or coach dock covers the content area but not the two bars. Choosing a page
+  closes it.
+- Touch targets are at least 48 px high.
+
 ---
 
 ## 5. Screens
@@ -1200,6 +1229,18 @@ Library test for its states.
 
 Icons: inline SVG components, 1.6–1.8 px stroke, `currentColor`, `aria-hidden` when
 decorative. No emoji anywhere. No icon font.
+
+### 7.1 Tables on a phone
+
+Below 768 px `DataTable` shows one card per row (a labelled `<ul>`), never a sideways scroll
+box. The first column is the card's title; the rest are label + value pairs, two per line;
+action columns get their own line. A column can say where it goes with `phone`
+("title", "value", "full", "more"). "more" hides it behind "More details", used only for
+reference values (client order ID, a screener's 9th column and later), never for anything
+needed to judge an order or a position. Sort buttons and "select all" sit above the cards.
+Option symbols keep their padding. Numbers are never split over two lines. Order lines
+(`OrderLine`: open orders, batch preview, Replace before/after, Omni cards) wrap so that the
+price always shows, but never inside an option symbol. The option chain is not a `DataTable` and keeps its grid.
 
 ---
 
@@ -2221,6 +2262,10 @@ fixed above, chosen in N1-07: the submit button "Check my answers", the per-ques
 marker "Needs another look." (the group gets `aria-invalid`), the link "Back to Settings"
 (→ `/settings#mode`), and the singular "1 answer needs another look.". A pass re-reads
 `mode_get` (Rust emits no event for it) so the card's blockers update.
+
+**Android** (ANDROID_PLAN D-A5): the first run opens the check instead of `/welcome`, once per
+app run until Pro has been turned on; the safety tour waits. No plan is needed (SAFETY N-8).
+After a pass "Turn on Pro mode…" replaces "Check my answers" and raises the native dialog.
 
 **Native dialogs** (Rust, `tauri-plugin-dialog`; safe button first per S-4):
 As built (N1-03, `mode.rs`): "Turn on Pro mode" and "Use real money" exactly as below

@@ -1227,6 +1227,26 @@ mod tests {
         assert!(h.api.submits().is_empty());
     }
 
+    /// Android: leaving the app while the submit dialog is open forces live trading off; the
+    /// post-dialog re-check refuses the send.
+    #[tokio::test]
+    async fn s4_app_suspended_during_dialog_sends_nothing() {
+        let h = Harness::new(FakeApi::new(), true).await;
+        let res = h.preview(&[draft("d1", "AAPL", "1", "150")]).await;
+        let live = h.live.clone();
+        let dialog = Arc::new(ChangesThenConfirms(Box::new(move || {
+            let quotes = crate::pollers::quotes::QuoteSubscriptions::new();
+            let hub = crate::pollers::PollerHub::new(Arc::new(|_| {}));
+            crate::screens::apply(crate::screens::Change::Left, &live, &quotes, &hub);
+        })));
+        let err = h
+            .submit(dialog, &res.token)
+            .await
+            .expect_err("app suspended");
+        assert_eq!(err.kind, ErrorKind::Blocked);
+        assert!(h.api.submits().is_empty());
+    }
+
     #[tokio::test]
     async fn s4_account_switch_during_dialog_sends_nothing() {
         let h = Arc::new(Harness::new(FakeApi::new(), true).await);

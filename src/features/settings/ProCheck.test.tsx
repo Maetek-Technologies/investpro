@@ -1,9 +1,9 @@
 // N1-07: Pro mode check (UI_SPEC §10.11). Questions and marking come from Rust.
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../../lib/ipc";
 import { createQueryClient } from "../../lib/queryClient";
 import type { ModeState, ProCheckQuestions } from "../../lib/types";
@@ -15,6 +15,7 @@ vi.mock("../../lib/ipc", () => ({
   modeGet: vi.fn(),
   modeProCheckQuestions: vi.fn(),
   modeProCheckSubmit: vi.fn(),
+  modeSetPro: vi.fn(),
 }));
 
 const QUESTIONS: ProCheckQuestions = {
@@ -48,6 +49,8 @@ function renderCheck() {
   );
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 beforeEach(() => {
   vi.clearAllMocks();
   useModeStore.getState().reset();
@@ -55,6 +58,41 @@ beforeEach(() => {
 });
 
 describe("ProCheck", () => {
+  const READY: ModeState = {
+    mode: "guided",
+    money: "practice",
+    canTurnOnPro: true,
+    proBlockers: [],
+    epoch: 0,
+  };
+  const TURN_ON = { name: "Turn on Pro mode…" };
+
+  it("offers Pro on Android once the check is passed; the safe dialog button is silent", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    useModeStore.getState().setState(READY);
+    vi.mocked(ipc.modeSetPro).mockRejectedValueOnce({ kind: "cancelled_by_user", message: "x" });
+    const pro: ModeState = { ...READY, mode: "pro", money: "real", epoch: 1 };
+    vi.mocked(ipc.modeSetPro).mockResolvedValueOnce(pro);
+    renderCheck();
+    const button = await screen.findByRole("button", TURN_ON);
+    fireEvent.click(button);
+    // Disabled while the native dialog is open.
+    expect(button).toBeDisabled();
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(useModeStore.getState().state?.mode).toBe("guided");
+    fireEvent.click(button);
+    await waitFor(() => expect(useModeStore.getState().state?.mode).toBe("pro"));
+    expect(ipc.modeSetPro).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps turning Pro on in Settings on desktop", async () => {
+    useModeStore.getState().setState(READY);
+    renderCheck();
+    expect(await screen.findByRole("button", { name: "Check my answers" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", TURN_ON)).toBeNull();
+  });
+
   it("shows the title, lead and Rust's questions as labelled radio groups", async () => {
     renderCheck();
     expect(screen.getByRole("heading", { name: "Pro mode check" })).toBeInTheDocument();

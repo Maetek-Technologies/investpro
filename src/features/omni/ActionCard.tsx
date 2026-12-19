@@ -46,6 +46,7 @@ import {
 } from "./actionFormat";
 import { useOmniStore } from "./omniStore";
 import { SCREENERS_PATH, omniScreenerState } from "../screener/omniHandoff";
+import { OrderLine } from "../../components/OrderLine";
 
 export const CARD_FOOTNOTE =
   "Omni only fills in the form. Nothing is sent without your preview and system confirmation.";
@@ -79,9 +80,7 @@ export type ActionCardProps = {
 
 function Mono({ children }: { children: string }) {
   // Exact symbol (OSI keeps its spaces): mono + `white-space: pre` (CLAUDE.md rule 6).
-  return (
-    <span className="font-num text-[13px] whitespace-pre text-text tabular-nums">{children}</span>
-  );
+  return <OrderLine text={children} className="text-[13px] text-text" />;
 }
 
 function ErrorLine({ error }: { error: AppError | string }) {

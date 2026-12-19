@@ -18,14 +18,14 @@ pub async fn check_for_update(
     check_release(app, &updates).await
 }
 
-#[cfg(feature = "prod")]
+#[cfg(all(feature = "prod", desktop))]
 async fn check_release(app: AppHandle, updates: &Updates) -> Result<UpdateCheck, AppError> {
     updater::require_pubkey(updater::plugin::configured_pubkey(&app).as_deref())?;
     let source = updater::plugin::PluginSource(app);
     updater::check(&source, updates, crate::config::VERSION).await
 }
 
-#[cfg(not(feature = "prod"))]
+#[cfg(not(all(feature = "prod", desktop)))]
 async fn check_release(_app: AppHandle, _updates: &Updates) -> Result<UpdateCheck, AppError> {
     Err(AppError::blocked(updater::MSG_RELEASE_ONLY))
 }

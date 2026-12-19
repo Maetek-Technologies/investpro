@@ -2,6 +2,7 @@
 //! Anthropic key (SAFETY.md C-1). Neither ever leaves Rust.
 //!
 //! - macOS / Windows / Linux with a Secret Service: the OS keychain ([`Keychain`]).
+//! - Android: the same [`Keychain`], backed by the Android Keystore.
 //! - Linux without one: a passphrase-encrypted file ([`EncryptedFile`]).
 
 pub mod file;

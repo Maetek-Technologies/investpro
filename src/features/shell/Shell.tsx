@@ -20,9 +20,12 @@ import { SafetyTourHost } from "../onboarding/SafetyTour";
 import { UpdateNotice } from "../settings/UpdateNotice";
 import { useOrderUpdates } from "../orders/useOrderData";
 import { useFirstRunRedirect } from "../welcome/firstRun";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { Banners } from "./Banners";
+import { BottomNav } from "./BottomNav";
 import { ContentFrame } from "./ModeChips";
 import { useMode, useModeStore } from "./modeStore";
+import { PhoneTopBar } from "./PhoneTopBar";
 import { SideNav } from "./SideNav";
 import { StatusBar } from "./StatusBar";
 import { TopBar } from "./TopBar";
@@ -62,6 +65,8 @@ export function Shell() {
   // Coach answers → the coach dock's conversation (Guided, §10.9).
   useCoachResponses();
   const guided = useMode() === "guided";
+  // Phone layout (UI_SPEC §4.1): bottom bar instead of the side nav and the status bar.
+  const phone = useIsPhone();
   const askCoachAboutTerm = useAskCoachAboutTerm();
   const navigate = useNavigate();
   // Glossary "Read more" → the linked lesson (Guided only: Pro has no `/learn`).
@@ -80,10 +85,10 @@ export function Shell() {
   return (
     <DensityContext.Provider value={density}>
       <div className="flex h-full min-h-0 flex-col bg-bg text-text">
-        <TopBar />
+        {phone ? <PhoneTopBar /> : <TopBar />}
 
         <div className="flex min-h-0 flex-1">
-          <SideNav />
+          {!phone && <SideNav />}
 
           <div className="flex min-h-0 min-w-0 flex-1 flex-col">
             {/* Global banners (UI_SPEC §6.2) */}
@@ -103,7 +108,7 @@ export function Shell() {
           {guided ? <CoachDock /> : <OmniDock />}
         </div>
 
-        <StatusBar notice={<UpdateNotice />} />
+        {phone ? <BottomNav /> : <StatusBar notice={<UpdateNotice />} />}
 
         {/* The one polite live region (UI_SPEC §9): order status changes, alert fires. */}
         <LiveRegion />

@@ -57,6 +57,7 @@ export function Segmented<T extends string>({
             className={cx(
               "rounded-[4px] px-3 transition-colors duration-150 ease-out",
               size === "sm" ? "h-6 text-[12px]" : "h-9 text-[14px]",
+              "max-md:h-12",
               selected ? SELECTED[o.tone ?? "neutral"] : "text-text-2 hover:bg-s2 hover:text-text",
               "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent",
             )}

@@ -5,10 +5,11 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
 import { Button, Callout, ErrorState, Skeleton } from "../../components";
-import { modeProCheckQuestions, modeProCheckSubmit } from "../../lib/ipc";
+import { modeProCheckQuestions, modeProCheckSubmit, modeSetPro } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { toAppError, type ProCheckResult } from "../../lib/types";
-import { refreshMode } from "../shell/modeStore";
-import { MODE_ANCHOR } from "./ModeCard";
+import { refreshMode, useModeStore } from "../shell/modeStore";
+import { MODE_ANCHOR, MODE_COPY } from "./ModeCard";
 
 export const PRO_CHECK_COPY = {
   title: "Pro mode check",
@@ -33,6 +34,25 @@ export function ProCheck() {
   const [result, setResult] = useState<ProCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Android's first run (D-A5): turn Pro on from here. Rust still shows the native dialog.
+  const canTurnOnPro = useModeStore(
+    (s) => s.state?.mode === "guided" && s.state.canTurnOnPro && isAndroid(),
+  );
+  const setMode = useModeStore((s) => s.setState);
+
+  async function turnOnPro() {
+    setBusy(true);
+    setError(null);
+    try {
+      setMode(await modeSetPro());
+    } catch (err) {
+      const e = toAppError(err);
+      // The safe dialog button: nothing changed, nothing to report.
+      if (e.kind !== "cancelled_by_user") setError(e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -85,7 +105,7 @@ export function ProCheck() {
                 {q.options.map((o) => {
                   const id = `pro-check-${q.id}-${o.id}`;
                   return (
-                    <div key={o.id} className="flex items-center gap-2">
+                    <div key={o.id} className="flex items-center gap-2 max-md:min-h-12">
                       <input
                         id={id}
                         type="radio"
@@ -95,7 +115,10 @@ export function ProCheck() {
                         onChange={() => setAnswers((a) => ({ ...a, [q.id]: o.id }))}
                         className="h-4 w-4 accent-accent"
                       />
-                      <label htmlFor={id} className="text-[14px] text-text-2">
+                      <label
+                        htmlFor={id}
+                        className="text-[14px] text-text-2 max-md:flex-1 max-md:py-3"
+                      >
                         {o.text}
                       </label>
                     </div>
@@ -125,12 +148,18 @@ export function ProCheck() {
           )}
 
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="submit" variant="primary" disabled={busy}>
-              {PRO_CHECK_COPY.submit}
-            </Button>
+            {canTurnOnPro ? (
+              <Button variant="primary" disabled={busy} onClick={() => void turnOnPro()}>
+                {MODE_COPY.turnOnPro}
+              </Button>
+            ) : (
+              <Button type="submit" variant="primary" disabled={busy}>
+                {PRO_CHECK_COPY.submit}
+              </Button>
+            )}
             <Link
               to={`/settings#${MODE_ANCHOR}`}
-              className="inline-flex h-10 items-center rounded-sm px-4 text-[14px] font-medium text-text-2 hover:bg-s2 hover:text-text"
+              className="inline-flex h-10 items-center rounded-sm px-4 text-[14px] font-medium text-text-2 max-md:h-12 hover:bg-s2 hover:text-text"
             >
               {PRO_CHECK_COPY.back}
             </Link>
