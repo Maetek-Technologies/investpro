@@ -1061,3 +1061,86 @@ rule 8; TESTING.md §7).
   the advice-language lint runs in `pnpm test`; the user has run the live eval and
   completed the UI_SPEC §10.14 checklist before any build is shared; OQ-1 decided from the
   eval results.
+
+## Pro coach (PC-phases)
+
+Planned 2026-12-20 (`PRO_COACH_SKILLS.md`; roadmap `PLAN.md` §9). **Not approved: no PC
+task starts until the user has answered PC-D1…PC-D8** (`PRO_COACH_SKILLS.md` §8); PC0
+records those answers. Rules from § Novice redesign apply: read the contract sections
+first, mark docs "as built" in the same change, no task calls `api.anthropic.com`, SEC or
+the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing from the
+`trader-skill` pack's `trader-broker` skill is ported, and no coach path sends an order.
+
+### Phase PC0: Spec
+
+#### PC0-01 Decisions and contracts
+- **Depends on**: the user's answers to PC-D1…PC-D8
+- **Files**: `docs/PRO_COACH_SKILLS.md` (§8 answers), `docs/NOVICE_REDESIGN.md` (D-N4
+  amendment), `docs/PLAN.md` §12, `docs/IPC.md`, `docs/SAFETY.md` §9.4–§9.5,
+  `docs/UI_SPEC.md` §10, `docs/TESTING.md` §7, `docs/DB_SCHEMA.md` (if PC-D7 needs a
+  migration)
+- **Done when**: every decision is recorded; the Pro commands, copy and tests are
+  specified; the ClearStreet spec has been checked for tax-lot data and the result noted.
+
+### Phase PC1: Coach in Pro
+
+#### PC1-01 Pro coach dock
+- **Depends on**: PC0-01
+- **Files**: `src/features/coach/CoachDock.tsx`, `src/features/coach/CoachDock.test.tsx`
+- **Done when**: in Pro, the coach shows when consented, with "Ask ClearStreet Omni" one
+  click away (PC-D2 decides which opens first); with the coach off, Pro shows today's
+  Omni dock; the "no coach anywhere" Pro test is replaced by these cases.
+
+#### PC1-02 Pro prompt variant
+- **Depends on**: PC0-01
+- **Files**: `src-tauri/src/coach/prompts.rs`, `src-tauri/src/coach/routes/*`
+- **Done when**: Pro requests use a Pro system prompt (no Guided limits; options and
+  easy-to-borrow shorts understood) with the C-8 guardrails unchanged; wording from the
+  pack's screener, news, alerts and analyst skills is adapted; `PROMPT_VERSION` bumped;
+  the prompt-hash test updated.
+
+#### PC1-03 Pro pre-trade review and rebalance
+- **Depends on**: PC1-02
+- **Files**: `src-tauri/src/coach/routes/{pretrade,rebalance}.rs`,
+  `src-tauri/src/commands/rebalance.rs`, the Pro order ticket
+- **Done when**: the Pro review is advisory and never blocks the ticket (a coach failure
+  neither); Pro rebalance proposals go to the batch preview (S-14, ≤ 50) and one native
+  confirm; Guided behaviour is unchanged; new Pro golden-set scenarios pass on the fake.
+
+### Phase PC2: Ported logic
+
+#### PC2-01 Pro risk facts
+- **Depends on**: PC1-03
+- **Files**: new Rust module for Pro facts, Settings (Pro risk limits, avoid list)
+- **Done when**: position % after the fill, cash buffer left, orders today, a duplicate
+  of an open order and an avoid-list match are computed in Rust with `Decimal`, one test
+  each including boundaries; they show with the coach off (C-6); they never block
+  (PC-D7 default).
+
+#### PC2-02 Budget sizing in rebalance
+- **Depends on**: PC1-03
+- **Files**: `src-tauri/src/coach/proposals.rs` or a new sizing module
+- **Done when**: cash buffer, per-stock cap with pro-rata spill, minimum-slice drop,
+  rounding and idle leftover are implemented and golden-tested with `Decimal`.
+
+#### PC2-03 Tax lots (only if the spec has lot data)
+- **Depends on**: PC0-01 (spec check)
+- **Files**: `src-tauri/src/coach/tools.rs` (`get_tax_lots`), tests
+- **Done when**: the tool is read-only and on the allow-list; wash-sale facts are tested;
+  if the spec has no lot data, this task is dropped and the prompt says the app can't see lots.
+
+### Phase PC3: Public filings (optional, PC-D3)
+
+#### PC3-01 13F holdings tool
+- **Depends on**: PC0-01 (PC-D4)
+- **Files**: `src-tauri/src/coach/tools.rs` (`get_13f_holdings`), a filings client,
+  offline fixtures
+- **Done when**: SEC EDGAR is called only from Rust with the PC-D4 User-Agent, rate
+  limited, cached per filing, wrapped as `<untrusted_data>`; the tool is off until the
+  contact is set; no test calls a live host.
+
+#### PC3-02 Congressional trades tool (only if PC-D5 approves a PDF crate)
+- **Depends on**: PC3-01
+- **Files**: `src-tauri/src/coach/tools.rs` (`get_congress_trades`), fixtures
+- **Done when**: House Clerk PTRs are parsed into rows with ranges and owner codes; late
+  filings flagged; same host, cache and fixture rules as PC3-01.

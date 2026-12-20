@@ -529,6 +529,21 @@ redesign. Each phase ships on its own; N1–N3 need no AI at all. Focused days, 
 | **N5 Coach everywhere (4–6 d)** | Pre-trade review + 40-scenario golden set, daily brief, NL screener, NL alerts, rebalance assistant | Golden set passes on the fake; rebalance proposal → batch preview → one native confirm |
 | **N6 Learn + review (3–4 d)** | Lessons (AI-drafted, user-reviewed, static), lesson links, monthly review, thesis revisit, graduation checklist, pre-share advice-language review | First run → practice → first real trade works end to end; the pre-share checklist (UI_SPEC §10.14) is done before any build is shared |
 
+### Pro coach roadmap (planned 2026-12-20; not approved)
+
+Design: `PRO_COACH_SKILLS.md`. Brings the Claude coach to Pro mode and ports what the
+MIT `trader-skill` pack covers (risk checks, budget sizing, rebalancing, tax lots, public
+filings) into Rust facts, read-only tools and prompts. Its order-placing skill is not
+ported. **Blocked on decisions PC-D1…PC-D8** (`PRO_COACH_SKILLS.md` §8); PC-D1 amends
+D-N4. Tasks: `TASKS.md` § Pro coach. Focused days, as above.
+
+| Phase | Scope | Done when |
+|---|---|---|
+| **PC0 Spec (1 d)** | PC-D1…PC-D8 recorded; D-N4 amended; IPC/SAFETY/UI_SPEC/TESTING/DB_SCHEMA updated; spec checked for lot data | Docs merged; PC-tasks unblocked |
+| **PC1 Coach in Pro (3–4 d)** | Pro dock (coach + "Ask ClearStreet Omni"); Pro prompt variant; advisory Pro pre-trade review; Pro rebalance → batch preview | Coach answers in Pro on the mock; Omni still reachable; every existing coach and safety test passes |
+| **PC2 Ported logic (3–5 d)** | Pro risk facts (advisory); budget sizing in rebalance; Pro risk settings; tax lots if the spec has them | Every new fact and sizing case is tested; facts show with the coach off |
+| **PC3 Public filings (3–5 d, optional)** | `get_13f_holdings` (SEC EDGAR), `get_congress_trades` (House Clerk, needs a PDF crate) | Both work on fixtures; no test calls a live host; the registry test passes |
+
 ---
 
 ## 10. Cut list (if time runs short)
@@ -583,3 +598,6 @@ alerts → expiry reminders → research statements beyond fundamentals → save
 
 Open questions for the novice redesign (with recommended defaults): `NOVICE_REDESIGN.md`
 §9.1 (OQ-1…OQ-12).
+
+Pending decisions for the Pro coach (planned, not approved): `PRO_COACH_SKILLS.md` §8
+(PC-D1…PC-D8). PC-D1 would amend D-N4.
