@@ -1,7 +1,9 @@
 # Pro coach with trading-skill knowledge: feature plan
 
-Status: **planned, not approved.** Nothing here is built. Decisions PC-D1…PC-D8 (§8)
-need the user's answer before any task in `TASKS.md` § Pro coach starts. Until then the
+Status: **planning only; no go-ahead to build.** Nothing here is built. PC-D1 is decided
+(2026-12-20: yes, the coach will be available in Pro mode). The user has not approved
+starting any phase; PC-D2…PC-D8 (§8) and that go-ahead come before any task in
+`TASKS.md` § Pro coach starts. Until then the
 build docs win: `NOVICE_REDESIGN.md` D-N4 (Pro mode unchanged), `SAFETY.md` §9.4
 (C-rules), `IPC.md` § Novice redesign, `UI_SPEC.md` §10. When a phase is approved, its
 contract changes go into those docs first (as N0 did), and this file stays as the
@@ -151,9 +153,9 @@ Total: about 10–15 focused days with PC3, 7–10 without.
 
 ## 8. Decisions needed
 
-| # | Question | Default if the user agrees |
+| # | Question | Decision, or the default if the user agrees |
 |---|---|---|
-| PC-D1 | Make the Claude coach available in Pro mode? This amends D-N4 ("Pro mode unchanged"). | Yes, opt-in via the existing consent. |
+| PC-D1 | Make the Claude coach available in Pro mode? This amends D-N4 ("Pro mode unchanged"). | **Decided 2026-12-20: yes.** Opt-in via the existing consent (default). D-N4 is amended in PC0, when building is approved. |
 | PC-D2 | In Pro, which opens by default: the coach or Omni? | The coach, with "Ask ClearStreet Omni" one click away. |
 | PC-D3 | Which phases? | PC1 and PC2; PC3 decided later. |
 | PC-D4 | For PC3: what contact goes in the SEC User-Agent? | A contact the user types in Settings; PC3 tools stay off until it's set. |

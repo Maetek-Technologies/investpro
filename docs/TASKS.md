@@ -1064,9 +1064,10 @@ rule 8; TESTING.md §7).
 
 ## Pro coach (PC-phases)
 
-Planned 2026-12-20 (`PRO_COACH_SKILLS.md`; roadmap `PLAN.md` §9). **Not approved: no PC
-task starts until the user has answered PC-D1…PC-D8** (`PRO_COACH_SKILLS.md` §8); PC0
-records those answers. Rules from § Novice redesign apply: read the contract sections
+Planned 2026-12-20 (`PRO_COACH_SKILLS.md`; roadmap `PLAN.md` §9). **Planning only: no PC
+task starts until the user gives the go-ahead and answers PC-D2…PC-D8**
+(`PRO_COACH_SKILLS.md` §8; PC-D1 decided 2026-12-20: coach in Pro, yes). PC0 records
+those answers. Rules from § Novice redesign apply: read the contract sections
 first, mark docs "as built" in the same change, no task calls `api.anthropic.com`, SEC or
 the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing from the
 `trader-skill` pack's `trader-broker` skill is ported, and no coach path sends an order.
@@ -1074,7 +1075,7 @@ the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing fro
 ### Phase PC0: Spec
 
 #### PC0-01 Decisions and contracts
-- **Depends on**: the user's answers to PC-D1…PC-D8
+- **Depends on**: the user's go-ahead and answers to PC-D2…PC-D8
 - **Files**: `docs/PRO_COACH_SKILLS.md` (§8 answers), `docs/NOVICE_REDESIGN.md` (D-N4
   amendment), `docs/PLAN.md` §12, `docs/IPC.md`, `docs/SAFETY.md` §9.4–§9.5,
   `docs/UI_SPEC.md` §10, `docs/TESTING.md` §7, `docs/DB_SCHEMA.md` (if PC-D7 needs a

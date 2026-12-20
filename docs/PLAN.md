@@ -529,13 +529,14 @@ redesign. Each phase ships on its own; N1–N3 need no AI at all. Focused days, 
 | **N5 Coach everywhere (4–6 d)** | Pre-trade review + 40-scenario golden set, daily brief, NL screener, NL alerts, rebalance assistant | Golden set passes on the fake; rebalance proposal → batch preview → one native confirm |
 | **N6 Learn + review (3–4 d)** | Lessons (AI-drafted, user-reviewed, static), lesson links, monthly review, thesis revisit, graduation checklist, pre-share advice-language review | First run → practice → first real trade works end to end; the pre-share checklist (UI_SPEC §10.14) is done before any build is shared |
 
-### Pro coach roadmap (planned 2026-12-20; not approved)
+### Pro coach roadmap (planned 2026-12-20; planning only, no go-ahead)
 
 Design: `PRO_COACH_SKILLS.md`. Brings the Claude coach to Pro mode and ports what the
 MIT `trader-skill` pack covers (risk checks, budget sizing, rebalancing, tax lots, public
 filings) into Rust facts, read-only tools and prompts. Its order-placing skill is not
-ported. **Blocked on decisions PC-D1…PC-D8** (`PRO_COACH_SKILLS.md` §8); PC-D1 amends
-D-N4. Tasks: `TASKS.md` § Pro coach. Focused days, as above.
+ported. PC-D1 decided 2026-12-20: the coach will be available in Pro mode (amends D-N4
+when built). **Not started:** waits for the user's go-ahead and PC-D2…PC-D8
+(`PRO_COACH_SKILLS.md` §8). Tasks: `TASKS.md` § Pro coach. Focused days, as above.
 
 | Phase | Scope | Done when |
 |---|---|---|
@@ -599,5 +600,6 @@ alerts → expiry reminders → research statements beyond fundamentals → save
 Open questions for the novice redesign (with recommended defaults): `NOVICE_REDESIGN.md`
 §9.1 (OQ-1…OQ-12).
 
-Pending decisions for the Pro coach (planned, not approved): `PRO_COACH_SKILLS.md` §8
-(PC-D1…PC-D8). PC-D1 would amend D-N4.
+Pro coach (planning only, no go-ahead): PC-D1 decided 2026-12-20, the coach will be
+available in Pro mode (amends D-N4 once built). Pending: PC-D2…PC-D8
+(`PRO_COACH_SKILLS.md` §8).
