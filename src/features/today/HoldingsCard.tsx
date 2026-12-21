@@ -89,12 +89,14 @@ const COLUMNS: readonly DataTableColumn<HoldingRow>[] = [
   {
     key: "value",
     header: <Term termId="market-value">Value</Term>,
+    textHeader: true,
     numeric: true,
     cell: (r) => fmtMoney(r.position.market_value),
   },
   {
     key: "gain",
     header: <Term termId="unrealized">Gain since you bought</Term>,
+    textHeader: true,
     numeric: true,
     cell: (r) =>
       r.position.unrealized_pnl ? (
@@ -110,6 +112,7 @@ const COLUMNS: readonly DataTableColumn<HoldingRow>[] = [
   {
     key: "share",
     header: <Term termId="portfolio">Share of portfolio</Term>,
+    textHeader: true,
     numeric: true,
     cell: (r) => (
       <span className="inline-flex items-center justify-end gap-2">

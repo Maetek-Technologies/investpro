@@ -303,6 +303,14 @@ phone version of tray mode.
   "Android signing check" run (no release touched) built and signed the prod APK (21 MB,
   APK Signature Scheme v2, certificate O=Maetek Technologies, SHA-256 `d03e5dd7…32f79f`).
   Not yet run: the upload into a real draft (next version bump). Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+- A5-02: done. Today, Discover (ideas, a fund list, a company list, company search, the
+  company page) and Holdings at 360 px in Guided practice, with a practice AAPL holding: no
+  sideways scroll, every control at least 48 px. Fixed: "Needs your attention" rows put
+  their buttons beside the sentence ("Open lesson" off screen); they now stack. Holdings
+  cards had the desktop column headers above them (new `DataTable` column option
+  `textHeader`). Glossary terms (`Term`, desktop too): the popup ran off the right edge,
+  took the all-caps style of a card label, and a tap on a term in a card also opened the
+  card; now it shifts to fit, keeps plain text, and the tap stops at the term.
 - A5-01: done. First run on the phone = the desktop's (D-A11): Welcome → About you → My
   plan → money, then Today; the Android-only Pro check at first run and its "Turn on Pro
   mode…" button are gone, and `mode.rs` needs an accepted plan before the first Pro unlock

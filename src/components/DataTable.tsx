@@ -29,6 +29,11 @@ export type DataTableColumn<T> = {
   phone?: "title" | "value" | "full" | "more";
   /** Plain-text label for the phone card when `header` is a control (e.g. a sort button). */
   label?: string;
+  /**
+   * The header is text with markup (e.g. a glossary term), not a control: on a phone it
+   * shows in each card only, not in the row of controls above the cards.
+   */
+  textHeader?: boolean;
 };
 
 export type DataTableProps<T> = {
@@ -79,7 +84,9 @@ function CardList<T>({
   const full = at("full");
   const more = at("more");
   // Sort buttons and "select all" live in the header, so they need a place here too.
-  const controls = columns.filter((c) => !c.headerHidden && typeof c.header !== "string");
+  const controls = columns.filter(
+    (c) => !c.headerHidden && !c.textHeader && typeof c.header !== "string",
+  );
 
   const pairs = (cols: readonly DataTableColumn<T>[], row: T) => (
     <dl className="grid grid-cols-[repeat(2,minmax(min-content,1fr))] gap-x-4 gap-y-2">

@@ -4,12 +4,17 @@ import {
   useContext,
   useEffect,
   useId,
+  useLayoutEffect,
+  useRef,
   useState,
   type FocusEvent,
   type ReactNode,
 } from "react";
 import { learnGlossary } from "../lib/ipc";
 import { cx } from "./cx";
+
+/** Smallest gap between the popup and the window's right or left edge, px. */
+const POPUP_MARGIN = 8;
 
 export const GLOSSARY_QUERY_KEY = ["learn", "glossary"] as const;
 
@@ -76,6 +81,17 @@ export function Term({
   const [focused, setFocused] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const open = (hovered || focused) && !dismissed;
+  const popupRef = useRef<HTMLSpanElement>(null);
+
+  // Keep the popup on screen (a phone is 360 px wide): shift it left by what sticks out.
+  useLayoutEffect(() => {
+    const el = popupRef.current;
+    if (!open || !el) return;
+    el.style.left = "";
+    const box = el.getBoundingClientRect();
+    const over = box.right - (window.innerWidth - POPUP_MARGIN);
+    if (over > 0) el.style.left = `${-Math.min(over, Math.max(0, box.left - POPUP_MARGIN))}px`;
+  }, [open]);
 
   // Esc closes it wherever focus is (WCAG 1.4.13: hover content must be dismissible).
   useEffect(() => {
@@ -111,6 +127,9 @@ export function Term({
         setFocused(true);
       }}
       onBlur={onBlur}
+      // A tap on the term shows its definition; it doesn't open a clickable row or card
+      // around it (on a phone the whole card opens its page).
+      onClick={(e) => e.stopPropagation()}
     >
       <span
         tabIndex={0}
@@ -120,9 +139,10 @@ export function Term({
         {children ?? entry.term}
       </span>
       <span
+        ref={popupRef}
         hidden={!open}
         data-term-popup=""
-        className="absolute top-full left-0 z-50 mt-1 w-max max-w-[320px] rounded-md border border-line bg-s3 p-3 text-left text-[13px] leading-snug font-normal whitespace-normal text-text"
+        className="absolute top-full left-0 z-50 mt-1 w-max max-w-[min(320px,calc(100vw-16px))] rounded-md border border-line bg-s3 p-3 text-left text-[13px] leading-snug font-normal tracking-normal whitespace-normal text-text normal-case"
       >
         <span role="tooltip" id={tipId} className="block">
           {entry.short}
@@ -132,7 +152,7 @@ export function Term({
             {readMore && (
               <button
                 type="button"
-                className="text-[13px] font-medium text-accent-text hover:underline"
+                className="text-[13px] font-medium text-accent-text hover:underline max-md:min-h-12"
                 onClick={() => onReadMore?.(readMore)}
               >
                 Read more
@@ -141,7 +161,7 @@ export function Term({
             {onAskCoach && (
               <button
                 type="button"
-                className="text-[13px] font-medium text-accent-text hover:underline"
+                className="text-[13px] font-medium text-accent-text hover:underline max-md:min-h-12"
                 onClick={() => {
                   setDismissed(true);
                   onAskCoach(termId, entry.term);

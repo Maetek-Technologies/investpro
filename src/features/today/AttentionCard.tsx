@@ -76,10 +76,11 @@ export function AttentionCard({ health, items, isPending, error, onRetry }: Atte
                 <li
                   key={i}
                   data-kind={reason.kind}
-                  className="flex items-center justify-between gap-4 border-b border-line-soft px-4 py-3 last:border-b-0"
+                  // Phone (A5-02): the sentence, then its buttons below (wrapping).
+                  className="flex items-center justify-between gap-4 border-b border-line-soft px-4 py-3 last:border-b-0 max-md:flex-col max-md:items-start max-md:gap-2"
                 >
                   <p className="text-[14px] text-text-2">{sentence}</p>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 gap-2 max-md:flex-wrap">
                     {path && (
                       <Button
                         size="sm"

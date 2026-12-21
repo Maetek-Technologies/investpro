@@ -101,6 +101,29 @@ describe("DataTable on a phone", () => {
     expect(onRowClick).toHaveBeenCalledTimes(2);
   });
 
+  it("keeps a text header (a glossary term) in the cards only (A5-02)", () => {
+    render(
+      <DataTable
+        caption="Holdings"
+        columns={[
+          { key: "name", header: "Name", cell: (r: Row) => r.symbol },
+          {
+            key: "value",
+            header: <abbr title="what it means">Value</abbr>,
+            textHeader: true,
+            cell: (r: Row) => r.qty,
+          },
+        ]}
+        rows={ROWS}
+        rowKey={(r) => r.symbol}
+      />,
+    );
+    // Once per card, nothing above the list.
+    expect(screen.getAllByText("Value")).toHaveLength(ROWS.length);
+    const list = screen.getByRole("list", { name: "Holdings" });
+    for (const v of screen.getAllByText("Value")) expect(list).toContainElement(v);
+  });
+
   it("offers the header's sort buttons once, above the cards", async () => {
     renderCards();
     await userEvent.click(screen.getByRole("button", { name: "Sort by quantity" }));

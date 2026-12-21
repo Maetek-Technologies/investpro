@@ -2643,6 +2643,15 @@ description even while it is hidden. "Read more" shows only when the entry has a
 caller passes `onAskCoach` (pass it only while the coach is enabled). As built (N6-01):
 `onReadMore` defaults to `TermLessonContext`, which the Shell provides in Guided mode. An id that isn't in
 the glossary, or a glossary that hasn't loaded, renders the text plainly (no tab stop).
+
+As built (A5-02, phone): a tap focuses the term, so the popup opens on touch too, and the
+tap stops there: a term inside a clickable row or phone card doesn't open the row. The
+popup is at most `min(320px, 100vw − 16px)` wide and, when it would stick out on the right,
+shifts left to end 8 px from the window edge. Its buttons are 48 px tall on a phone. The
+popup resets case and letter spacing, so a term in an all-caps label (a card label, a table
+header) still shows its definition in plain text.
+`DataTable` columns whose header is a `Term` set `textHeader`, so on a phone the term shows
+in each card and not in the controls row above the cards (§7.1).
 The 25 terms are in `src-tauri/resources/glossary.json` (draft, awaiting the user's
 review like lessons, D-N7).
 
