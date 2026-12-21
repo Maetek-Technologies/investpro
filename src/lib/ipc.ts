@@ -7,6 +7,7 @@ import type {
   Account,
   AccountBalances,
   AlertRule,
+  AlertWatch,
   AlertRuleInput,
   CancelAllResult,
   EconomicEvent,
@@ -130,6 +131,9 @@ export type BuildInfo = {
 // commands/app.rs
 export const getBuildInfo = () => invoke<BuildInfo>("get_build_info");
 export const getSettings = () => invoke<Settings>("get_settings");
+/** A3-01: background alert watching on Android (always `off` on desktop). */
+export const getAlertWatch = () => invoke<AlertWatch>("get_alert_watch");
+export const openNotificationSettings = () => invoke<void>("open_notification_settings");
 export const updateSettings = (patch: SettingsPatch) =>
   invoke<Settings>("update_settings", { patch });
 /** Opens (or retargets) the isolated chart window. Options open their underlying. */
@@ -401,6 +405,8 @@ export const installUpdate = (version: string) => invoke<void>("install_update",
  * offered, or null. No network call; always null in mock builds.
  */
 export const getAvailableUpdate = () => invoke<UpdateCheck | null>("get_available_update");
+/** Android (A4-02): the newest release's page in the browser. */
+export const openReleasePage = () => invoke<void>("open_release_page");
 
 // commands/learn.rs (N1: glossary; static, shipped with the app, no API call)
 export const learnGlossary = () => invoke<GlossaryTerm[]>("learn_glossary");

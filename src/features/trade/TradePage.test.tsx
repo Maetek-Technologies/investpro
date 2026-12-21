@@ -318,6 +318,9 @@ describe("TradePage", () => {
     expect(screen.getByTestId("plan-gauge")).toHaveAccessibleName(
       "Share of your portfolio after this order: 4.2%. Limit 10%. Ceiling 35%.",
     );
+    // A5-03: a mark's label stays on one line (near the right edge it used to wrap).
+    expect(screen.getByText("Ceiling 35%")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("Limit 10%")).toHaveClass("whitespace-nowrap");
     expect(screen.getByText("Cash left after: $9,577.60")).toBeInTheDocument();
     await waitFor(() => expect(next()).toBeEnabled());
     await user.click(next());
@@ -764,6 +767,11 @@ describe("TradePage", () => {
       ),
     );
     expect(screen.getByTestId("how-text")).toHaveTextContent("A market buy");
+    // The glossary chips name the order type shown (the test glossary is empty, so a chip
+    // renders its id).
+    const chips = screen.getByTestId("how-text").nextElementSibling;
+    expect(chips).toHaveTextContent("market-order");
+    expect(chips).not.toHaveTextContent("limit-order");
     await waitFor(() => expect(next()).toBeEnabled());
     await user.click(next());
     await user.click(next());
@@ -880,7 +888,7 @@ describe("TradePage", () => {
     expect(screen.getByText(TRADE_COPY.noFacts)).toBeInTheDocument();
     await user.click(next());
     expect(
-      await screen.findByText(`Sell about 5 shares of ${NAME} at up to 209.10`),
+      await screen.findByText(`Sell about 5 shares of ${NAME} at 209.10 or more`),
     ).toBeInTheDocument();
     expect(await screen.findByText("Estimated proceeds: $1,045.50")).toBeInTheDocument();
   });

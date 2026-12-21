@@ -12,7 +12,11 @@ import {
   Skeleton,
   type DataTableColumn,
 } from "../../components";
-import { toAppError, type AlertRule } from "../../lib/types";
+import { cx } from "../../components/cx";
+import { useAlertWatch } from "../../lib/alertWatch";
+import { openNotificationSettings } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
+import { toAppError, type AlertRule, type AlertWatchState } from "../../lib/types";
 import { AlertForm } from "./AlertForm";
 import { AlertActionError, AlertButtons, AlertStatusBadge, useAlertActions } from "./AlertControls";
 import { alertName, conditionText, lastFiredText, repeatText, subjectText } from "./alertFormat";
@@ -22,11 +26,60 @@ export const NO_ALERTS_TEXT = "No alerts yet. Get notified when a price or P&L c
 export const RUNS_WHILE_OPEN_TEXT =
   "Alerts are checked while InvestPro is running and its window is open. With tray mode off they pause while the window is minimized or hidden; turn on tray mode in Settings to keep them running in the background.";
 
+/** Android (A3): where background watching stands, instead of the tray-mode note. */
+export const WATCH_TEXT: Record<AlertWatchState, string> = {
+  off: "Alerts are checked only while InvestPro is open. To get price alerts while it's in the background, turn on \u201cWatch price alerts in the background\u201d in Settings.",
+  starting: "Starting to watch price alerts in the background\u2026",
+  watching:
+    "Price alerts are also checked while InvestPro is in the background. P&L alerts are checked only while it's open.",
+  stopped:
+    "Price alerts are not being watched in the background: Android stopped it. They're checked only while InvestPro is open.",
+  no_notifications:
+    "Price alerts are not being watched in the background: notifications are off for InvestPro, so an alert couldn't reach you.",
+};
+
+/**
+ * When saved alerts are checked: the tray-mode note on the desktop, where background
+ * watching stands on Android (A3). Also under "Your alerts" in the coach dock (A5-06).
+ */
+export function AlertRunsNote({ size }: { size: "text-[12px]" | "text-[13px]" }) {
+  const watch = useAlertWatch();
+  if (!isAndroid()) return <p className={cx(size, "text-muted")}>{RUNS_WHILE_OPEN_TEXT}</p>;
+  const state: AlertWatchState = watch.data?.state ?? "off";
+  const warn = state === "stopped" || state === "no_notifications";
+  return (
+    <p className={cx(size, warn ? "text-live" : "text-muted")} data-testid="alert-watch">
+      {WATCH_TEXT[state]}
+    </p>
+  );
+}
+
+/** Android (A3-02): notifications refused or turned off for InvestPro. */
+export const NOTIFICATIONS_OFF_TEXT =
+  "Notifications are off for InvestPro. Alerts still show on this screen while the app is open, but can't reach you as notifications. Turn them on in Android settings.";
+export const OPEN_NOTIFICATION_SETTINGS = "Open notification settings";
+
 type FormState = { mode: "closed" } | { mode: "new" } | { mode: "edit"; rule: AlertRule };
 
 export function AlertsPage() {
   const alerts = useAlerts();
   const fired = useAlertHighlights((s) => s.fired);
+  const android = isAndroid();
+  const watch = useAlertWatch();
+  const watchState: AlertWatchState = watch.data?.state ?? "off";
+  const notificationsOff =
+    watch.data !== undefined &&
+    (watch.data.notifications === "denied" || watchState === "no_notifications");
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  async function openSettings() {
+    setSettingsError(null);
+    try {
+      await openNotificationSettings();
+    } catch (e) {
+      setSettingsError(toAppError(e).message);
+    }
+  }
   const [form, setForm] = useState<FormState>({ mode: "closed" });
   const actions = useAlertActions((rule) => {
     if (form.mode === "edit" && form.rule.id === rule.id) setForm({ mode: "closed" });
@@ -122,7 +175,18 @@ export function AlertsPage() {
         </h1>
         {alerts.isSuccess && alerts.data.length > 0 && newButton}
       </div>
-      <p className="text-[13px] text-muted">{RUNS_WHILE_OPEN_TEXT}</p>
+      <AlertRunsNote size="text-[13px]" />
+      {android && notificationsOff && (
+        <div className="flex flex-col items-start gap-2" data-testid="notifications-off">
+          <p className="text-[13px] text-text">{NOTIFICATIONS_OFF_TEXT}</p>
+          <Button onClick={() => void openSettings()}>{OPEN_NOTIFICATION_SETTINGS}</Button>
+          {settingsError && (
+            <p role="alert" className="text-[13px] text-loss-text">
+              {settingsError}
+            </p>
+          )}
+        </div>
+      )}
 
       {form.mode !== "closed" && (
         <AlertForm

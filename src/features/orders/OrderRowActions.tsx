@@ -6,7 +6,7 @@
 // rows: "Check now" / "Dismiss" / "Send again…" (SAFETY.md §5).
 
 import { useRef, useState } from "react";
-import { Button } from "../../components";
+import { Button, PhoneReason } from "../../components";
 import { cx } from "../../components/cx";
 import { announce } from "../../lib/announce";
 import { errorTone } from "../../lib/errors";
@@ -229,6 +229,8 @@ export function CancelOrderButton({
   );
 }
 
+const CANCEL_PENDING = "A cancel is pending for this order";
+
 /** "Replace" / "Cancel" for one open order. */
 export function OrderRowActions({ order }: { order: Order }) {
   const openReplace = useTicketStore((s) => s.openReplace);
@@ -254,13 +256,15 @@ export function OrderRowActions({ order }: { order: Order }) {
           size="sm"
           variant="secondary"
           disabled={busy || cancelPending}
-          title={cancelPending ? "A cancel is pending for this order" : undefined}
+          title={cancelPending ? CANCEL_PENDING : undefined}
           aria-label={`Cancel ${summary}`}
           onClick={() => void onCancel()}
         >
           {busy ? "Cancelling…" : "Cancel"}
         </Button>
       </div>
+      <PhoneReason>{replaceReason}</PhoneReason>
+      <PhoneReason>{cancelPending ? CANCEL_PENDING : undefined}</PhoneReason>
       {error && <ActionError error={error} />}
     </div>
   );

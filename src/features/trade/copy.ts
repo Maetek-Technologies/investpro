@@ -130,8 +130,11 @@ export const TRADE_COPY = {
   /** Invented (N3-05). */
   noFacts: "Nothing to flag for this order.",
   // Step 6
+  /** A buy's limit is a ceiling, a sell's a floor (user decision 2026-12-21, A5-03). */
   reviewLine: (side: Side, qty: string, name: string, limit: string) =>
-    `${side === "BUY" ? "Buy" : "Sell"} about ${fmtQty(qty)} shares of ${name} at up to ${fmtPrice(limit)}`,
+    side === "BUY"
+      ? `Buy about ${fmtQty(qty)} shares of ${name} at up to ${fmtPrice(limit)}`
+      : `Sell about ${fmtQty(qty)} shares of ${name} at ${fmtPrice(limit)} or more`,
   /** Invented (N3-05): a market order has no limit, so no "at up to". */
   reviewLineMarket: (side: Side, qty: string, name: string) =>
     `${side === "BUY" ? "Buy" : "Sell"} about ${fmtQty(qty)} shares of ${name} at the market price`,

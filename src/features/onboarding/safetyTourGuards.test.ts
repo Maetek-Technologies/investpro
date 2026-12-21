@@ -12,6 +12,7 @@ import {
   SETTINGS_CARD_TITLE,
   SETTINGS_TEXT,
   SKIP_LABEL,
+  ANDROID_TOUR_STEPS,
   TOUR_LABEL,
   TOUR_STEPS,
 } from "./safetyTourCopy";
@@ -73,9 +74,22 @@ describe("safety tour guards", () => {
       SETTINGS_TEXT,
       SETTINGS_BUTTON,
       ...TOUR_STEPS.flatMap((s) => [s.title, ...s.paragraphs]),
+      ...ANDROID_TOUR_STEPS.flatMap((s) => s.paragraphs),
     ];
     for (const s of strings) {
       expect(section.includes(squash(s)), `UI_SPEC §6.4 is missing: ${s}`).toBe(true);
     }
+  });
+
+  it("the Android tour has the same steps and changes only the paragraphs the spec lists", () => {
+    expect(ANDROID_TOUR_STEPS.map((s) => [s.title, s.visual, s.paragraphs.length])).toEqual(
+      TOUR_STEPS.map((s) => [s.title, s.visual, s.paragraphs.length]),
+    );
+    const changed = ANDROID_TOUR_STEPS.flatMap((s, i) =>
+      s.paragraphs.flatMap((p, j) => (p === TOUR_STEPS[i]?.paragraphs[j] ? [] : [`${i}.${j}`])),
+    );
+    expect(changed).toEqual(["0.0", "0.1", "0.2", "2.1"]);
+    const all = ANDROID_TOUR_STEPS.flatMap((s) => s.paragraphs).join(" ");
+    expect(all).not.toMatch(/click|tray|keyboard|window/i);
   });
 });

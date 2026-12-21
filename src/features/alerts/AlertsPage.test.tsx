@@ -2,7 +2,8 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useAlertWatchUpdates } from "../../lib/alertWatch";
 import { useAnnounceStore } from "../../lib/announce";
 import * as ipc from "../../lib/ipc";
 import { createQueryClient } from "../../lib/queryClient";
@@ -10,7 +11,14 @@ import type { AlertRule, AppError } from "../../lib/types";
 import { useSessionStore } from "../shell/sessionStore";
 import { AAPL_ID, TSLA_CALL_OSI, instrument } from "../watchlists/testData";
 import { NO_QUOTES_TEXT } from "./AlertControls";
-import { NO_ALERTS_TEXT, AlertsPage } from "./AlertsPage";
+import {
+  NO_ALERTS_TEXT,
+  NOTIFICATIONS_OFF_TEXT,
+  OPEN_NOTIFICATION_SETTINGS,
+  RUNS_WHILE_OPEN_TEXT,
+  WATCH_TEXT,
+  AlertsPage,
+} from "./AlertsPage";
 import { useAlertFired, useAlertHighlights } from "./queries";
 import { MSG } from "./schema";
 import { unnamedControls } from "../../test/a11y";
@@ -31,6 +39,8 @@ vi.mock("../../lib/ipc", () => ({
   deleteAlert: vi.fn(),
   getPositions: vi.fn(),
   searchInstruments: vi.fn(),
+  getAlertWatch: vi.fn(),
+  openNotificationSettings: vi.fn(),
 }));
 
 const m = {
@@ -61,12 +71,18 @@ function FiredListener() {
   return null;
 }
 
+function WatchListener() {
+  useAlertWatchUpdates();
+  return null;
+}
+
 function renderPage() {
   const client = createQueryClient();
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter>
         <FiredListener />
+        <WatchListener />
         <AlertsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -268,5 +284,76 @@ describe("AlertsPage", () => {
       expect(within(table).getByText("AAPL").closest("tr")).toHaveClass("bg-live-soft"),
     );
     await waitFor(() => expect(m.list).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("AlertsPage on Android (A3-01)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    vi.mocked(ipc.listAlerts).mockReset().mockResolvedValue([]);
+    vi.mocked(ipc.getAlertWatch).mockReset();
+    listeners.clear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says whether price alerts are watched in the background, and follows changes", async () => {
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({ state: "watching", notifications: "allowed" });
+    renderPage();
+    const line = await screen.findByTestId("alert-watch");
+    await waitFor(() => expect(line).toHaveTextContent(WATCH_TEXT.watching));
+    expect(screen.queryByText(RUNS_WHILE_OPEN_TEXT)).not.toBeInTheDocument();
+  });
+
+  it("is honest when Android stopped it", async () => {
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({ state: "stopped", notifications: "allowed" });
+    renderPage();
+    const line = await screen.findByTestId("alert-watch");
+    await waitFor(() => expect(line).toHaveTextContent(WATCH_TEXT.stopped));
+    expect(line).toHaveClass("text-live");
+    expect(screen.queryByTestId("notifications-off")).not.toBeInTheDocument();
+  });
+
+  it("A3-02: says nothing is watched without notifications, and opens Android's settings", async () => {
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({
+      state: "no_notifications",
+      notifications: "denied",
+    });
+    vi.mocked(ipc.openNotificationSettings).mockReset().mockResolvedValue(undefined);
+    renderPage();
+    const line = await screen.findByTestId("alert-watch");
+    await waitFor(() => expect(line).toHaveTextContent(WATCH_TEXT.no_notifications));
+    expect(line).toHaveClass("text-live");
+    expect(screen.getByText(NOTIFICATIONS_OFF_TEXT)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: OPEN_NOTIFICATION_SETTINGS }));
+    expect(ipc.openNotificationSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it("A3-02: refused notifications show even with background watching off, and follow changes", async () => {
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({ state: "off", notifications: "denied" });
+    vi.mocked(ipc.openNotificationSettings)
+      .mockReset()
+      .mockRejectedValue({ kind: "internal", message: "Couldn't open notification settings." });
+    renderPage();
+    expect(await screen.findByText(NOTIFICATIONS_OFF_TEXT)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: OPEN_NOTIFICATION_SETTINGS }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn't open notification settings.",
+    );
+    // Turned back on in Android settings: Rust reads it on return and says so.
+    await waitFor(() => expect(listeners.get("alert-watch-changed")).toBeDefined());
+    act(() =>
+      listeners.get("alert-watch-changed")?.({
+        payload: { state: "off", notifications: "allowed" },
+      }),
+    );
+    await waitFor(() => expect(screen.queryByText(NOTIFICATIONS_OFF_TEXT)).not.toBeInTheDocument());
+  });
+
+  it("A3-02: never asked yet is not called refused", async () => {
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({ state: "off", notifications: "not_asked" });
+    renderPage();
+    const line = await screen.findByTestId("alert-watch");
+    await waitFor(() => expect(line).toHaveTextContent(WATCH_TEXT.off));
+    expect(screen.queryByTestId("notifications-off")).not.toBeInTheDocument();
   });
 });

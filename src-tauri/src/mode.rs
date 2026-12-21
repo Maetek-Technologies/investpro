@@ -11,7 +11,8 @@
 //!   once, so rows written later by a new install can't flip it on the next start. An
 //!   unreadable row is treated as a brand-new install (the restrictive state).
 //! - Guided → Pro ([`ModeService::set_pro`]): the **first** unlock needs an accepted plan
-//!   and a passed Pro check (`kv` `pro_check_passed_at`), checked here in Rust; once Pro has
+//!   and a passed Pro check (`kv` `pro_check_passed_at`), checked here in Rust, on every
+//!   platform (Android too since A5-01, user decision 2026-12-21). Once Pro has
 //!   been unlocked (`proUnlockedAt` set) only the dialog is needed (user decision
 //!   2026-12-10: switch freely). Either way the native "Turn on Pro mode?" dialog, which
 //!   names the selected account, must be confirmed. Pro → Guided is one click. Guided
@@ -94,6 +95,18 @@ pub const PRO_MESSAGE_START: &str = "Pro mode shows every order type and turns o
 /// After the account sentence.
 pub const PRO_MESSAGE_END: &str =
     "Live trading will be turned off. You can go back to Guided mode with one click.";
+/// After the account sentence on the phone (ANDROID_PLAN A5-06): a tap, not a click.
+pub const PRO_MESSAGE_END_PHONE: &str =
+    "Live trading will be turned off. You can go back to Guided mode with one tap.";
+
+/// The dialog's last sentence for this platform.
+fn pro_message_end(phone: bool) -> &'static str {
+    if phone {
+        PRO_MESSAGE_END_PHONE
+    } else {
+        PRO_MESSAGE_END
+    }
+}
 pub const PRO_SAFE_LABEL: &str = "Stay in Guided";
 pub const PRO_CONFIRM_LABEL: &str = "Turn on Pro mode";
 
@@ -243,8 +256,9 @@ pub fn pro_dialog_copy(account: SelectedAccount) -> DialogCopy {
     DialogCopy {
         title: PRO_TITLE.to_string(),
         message: format!(
-            "{PRO_MESSAGE_START} Pro mode uses real money in account {}. {PRO_MESSAGE_END}",
-            account_label(account)
+            "{PRO_MESSAGE_START} Pro mode uses real money in account {}. {}",
+            account_label(account),
+            pro_message_end(cfg!(target_os = "android"))
         ),
         safe_label: PRO_SAFE_LABEL.to_string(),
         confirm_label: PRO_CONFIRM_LABEL.to_string(),
@@ -569,8 +583,8 @@ impl ModeService {
         let entry = audit::entry(AuditAction::ModeChange, account_id, None, vec![], summary);
         audit::record(&self.db, entry, "ok", None).await;
 
-        // The change is committed: a failed blockers read must not hide it. Assume both
-        // blockers (the restrictive answer; the UI re-reads `mode_get` later).
+        // The change is committed: a failed blockers read must not hide it. Assume every
+        // blocker (the restrictive answer; the UI re-reads `mode_get` later).
         let blockers = match self.blockers().await {
             Ok(b) => b,
             Err(e) => {
@@ -1020,6 +1034,16 @@ mod tests {
         assert!(h.mode.state().await.expect("state").can_turn_on_pro);
     }
 
+    #[test]
+    fn pro_dialog_says_tap_on_the_phone_and_click_on_the_desktop() {
+        assert!(pro_message_end(true).ends_with("Guided mode with one tap."));
+        assert!(pro_message_end(false).ends_with("Guided mode with one click."));
+        assert_eq!(
+            pro_message_end(true).replace("one tap", "one click"),
+            pro_message_end(false)
+        );
+    }
+
     #[tokio::test]
     async fn n8_set_pro_requires_dialog_confirm() {
         let h = unlockable();
@@ -1465,6 +1489,7 @@ mod tests {
     #[tokio::test]
     async fn n9_mode_service_drives_the_practice_gate() {
         use crate::safety::live::set_live_trading;
+        use crate::safety::user_check::NoCheck;
         // First run (Guided Practice): the safety gate refuses real previews, token use,
         // `require_on*` and turning live trading on (no dialog is even raised).
         let h = unlockable();
@@ -1473,7 +1498,9 @@ mod tests {
         practice_blocked(h.previews.begin_preview());
         practice_blocked(h.live.require_on_for(MARGIN.id));
         let d = dialog([true]);
-        practice_blocked(set_live_trading(&h.live, d.clone(), Some(MARGIN), true).await);
+        practice_blocked(
+            set_live_trading(&h.live, d.clone(), Arc::new(NoCheck), Some(MARGIN), true).await,
+        );
         assert!(shown(&d).is_empty());
         assert!(!h.live.is_on());
 

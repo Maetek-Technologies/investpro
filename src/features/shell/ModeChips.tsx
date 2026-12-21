@@ -1,12 +1,13 @@
 // Top-bar mode chip, REAL MONEY chip and PRACTICE badge, and the practice frame around the
 // content area (UI_SPEC §10.1). All render nothing special until Rust has reported the mode,
 // so the top bar stays as in 0.1.2 when the mode is unknown.
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { PracticeBadge } from "../../components";
 import { cx } from "../../components/cx";
 import { MODE_ANCHOR } from "../settings/ModeCard";
 import { useGuidedPractice, useModeStore } from "./modeStore";
+import { useScrollReset } from "./useScrollReset";
 
 export const MODE_LABEL = { guided: "Guided", pro: "Pro" } as const;
 export const REAL_MONEY_CHIP = "REAL MONEY";
@@ -24,7 +25,7 @@ export function ModeChip() {
       type="button"
       aria-label={modeChipLabel(mode)}
       onClick={() => navigate(`/settings#${MODE_ANCHOR}`)}
-      className="inline-flex h-8 shrink-0 items-center rounded-sm px-2.5 text-[12px] font-semibold text-text-2 transition-colors hover:bg-s2 hover:text-text"
+      className="inline-flex h-8 shrink-0 items-center rounded-sm px-2.5 text-[12px] max-md:h-12 max-md:min-w-12 font-semibold text-text-2 transition-colors hover:bg-s2 hover:text-text"
     >
       {MODE_LABEL[mode]}
     </button>
@@ -55,11 +56,14 @@ export function PracticeChip() {
  */
 export function ContentFrame({ children }: { children: ReactNode }) {
   const practice = useGuidedPractice();
+  const ref = useRef<HTMLElement>(null);
+  useScrollReset(ref);
   return (
     <main
+      ref={ref}
       data-practice-frame={practice ? "" : undefined}
       className={cx(
-        "relative min-h-0 flex-1 overflow-auto p-6",
+        "relative min-h-0 flex-1 overflow-auto p-3 md:p-6",
         practice && "border-t-2 border-practice-line",
       )}
     >

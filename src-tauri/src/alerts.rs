@@ -712,6 +712,30 @@ impl AlertService {
         st.engine.reset_for_session_change();
     }
 
+    /// The background watcher (`background_watch.rs`, A3-03) has no session: price rules
+    /// are evaluated, P&L rules never (no account is selected, and it reads no positions).
+    pub fn watch_prices_only(&self) {
+        let mut st = self.state();
+        st.selected_account = None;
+        st.connected = true;
+        st.engine.reset_for_session_change();
+    }
+
+    /// Reads the rules again (blocking DB read), keeping the session state: the background
+    /// watcher may have fired (and turned off) some while the app wasn't running.
+    pub fn reload(&self) -> Result<(), AppError> {
+        let rules = db::list_alerts(&self.db)?;
+        {
+            let mut st = self.state();
+            let mut engine = AlertEngine::new(rules);
+            engine.reset_for_session_change();
+            st.engine = engine;
+            st.unloaded = false;
+        }
+        self.sync_subscriptions();
+        Ok(())
+    }
+
     /// Called with every `market-data` poll. Returns the task delivering any fires (tests
     /// await it; the poller ignores it). Nothing is evaluated unless connected.
     pub fn on_market_data(
@@ -1734,6 +1758,51 @@ mod tests {
     }
 
     use crate::safety::dialog::fake::FakeDialog;
+
+    #[tokio::test]
+    async fn a3_03_prices_only_fires_price_rules_and_reload_sees_other_processes() {
+        let db = Arc::new(Db::open_in_memory().expect("db"));
+        let delivered = Arc::new(Mutex::new(Vec::new()));
+        let sink = delivered.clone();
+        let deliver: AlertDeliver = Arc::new(move |e| sink.lock().expect("lock").push(e.clone()));
+        let hub = Arc::new(PollerHub::new_paused(Arc::new(|_| {})));
+        let watcher = AlertService::load(
+            db.clone(),
+            deliver,
+            Arc::new(QuoteSubscriptions::new()),
+            hub.clone(),
+        );
+        watcher
+            .save(&input("price_above", "215.00"), t(0))
+            .expect("save");
+        // The app's service, loaded while the watcher still runs.
+        let app_subs = Arc::new(QuoteSubscriptions::new());
+        let app = AlertService::load(db, Arc::new(|_| {}), app_subs.clone(), hub);
+        assert_eq!(app_subs.union(), vec![AAPL.to_string()]);
+
+        assert!(
+            watcher
+                .on_market_data(&[snap(AAPL, Some("216.00"), None)])
+                .is_none(),
+            "nothing is evaluated without a session"
+        );
+        watcher.watch_prices_only();
+        watcher
+            .on_market_data(&[snap(AAPL, Some("216.00"), None)])
+            .expect("fired")
+            .await
+            .expect("join");
+        assert_eq!(delivered.lock().expect("lock").len(), 1);
+        assert!(
+            watcher.on_positions(19816, &[]).is_none(),
+            "no account: no P&L"
+        );
+
+        // Reload reads the fire the watcher recorded: the once rule is off, unsubscribed.
+        app.reload().expect("reload");
+        assert!(!app.list().expect("list")[0].enabled);
+        assert!(app_subs.union().is_empty());
+    }
 
     #[tokio::test]
     async fn service_saves_subscribes_fires_persists_and_delivers() {

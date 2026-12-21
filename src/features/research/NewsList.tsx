@@ -56,7 +56,7 @@ export function NewsList({
                   if (n.url !== null) open(n.url);
                 }}
                 aria-label={openLabel(n)}
-                className="self-start rounded-[4px] text-left text-[14px] font-semibold text-text hover:text-accent-text hover:underline"
+                className="self-start rounded-[4px] text-left text-[14px] font-semibold text-text hover:text-accent-text hover:underline max-md:min-h-12 max-md:w-full max-md:py-2"
               >
                 {n.title}
                 <span aria-hidden="true" className="ml-1 text-muted">

@@ -83,8 +83,9 @@ export function FilterRow({ row, index, info, error, onChange, onRemove }: Filte
       data-testid="filter-row"
     >
       <legend className="sr-only">Filter {n}</legend>
+      {/* Phone (A2-06): the field and Remove share the first line; the rest are full width. */}
       <div className="flex flex-wrap items-start gap-2">
-        <div className="w-56">
+        <div className="w-56 max-md:order-1 max-md:w-auto max-md:min-w-0 max-md:flex-1">
           <label htmlFor={`${baseId}-field`} className="sr-only">
             Field (filter {n})
           </label>
@@ -96,7 +97,7 @@ export function FilterRow({ row, index, info, error, onChange, onRemove }: Filte
           />
         </div>
         {combos.length > 0 && (
-          <div className="w-44">
+          <div className="w-44 max-md:order-3 max-md:w-full">
             <label htmlFor={`${baseId}-combo`} className="sr-only">
               Period (filter {n})
             </label>
@@ -109,7 +110,7 @@ export function FilterRow({ row, index, info, error, onChange, onRemove }: Filte
           </div>
         )}
         {field && (
-          <div className="w-40">
+          <div className="w-40 max-md:order-3 max-md:w-full">
             <label htmlFor={`${baseId}-op`} className="sr-only">
               Operator (filter {n})
             </label>
@@ -123,7 +124,10 @@ export function FilterRow({ row, index, info, error, onChange, onRemove }: Filte
         )}
         {field &&
           row.values.map((v, i) => (
-            <div key={i} className="flex items-center gap-1.5">
+            <div
+              key={i}
+              className="flex items-center gap-1.5 max-md:order-3 max-md:w-full max-md:[&>div]:flex-1"
+            >
               {arity === 2 && i === 1 && <span className="text-[13px] text-muted">and</span>}
               <ValueInput
                 id={`${baseId}-v${i}`}
@@ -156,7 +160,7 @@ export function FilterRow({ row, index, info, error, onChange, onRemove }: Filte
           <Button
             size="sm"
             variant="ghost"
-            className="mt-1"
+            className="mt-1 max-md:order-3"
             onClick={() =>
               onChange({ ...row, values: [...row.values, { kind: "literal", text: "" }] })
             }
@@ -165,7 +169,7 @@ export function FilterRow({ row, index, info, error, onChange, onRemove }: Filte
           </Button>
         )}
         <IconButton
-          className="mt-1 ml-auto"
+          className="mt-1 ml-auto max-md:order-2 max-md:mt-0"
           label={`Remove filter ${n}`}
           icon={<CloseIcon />}
           onClick={onRemove}

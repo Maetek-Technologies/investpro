@@ -16,12 +16,14 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  Sheet,
   Skeleton,
   TextInput,
 } from "../../components";
 import { cx } from "../../components/cx";
 import { announce } from "../../lib/announce";
 import { deleteSavedScreener, runScreener, saveScreener, updateSavedScreener } from "../../lib/ipc";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { useReturnFocus } from "../../lib/useReturnFocus";
 import {
   toAppError,
@@ -185,7 +187,7 @@ type SavedListProps = {
 function SavedList({ list, isPending, error, onRetry, selectedId }: SavedListProps) {
   const linkClass = (active: boolean) =>
     cx(
-      "block truncate rounded-sm px-3 py-1.5 text-[14px] transition-colors duration-150 ease-out",
+      "block truncate rounded-sm px-3 py-1.5 text-[14px] transition-colors duration-150 ease-out max-md:py-3.5",
       active ? "bg-s3 font-semibold text-text" : "text-text-2 hover:bg-s2 hover:text-text",
     );
   return (
@@ -263,6 +265,12 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
   const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   // The filters card collapses after a run that found something (see `filtersCollapsed`).
   const [collapsed, setCollapsed] = useState(false);
+  // Phone (UI_SPEC §4.1, A2-06): the filters live in a sheet; a run that finds something
+  // closes it, and anything that needs fixing opens it.
+  const phone = useIsPhone();
+  const [sheetOpen, setSheetOpen] = useState(
+    () => autoRun && rowErrors(initial.rows, info).size > 0,
+  );
   const [nameForm, setNameForm] = useState<null | "new" | "rename">(null);
   const [baseline, setBaseline] = useState(() =>
     entry ? screenerSignature(rowsToFilters(initial.rows), initial.sorts, initial.columns) : "",
@@ -314,14 +322,21 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
       setResults(next);
       setSending(false);
       setSelected(new Set());
-      if (next.rows.length > 0) setCollapsed(true);
+      if (next.rows.length > 0) {
+        setCollapsed(true);
+        setSheetOpen(false);
+      }
       announce(
         next.rows.length === 0
           ? NO_RESULTS_TEXT
           : `${next.totalItems ?? next.rows.length} instruments match.`,
       );
     },
-    onError: (e) => setServerErrors(serverRowErrors(toAppError(e).details)),
+    onError: (e) => {
+      const rowErrs = serverRowErrors(toAppError(e).details);
+      setServerErrors(rowErrs);
+      if (rowErrs.size > 0) setSheetOpen(true);
+    },
   });
 
   // "Load more" repeats the request that produced the rows on screen (never the builder's
@@ -351,7 +366,10 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
   function doRun(sortsNow: ScreenerSort[] = sorts) {
     setShowErrors(true);
     setServerErrors(new Map());
-    if (rowErrors(rows, info).size > 0) return;
+    if (rowErrors(rows, info).size > 0) {
+      setSheetOpen(true);
+      return;
+    }
     more.reset();
     run.mutate(sortsNow);
   }
@@ -443,6 +461,7 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
   const addFilter = () => {
     setRows((rs) => [...rs, newRow()]);
     setCollapsed(false);
+    setSheetOpen(true);
   };
 
   // Checked rows (in results order); with none checked, every loaded row is sent.
@@ -463,131 +482,181 @@ function Workspace({ info, initial, entry, autoRun = false, notice }: WorkspaceP
         : new Set(),
     );
 
+  const title = entry ? entry.name : "Filters";
+  const filterActions = (
+    <>
+      {dirty && <span className="text-[12px] text-live">Unsaved changes</span>}
+      {entry ? (
+        <>
+          <Button
+            size="sm"
+            disabled={!dirty || update.isPending}
+            onClick={() => {
+              resetSaveErrors();
+              setShowErrors(true);
+              if (clientErrors.size === 0) update.mutate();
+            }}
+          >
+            Save changes
+          </Button>
+          <Button size="sm" onClick={() => setNameForm("rename")}>
+            Rename…
+          </Button>
+          <Button size="sm" onClick={() => setNameForm("new")}>
+            Save as new…
+          </Button>
+          <Button
+            size="sm"
+            disabled={del.isPending}
+            onClick={() => {
+              resetSaveErrors();
+              del.mutate();
+            }}
+          >
+            Delete screener
+          </Button>
+        </>
+      ) : (
+        <Button size="sm" onClick={() => setNameForm("new")}>
+          Save screener
+        </Button>
+      )}
+    </>
+  );
+  const filterCallouts = (
+    <>
+      {notice && (
+        <Callout tone="info" data-testid="screener-notice">
+          {notice}
+        </Callout>
+      )}
+      {initial.ignored.length > 0 && (
+        <Callout
+          tone="live"
+          title="Some parts couldn't be loaded and were left out:"
+          data-testid="screener-ignored"
+        >
+          <ul className="list-disc pl-4">
+            {initial.ignored.map((m, i) => (
+              <li key={i}>{m}</li>
+            ))}
+          </ul>
+        </Callout>
+      )}
+    </>
+  );
+  const filterBody = (
+    <div className="flex flex-col gap-3">
+      {nameForm && (
+        <NameForm
+          mode={nameForm}
+          initialName={nameForm === "rename" ? (entry?.name ?? "") : ""}
+          pending={create.isPending || rename.isPending}
+          error={(nameForm === "new" ? create.error : rename.error) ?? null}
+          onCancel={() => {
+            setNameForm(null);
+            create.reset();
+            rename.reset();
+          }}
+          onSubmit={(name) => {
+            resetSaveErrors();
+            if (nameForm === "rename") {
+              rename.mutate(name);
+            } else {
+              setShowErrors(true);
+              if (clientErrors.size === 0) create.mutate(name);
+            }
+          }}
+        />
+      )}
+      {saveErrors
+        .filter((e) => !(nameForm && e.details?.name))
+        .map((e, i) => (
+          <ActionError key={i} error={e} />
+        ))}
+      {rows.length === 0 && (
+        <p className="text-[13px] text-muted">No filters: Run lists every instrument.</p>
+      )}
+      {rows.map((row, i) => (
+        <FilterRow
+          key={row.id}
+          row={row}
+          index={i}
+          info={info}
+          error={errors.get(i)}
+          onChange={(r) => updateRow(i, r)}
+          onRemove={() => removeRow(i)}
+        />
+      ))}
+      <SortPicker
+        info={info}
+        sorts={sorts}
+        disabled={run.isPending}
+        onChange={(next) => {
+          setSorts(next);
+          setServerErrors(new Map());
+        }}
+      />
+      <div className="flex items-center gap-3">
+        <Button onClick={addFilter}>Add filter</Button>
+        <Button variant="primary" disabled={run.isPending} onClick={() => doRun()}>
+          {run.isPending ? "Running…" : "Run"}
+        </Button>
+      </div>
+    </div>
+  );
+
   return (
     <>
-      <Card
-        title={entry ? entry.name : "Filters"}
-        collapsed={filtersCollapsed}
-        onToggleCollapsed={() => setCollapsed(!filtersCollapsed)}
-        collapsedSummary={collapsedSummary}
-        actions={
-          <>
-            {dirty && <span className="text-[12px] text-live">Unsaved changes</span>}
-            {entry ? (
+      {phone ? (
+        <>
+          <Card
+            title={title}
+            actions={
               <>
-                <Button
-                  size="sm"
-                  disabled={!dirty || update.isPending}
-                  onClick={() => {
-                    resetSaveErrors();
-                    setShowErrors(true);
-                    if (clientErrors.size === 0) update.mutate();
-                  }}
-                >
-                  Save changes
-                </Button>
-                <Button size="sm" onClick={() => setNameForm("rename")}>
-                  Rename…
-                </Button>
-                <Button size="sm" onClick={() => setNameForm("new")}>
-                  Save as new…
+                <Button size="sm" onClick={() => setSheetOpen(true)}>
+                  Edit filters
                 </Button>
                 <Button
                   size="sm"
-                  disabled={del.isPending}
-                  onClick={() => {
-                    resetSaveErrors();
-                    del.mutate();
-                  }}
+                  variant="primary"
+                  disabled={run.isPending}
+                  onClick={() => doRun()}
                 >
-                  Delete screener
+                  {run.isPending ? "Running…" : "Run"}
                 </Button>
               </>
-            ) : (
-              <Button size="sm" onClick={() => setNameForm("new")}>
-                Save screener
-              </Button>
-            )}
-          </>
-        }
-      >
-        <div className="flex flex-col gap-3">
-          {notice && (
-            <Callout tone="info" data-testid="screener-notice">
-              {notice}
-            </Callout>
-          )}
-          {initial.ignored.length > 0 && (
-            <Callout
-              tone="live"
-              title="Some parts couldn't be loaded and were left out:"
-              data-testid="screener-ignored"
-            >
-              <ul className="list-disc pl-4">
-                {initial.ignored.map((m, i) => (
-                  <li key={i}>{m}</li>
-                ))}
-              </ul>
-            </Callout>
-          )}
-          {nameForm && (
-            <NameForm
-              mode={nameForm}
-              initialName={nameForm === "rename" ? (entry?.name ?? "") : ""}
-              pending={create.isPending || rename.isPending}
-              error={(nameForm === "new" ? create.error : rename.error) ?? null}
-              onCancel={() => {
-                setNameForm(null);
-                create.reset();
-                rename.reset();
-              }}
-              onSubmit={(name) => {
-                resetSaveErrors();
-                if (nameForm === "rename") {
-                  rename.mutate(name);
-                } else {
-                  setShowErrors(true);
-                  if (clientErrors.size === 0) create.mutate(name);
-                }
-              }}
-            />
-          )}
-          {saveErrors
-            .filter((e) => !(nameForm && e.details?.name))
-            .map((e, i) => (
-              <ActionError key={i} error={e} />
-            ))}
-          {rows.length === 0 && (
-            <p className="text-[13px] text-muted">No filters: Run lists every instrument.</p>
-          )}
-          {rows.map((row, i) => (
-            <FilterRow
-              key={row.id}
-              row={row}
-              index={i}
-              info={info}
-              error={errors.get(i)}
-              onChange={(r) => updateRow(i, r)}
-              onRemove={() => removeRow(i)}
-            />
-          ))}
-          <SortPicker
-            info={info}
-            sorts={sorts}
-            disabled={run.isPending}
-            onChange={(next) => {
-              setSorts(next);
-              setServerErrors(new Map());
-            }}
-          />
-          <div className="flex items-center gap-3">
-            <Button onClick={addFilter}>Add filter</Button>
-            <Button variant="primary" disabled={run.isPending} onClick={() => doRun()}>
-              {run.isPending ? "Running…" : "Run"}
-            </Button>
+            }
+          >
+            <div className="flex flex-col gap-3">
+              <p className="text-[13px] text-text-2" data-testid="filter-summary">
+                {collapsedSummary}
+                {dirty && <span className="text-live"> · Unsaved changes</span>}
+              </p>
+              {filterCallouts}
+            </div>
+          </Card>
+          <Sheet open={sheetOpen} title={title} onClose={() => setSheetOpen(false)}>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-wrap items-center gap-2">{filterActions}</div>
+              {filterBody}
+            </div>
+          </Sheet>
+        </>
+      ) : (
+        <Card
+          title={title}
+          collapsed={filtersCollapsed}
+          onToggleCollapsed={() => setCollapsed(!filtersCollapsed)}
+          collapsedSummary={collapsedSummary}
+          actions={filterActions}
+        >
+          <div className="flex flex-col gap-3">
+            {filterCallouts}
+            {filterBody}
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
 
       <Card
         title="Results"

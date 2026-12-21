@@ -52,15 +52,25 @@ pub async fn update_settings(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Settings, AppError> {
+    // Android: turning watching on asks for notification permission first (A3-02).
+    #[cfg(target_os = "android")]
+    if patch.tray_mode == Some(true) {
+        crate::alert_watch::ask_before_watching(&app).await;
+    }
     let settings = state.settings.clone();
     // Saving writes settings.json: keep the file IO off the async runtime.
     let updated = tokio::task::spawn_blocking(move || settings.update(&patch))
         .await
         .map_err(AppError::from)??;
-    state.pollers.set_tray_mode(updated.tray_mode);
+    state
+        .pollers
+        .set_tray_mode(cfg!(desktop) && updated.tray_mode);
     // Tray icon on/off (P5-04). Building it waits for the main thread: keep that off the
     // async runtime. A failure leaves the setting saved and is only logged.
     let tray_mode = updated.tray_mode;
+    // Android: start or stop the alert-watch service (A3-01).
+    #[cfg(target_os = "android")]
+    crate::alert_watch::apply(&app, state.alert_watch.set_wanted(tray_mode));
     let synced = tokio::task::spawn_blocking(move || crate::tray::sync(&app, tray_mode)).await;
     match synced {
         Ok(Ok(())) => {}
@@ -69,6 +79,32 @@ pub async fn update_settings(
     }
     Ok(updated)
 }
+
+/// `get_alert_watch` (A3-01): whether price alerts are watched while the app is off
+/// screen (Android). Always `off` on desktop, where tray mode is shown instead.
+#[tauri::command]
+pub fn get_alert_watch(state: State<'_, AppState>) -> crate::alert_watch::AlertWatchStatus {
+    state.alert_watch.status()
+}
+
+/// `open_notification_settings` (A3-02): InvestPro's page in Android's notification
+/// settings, where a refused permission can be turned back on. Not on desktop.
+#[tauri::command]
+pub async fn open_notification_settings(app: AppHandle) -> Result<(), AppError> {
+    #[cfg(target_os = "android")]
+    {
+        crate::alert_watch::open_settings(&app).await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err(AppError::internal(MSG_NO_NOTIFICATION_SETTINGS))
+    }
+}
+
+/// `open_notification_settings` on desktop, where there is no such page to open.
+#[cfg(not(target_os = "android"))]
+pub const MSG_NO_NOTIFICATION_SETTINGS: &str = "Notification settings open only on Android.";
 
 /// `get_poll_intervals` (task P8-03): the poll intervals for Settings → Polling, read-only,
 /// from the constants the pollers run on.

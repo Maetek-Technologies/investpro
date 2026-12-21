@@ -42,7 +42,11 @@ let client: QueryClient;
 let rust: CoachStatus;
 const calls: string[] = [];
 
+const phone = vi.hoisted(() => ({ android: false }));
+vi.mock("../../lib/isAndroid", () => ({ isAndroid: () => phone.android }));
+
 beforeEach(() => {
+  phone.android = false;
   client = createQueryClient();
   rust = NEW;
   calls.length = 0;
@@ -156,6 +160,20 @@ describe("consent screen", () => {
     renderConsent();
     await keyInput();
     expect(screen.queryByText(COACH_COPY.mockBuild)).not.toBeInTheDocument();
+  });
+
+  it("the key hint says the keychain on the desktop and this phone on Android (A5-06)", async () => {
+    renderConsent();
+    await keyInput();
+    expect(screen.getByText(COACH_COPY.keyHint)).toBeInTheDocument();
+  });
+
+  it("on the phone the key hint says where Android keeps it (A5-06)", async () => {
+    phone.android = true;
+    renderConsent();
+    await keyInput();
+    expect(screen.getByText(COACH_COPY.keyHintPhone)).toBeInTheDocument();
+    expect(screen.queryByText(/system keychain|this computer/)).not.toBeInTheDocument();
   });
 
   it("accepts first, then sends the key; the default limit isn't sent; goes back", async () => {
@@ -362,7 +380,13 @@ describe("Settings → Coach", () => {
     expect(await screen.findByText("Coach:")).toHaveTextContent("Coach: On");
     expect(screen.getByText("This month: $3.42 of $10.00")).toBeInTheDocument();
     expect(screen.getByTestId("coach-spend-bar").getAttribute("style")).toContain("34.2%");
+    // On the phone the toggle is 48 px and the models are one column (A5-06).
+    expect(screen.getByText("Models").className).toContain("max-md:py-3.5");
     await userEvent.setup().click(screen.getByText("Models"));
+    expect(
+      screen.getByRole("combobox", { name: "Model for Explain a term" }).closest(".grid")
+        ?.className,
+    ).toContain("max-md:grid-cols-1");
     for (const { label } of ROUTES) {
       expect(screen.getByRole("combobox", { name: `Model for ${label}` })).toBeInTheDocument();
     }

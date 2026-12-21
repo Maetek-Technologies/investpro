@@ -2,6 +2,8 @@
 // saved profile (`profile_get` → null), open `/welcome` once per app run. The safety tour
 // (§6.4) waits until that check is done and the user has left `/welcome`.
 //
+// Android does the same since A5-01 (user decision 2026-12-21; D-A5 ended).
+//
 // "Skip for now" saves nothing: Today shows "Finish your plan" while `plan_get` has no
 // accepted plan (`needsPlan` in ../plan/queries.ts).
 import { useEffect } from "react";
@@ -37,13 +39,14 @@ export function useFirstRunHoldsTour(): boolean {
   return guided && (!checked || inWelcome);
 }
 
-/** Mount once inside the shell: sends a new Guided user to `/welcome`. */
+/** Mount once inside the shell: sends a new user to `/welcome`. */
 export function useFirstRunRedirect(): void {
   const navigate = useNavigate();
   const guided = useModeStore((s) => s.state?.mode === "guided");
   const connected = useSessionStore((s) => s.session?.state === "connected");
   const checked = useFirstRunStore((s) => s.checked);
   const setChecked = useFirstRunStore((s) => s.setChecked);
+  const setInWelcome = useFirstRunStore((s) => s.setInWelcome);
 
   useEffect(() => {
     if (!guided || !connected || checked) return;
@@ -52,6 +55,9 @@ export function useFirstRunRedirect(): void {
       .then(() => profileGet())
       .then((profile) => {
         if (!active) return;
+        // Held before the move: in the render where `checked` turns true, `/welcome` hasn't
+        // mounted yet, and the tour would open over it.
+        if (profile === null) setInWelcome(true);
         setChecked();
         if (profile === null) navigate("/welcome", { replace: true });
       })
@@ -62,5 +68,5 @@ export function useFirstRunRedirect(): void {
     return () => {
       active = false;
     };
-  }, [guided, connected, checked, setChecked, navigate]);
+  }, [guided, connected, checked, setChecked, setInWelcome, navigate]);
 }

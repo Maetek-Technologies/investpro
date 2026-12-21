@@ -311,17 +311,23 @@ pub fn build_window<R: Runtime>(
     app: &AppHandle<R>,
     target: &ChartTarget,
 ) -> tauri::Result<WebviewWindow<R>> {
-    WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         WINDOW_LABEL,
         WebviewUrl::CustomProtocol(target.url.clone()),
-    )
-    .title(&target.title)
-    .inner_size(1100.0, 700.0)
-    .min_inner_size(640.0, 400.0)
-    .on_navigation(navigation_allowed)
-    .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
-    .build()
+    );
+    // Android: its own screen (gen/android ChartActivity.kt), never the main activity.
+    #[cfg(target_os = "android")]
+    let builder = builder
+        .activity_name("ChartActivity")
+        .created_by_activity_name("MainActivity");
+    builder
+        .title(&target.title)
+        .inner_size(1100.0, 700.0)
+        .min_inner_size(640.0, 400.0)
+        .on_navigation(navigation_allowed)
+        .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+        .build()
 }
 
 /// Opens the chart window on `target`, or points the open one at it.
@@ -339,6 +345,7 @@ pub fn show<R: Runtime>(app: &AppHandle<R>, target: ChartTarget) -> tauri::Resul
             };
             window.navigate(target.url)?;
             window.set_title(&target.title)?;
+            #[cfg(desktop)]
             window.unminimize()?;
             window.set_focus()?;
         }

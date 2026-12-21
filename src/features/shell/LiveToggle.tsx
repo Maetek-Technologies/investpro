@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { Callout } from "../../components";
 import { useTauriEvent } from "../../lib/events";
 import { getLiveTrading, setLiveTrading } from "../../lib/ipc";
 import { toAppError } from "../../lib/types";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { useSessionStore } from "./sessionStore";
 
 /**
@@ -13,6 +15,7 @@ import { useSessionStore } from "./sessionStore";
  * click, so pressing "Keep off" or dismissing the dialog leaves it showing off.
  */
 export function LiveToggle() {
+  const phone = useIsPhone();
   const [on, setOn] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +61,7 @@ export function LiveToggle() {
   };
 
   const base =
-    "flex h-8 items-center gap-1.5 rounded-sm border px-2.5 text-[12px] tracking-[0.04em] uppercase transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-60";
+    "flex h-8 items-center gap-1.5 rounded-sm border px-2.5 text-[12px] tracking-[0.04em] uppercase transition-colors duration-150 ease-out disabled:cursor-not-allowed disabled:opacity-60 max-md:h-12 max-md:whitespace-nowrap";
   const look = on
     ? "border-live bg-live-soft font-bold text-live"
     : "border-line bg-s2 font-semibold text-text-2";
@@ -69,14 +72,23 @@ export function LiveToggle() {
       <button
         type="button"
         aria-pressed={on}
+        aria-label={phone ? (on ? "LIVE TRADING ON" : "LIVE TRADING OFF") : undefined}
         disabled={disabled}
         title={error ?? undefined}
         onClick={() => void onClick()}
         className={`${base} ${look}`}
       >
         <span aria-hidden="true" className={`inline-block h-2 w-2 rounded-pill ${dot}`} />
-        <span>{on ? "LIVE TRADING ON" : "LIVE TRADING OFF"}</span>
+        <span>
+          {phone ? (on ? "LIVE ON" : "LIVE OFF") : on ? "LIVE TRADING ON" : "LIVE TRADING OFF"}
+        </span>
       </button>
+      {/* No hover on a phone, so the reason can't be only a tooltip. */}
+      {phone && error && (
+        <div className="fixed inset-x-3 top-18 z-20">
+          <Callout tone="loss">{error}</Callout>
+        </div>
+      )}
       <span role="status" className="sr-only">
         {error ?? ""}
       </span>

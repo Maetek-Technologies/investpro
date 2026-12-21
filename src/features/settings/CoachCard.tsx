@@ -102,10 +102,10 @@ function Models({ settings }: { settings: CoachSettings }) {
   const update = useUpdateCoachSettings();
   return (
     <details>
-      <summary className="cursor-pointer text-[14px] font-medium text-text">
+      <summary className="cursor-pointer max-md:-my-3.5 max-md:py-3.5 text-[14px] font-medium text-text">
         {COACH_COPY.models}
       </summary>
-      <div className="mt-3 grid grid-cols-2 gap-4">
+      <div className="mt-3 grid grid-cols-2 gap-4 max-md:grid-cols-1">
         {ROUTES.map(({ route, label, defaultModel }) => {
           const current = settings.routes[route];
           if (!current) return null;

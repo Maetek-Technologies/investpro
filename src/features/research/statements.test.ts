@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { formatLine, humaniseKey, periodLabel, statementRows, STATEMENT_LINES } from "./statements";
+import {
+  filedLine,
+  formatLine,
+  humaniseKey,
+  periodLabel,
+  statementRows,
+  STATEMENT_LINES,
+} from "./statements";
 import { period } from "./testData";
 
 describe("statements", () => {
@@ -8,6 +15,15 @@ describe("statements", () => {
     expect(periodLabel({ period: "FY", year: 2024, period_type: "ANNUAL" })).toBe("FY 2024");
     expect(periodLabel({ period: "Q4", year: 2024, period_type: "ANNUAL" })).toBe("FY 2024");
     expect(periodLabel({ period: "Q2", year: 2025, period_type: "TTM" })).toBe("TTM 2025");
+  });
+
+  it("writes out the filing dates for a phone", () => {
+    expect(
+      filedLine([
+        { period: "Q1", year: 2025, period_type: "QUARTERLY", filing_date: "2025-05-02" },
+        { period: "FY", year: 2024, period_type: "ANNUAL", filing_date: "2024-11-01" },
+      ]),
+    ).toBe("Filed: Q1 2025 on 2025-05-02, FY 2024 on 2024-11-01");
   });
 
   it("keeps known lines in order, drops empty ones, appends unknown ones", () => {

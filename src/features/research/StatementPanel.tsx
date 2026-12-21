@@ -1,10 +1,13 @@
 import { DataTable, EmptyState, ErrorState, type DataTableColumn } from "../../components";
+import { PhoneReason } from "../../components/PhoneReason";
 import { cx } from "../../components/cx";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { toAppError, type StatementKind } from "../../lib/types";
 import { LoadMore, PanelSkeleton } from "./PanelStates";
 import { useStatements } from "./queries";
 import {
   STATEMENT_TITLES,
+  filedLine,
   formatLine,
   periodLabel,
   statementRows,
@@ -24,6 +27,7 @@ export function StatementPanel({
   kind: StatementKind;
 }) {
   const q = useStatements(instrumentId, kind);
+  const phone = useIsPhone();
   const title = STATEMENT_TITLES[kind];
   if (q.isPending) return <PanelSkeleton label={`Loading ${title.toLowerCase()}`} rows={8} />;
   if (q.isError && !q.data) {
@@ -47,7 +51,13 @@ export function StatementPanel({
     },
     ...periods.map((p, i): DataTableColumn<LineDef> => ({
       key: `${p.year}-${p.period}-${p.period_type}-${i}`,
-      header: <span title={`Filed ${p.filing_date}`}>{periodLabel(p)}</span>,
+      // A phone has no hover, and a non-string header would be drawn as a control above
+      // the cards; the filing dates are written out under the note instead.
+      header: phone ? (
+        periodLabel(p)
+      ) : (
+        <span title={`Filed ${p.filing_date}`}>{periodLabel(p)}</span>
+      ),
       numeric: true,
       cell: (l) => (
         <span className={cx(l.strong && "font-semibold text-text")}>
@@ -62,6 +72,7 @@ export function StatementPanel({
       <p className="text-[12px] text-muted">
         Amounts in {currency} · newest period first · from company filings
       </p>
+      <PhoneReason>{filedLine(periods)}</PhoneReason>
       <DataTable
         caption={`${title} by period, amounts in ${currency}`}
         columns={columns}

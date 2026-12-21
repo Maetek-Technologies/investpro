@@ -2,7 +2,7 @@
 // safety tour waits for it. Pro mode is untouched.
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../../lib/ipc";
 import type { InvestorProfile, ModeState, SessionState } from "../../lib/types";
 import { useModeStore } from "../shell/modeStore";
@@ -46,6 +46,8 @@ function renderProbe() {
   );
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 beforeEach(() => {
   vi.clearAllMocks();
   useFirstRunStore.getState().reset();
@@ -63,6 +65,20 @@ describe("first run", () => {
     await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/welcome"));
     expect(ipc.profileGet).toHaveBeenCalledTimes(1);
     expect(useFirstRunStore.getState().checked).toBe(true);
+  });
+
+  it("keeps the tour held through the move to /welcome (no frame where it can open)", async () => {
+    vi.mocked(ipc.profileGet).mockResolvedValue(null);
+    useModeStore.getState().setState(GUIDED);
+    const seen: boolean[] = [];
+    const off = useFirstRunStore.subscribe((s) => {
+      seen.push(!s.checked || s.inWelcome);
+    });
+    renderProbe();
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/welcome"));
+    off();
+    expect(seen.every(Boolean)).toBe(true);
+    expect(screen.getByTestId("held")).toHaveTextContent("true");
   });
 
   it("stays put with a saved profile", async () => {
@@ -91,6 +107,16 @@ describe("first run", () => {
     useSessionStore.getState().setSession({ state: "no_key" } as SessionState);
     await Promise.resolve();
     expect(ipc.profileGet).not.toHaveBeenCalled();
+  });
+
+  it("on Android opens /welcome like the desktop, not the Pro check (A5-01)", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    vi.mocked(ipc.profileGet).mockResolvedValue(null);
+    useModeStore.getState().setState(GUIDED);
+    renderProbe();
+    expect(screen.getByTestId("held")).toHaveTextContent("true");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/welcome"));
+    expect(ipc.profileGet).toHaveBeenCalledTimes(1);
   });
 
   it("a failed read doesn't force the flow", async () => {

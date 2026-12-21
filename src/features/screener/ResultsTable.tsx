@@ -4,6 +4,7 @@
 // after it and show the image (see Logo.tsx).
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { DataTable, type DataTableColumn } from "../../components";
 import { TriangleDownIcon, TriangleUpIcon } from "../../components/icons";
 import type { ScreenerColumn, ScreenerSort } from "../../lib/types";
@@ -73,20 +74,30 @@ function SelectAll({
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  const phone = useIsPhone();
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = indeterminate;
   }, [indeterminate]);
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      className={CHECKBOX}
-      aria-label="Select all loaded results"
-      checked={checked}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.checked)}
-    />
+    // Phone: the label makes the touch target 48 px.
+    <label className="inline-flex items-center max-md:min-h-12 max-md:min-w-12">
+      <input
+        ref={ref}
+        type="checkbox"
+        className={CHECKBOX}
+        aria-label="Select all loaded results"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+      {/* Phone: the sort buttons aren't beside it, so say what it does. */}
+      {phone && (
+        <span aria-hidden="true" className="ml-2">
+          Select all
+        </span>
+      )}
+    </label>
   );
 }
 
@@ -108,6 +119,9 @@ export function ResultsTable({
   onSelectAll,
 }: ResultsTableProps) {
   const navigate = useNavigate();
+  // Phone (A2-06): the filter sheet's "Sort by" sorts; header sort buttons would wrap
+  // into three rows above the cards, so only "select all" stays there.
+  const phone = useIsPhone();
   const cells = rows[0]?.cells ?? [];
   // Logo columns first (after the checkboxes), the rest in response order.
   const header = [...cells.filter(isLogoColumn), ...cells.filter((c) => !isLogoColumn(c))];
@@ -118,6 +132,7 @@ export function ResultsTable({
 
   const selectColumn: DataTableColumn<ResultRow> = {
     key: "__select",
+    phone: "title",
     width: "40px",
     header: (
       <SelectAll
@@ -131,7 +146,10 @@ export function ResultsTable({
       const id = row.instrumentId;
       return (
         // The label fills the cell so a near miss doesn't open the instrument.
-        <label className="-mx-3 flex h-9 items-center px-3" onClick={stopClick}>
+        <label
+          className="-mx-3 flex h-9 items-center px-3 max-md:h-12 max-md:min-w-12"
+          onClick={stopClick}
+        >
           <input
             type="checkbox"
             className={CHECKBOX}
@@ -148,12 +166,13 @@ export function ResultsTable({
     },
   };
 
-  const columns: DataTableColumn<ResultRow>[] = header.map((h) => {
+  const columns: DataTableColumn<ResultRow>[] = header.map((h, i) => {
     const key = columnKey(h);
     if (isLogoColumn(h)) {
       return {
         key,
         width: "44px",
+        phone: "title",
         headerHidden: true,
         header: h.name,
         cell: (row) => <Logo url={row.cells.find((x) => columnKey(x) === key)?.value} />,
@@ -166,12 +185,16 @@ export function ResultsTable({
     return {
       key,
       numeric: isNumericColumn(h),
+      label: h.name,
+      phone: isSymbol ? "title" : i < 8 ? "value" : "more",
       sort: dir === "ASC" ? "ascending" : dir === "DESC" ? "descending" : "none",
-      header: (
+      header: phone ? (
+        h.name
+      ) : (
         <button
           type="button"
           disabled={sortDisabled}
-          className="inline-flex items-center gap-1 uppercase hover:text-text disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1 uppercase hover:text-text disabled:cursor-not-allowed max-md:min-h-12 max-md:min-w-12"
           aria-label={`${h.name}: sort ${next === "ASC" ? "ascending" : "descending"}${
             dir ? ` (now ${dir === "ASC" ? "ascending" : "descending"})` : ""
           }`}

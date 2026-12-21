@@ -225,7 +225,7 @@ Grouped by file. "Gate" = goes through the `safety/` module and may raise a nati
 | Command | Args | Returns | Notes |
 |---|---|---|---|
 | `get_live_trading` | — | `boolean` | |
-| `set_live_trading` | `on: boolean` | `boolean` | `true` raises the native dialog; result also emitted as `live-trading-changed`. `false` no dialog. In-memory only (off at every launch). |
+| `set_live_trading` | `on: boolean` | `boolean` | `true` raises the native dialog, then on Android the fingerprint or PIN prompt (both from Rust); result also emitted as `live-trading-changed`. Prompt failed or cancelled → `cancelled_by_user`; no screen lock → `blocked` ("Set a screen lock…"); either way still off. `false` no dialog. In-memory only (off at every launch). |
 
 ### `commands/instructions.rs`
 | Command | Args | Returns | Notes |
@@ -601,7 +601,44 @@ type AlertRuleInput = {       // no id → create; id → edit (keeps createdAt,
 `get_settings() → Settings`, `update_settings(patch: Partial<Settings>) → Settings`,
 `open_chart_window(symbol: string, exchange: string, interval?: string) → void`,
 `open_logs_folder() → void`, `get_build_info() → { version: string; build: 'mock'|'prod'; host: string }`,
-`get_poll_intervals() → PollInterval[]`.
+`get_poll_intervals() → PollInterval[]`, `get_alert_watch() → AlertWatch`,
+`open_notification_settings() → void`.
+
+`get_alert_watch` (as built, A3-01/A3-02; Android): `{ state: 'off' | 'starting' | 'watching' |
+'stopped' | 'no_notifications'; notifications: 'allowed' | 'denied' | 'not_asked' }`, whether price alerts are checked while the app is off screen. On Android
+`trayMode` means "Watch price alerts in the background": while it is on, a foreground service
+(`AlertService.kt`, permanent notification with **Stop**) keeps the app running. `starting`:
+asked, not yet confirmed; `watching`: the service runs (only then do pollers run off screen,
+and then only the clock and the alert quotes, every 15 s while the market is open and
+60 s while it is closed); `stopped`: the setting is on but Android stopped
+the service or refused to start it (the app tries again when it is next on screen); `off`: the
+setting is off. **Stop** in the notification saves `trayMode: false`. Always `off` on desktop.
+The service is reached from Rust only (`alert_watch.rs`, an app plugin with no commands); no
+capability grants a webview the `alert-watch` plugin.
+A3-03: the service runs in its own process (`:watch`) and outlives the app's. The app binds
+to it while watching is on; once the app's process is gone (closed from the recent apps,
+Back on the first screen) the service watches the price alerts itself
+(`background_watch.rs`: the saved key, the rules in the database, the clock and alert
+quote pollers; no session, no account, and every guarded request refused before sending).
+When the app starts again it binds, the service stops that watcher first, and the app
+reads the rules again. The service reports to the app by broadcasts to the app's package
+(started, stopped, Stop tapped); a Stop tapped while the app was closed is saved as
+`trayMode: false` when the app next starts. None of this reaches the webview.
+A3-02: `notifications` is Android's notification permission, read at start and each time the
+app comes back on screen (so a change in Android settings shows up). It is asked for, never
+at launch, when `update_settings` turns `trayMode` on (before the service starts; asked
+again after a refusal, until Android itself stops showing the question) and when an alert
+is saved while it was never asked (`save_alert`). `no_notifications`: the setting is on but
+notifications aren't allowed, so the service isn't run (it is stopped if they are turned off
+while it runs, and started once they are allowed). `allowed` is Android's
+`areNotificationsEnabled()`; otherwise `denied` once InvestPro has asked (refused, or turned
+off later in Android settings), else `not_asked` (the `alert-watch` plugin keeps the "asked"
+flag, since Android doesn't tell the two apart). Desktop: always `allowed`.
+
+`open_notification_settings` (as built, A3-02; Android): takes no arguments; opens
+InvestPro's page in Android's notification settings (through the `alert-watch` plugin).
+Errors: `internal` "Couldn't open notification settings."; on desktop always `internal`
+"Notification settings open only on Android.".
 
 `open_logs_folder` (as built, P8-03): takes no arguments; Rust opens its own log directory
 (`app_log_dir`, where `logging.rs` writes the daily files), creating it if missing, with
@@ -677,7 +714,8 @@ once.
 
 ### `commands/updates.rs` (task P7-01; prod build only)
 `check_for_update() → UpdateCheck`, `install_update(version: string) → void`,
-`get_available_update() → UpdateCheck | null` (P8-04).
+`get_available_update() → UpdateCheck | null` (P8-04), `open_release_page() → void`
+(A4-02).
 
 ```ts
 type UpdateCheck = {
@@ -710,6 +748,15 @@ type UpdateCheck = {
   a manual check's (so `install_update(version)` accepts it) and emitted to the main
   window as `update-available`. It never downloads or installs. Mock/dev builds never
   check.
+- **Android (A4-02, prod build only):** no updater plugin. `check_for_update` and the
+  launch check read the same `latest.json` with a plain GET (no key, no cookies;
+  `updater::LatestJsonSource`) and offer its `version` only when it is a plain `X.Y.Z`
+  newer than the running one (pre-releases never). Same results, `get_available_update`
+  and `update-available` as on the desktop; no pubkey check (nothing is installed).
+  `install_update` is always `blocked` "On Android, download the new version from its
+  release page and open it to install." `open_release_page()` takes no arguments and
+  opens `https://github.com/Maetek-Technologies/investpro/releases/latest` in the browser
+  (Rust's opener; the URL is fixed); error `internal` "Couldn't open the release page."
 - `get_available_update()`: the newer version the last check (launch or manual) offered,
   or `null` (no update, no check yet, the last check found nothing, or mock/dev build). No
   network call, never errors. The UI reads it once at start (the event may fire before
@@ -752,6 +799,7 @@ Payloads use camelCase for our wrapper fields; embedded API objects keep snake_c
 | `rate-limited` | `{ until: string }` | client | Banner. |
 | `alert-fired` | `{ alertId: string; message: string; at: string }` | alerts engine (main window only; after `last_fired_at` is written) | Highlight row, live region, refetch `["alerts"]`. (OS notification is sent from Rust.) |
 | `preview-invalidated` | `{ token: string; reason: 'expired'\|'edited'\|'mode_changed' }` (`'mode_changed'` as built N1-03, § Novice redesign) | safety/ timer; `mode.rs` on a mode/money change | Disable Submit, show "Preview expired. Preview again." |
+| `alert-watch-changed` | `AlertWatch` (`{ state, notifications }`, see `get_alert_watch`) | `alert_watch.rs` on every state change (A3-01, Android) | `setQueryData(['alertWatch'])`; on `off` also mark the cached `trayMode` false (the notification's **Stop** turns the setting off). |
 | `update-available` | `UpdateCheck` (`available: true`) | launch update check (P8-04; prod build only; main window) | Set `['update','available']`; the status bar shows "Update available" (UI_SPEC §4). Never installs. |
 
 `omni-response` details (as built, Phase 4): emitted to the `main` window only.
@@ -828,7 +876,7 @@ type ModeState = {
   mode: Mode;
   money: Money;               // always 'real' when mode is 'pro'
   proUnlockedAt?: string;     // RFC 3339, last successful mode_set_pro
-  canTurnOnPro: boolean;      // already unlocked, or plan accepted && knowledge check passed
+  canTurnOnPro: boolean;      // already unlocked, or plan accepted && knowledge check passed (every platform)
   proBlockers: ('plan_not_accepted' | 'check_not_passed')[]; // empty once unlocked
   epoch: number;              // rises with every committed change; ignore older replies
 };

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button, CitationChip, RichText, type ButtonProps } from "../../components";
 import { coachFeedback } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { toAppError, type AppError, type CoachAnswer } from "../../lib/types";
 import { FromLesson } from "../learn/FromLesson";
 import { FeedbackRow } from "../omni/Feedback";
@@ -48,7 +49,7 @@ export function Answer({ answer }: { answer: CoachAnswer }) {
         messageId={answer.answerId}
         send={coachFeedback}
         testId="coach-feedback"
-        hint={COACH_COPY.feedbackHint}
+        hint={isAndroid() ? COACH_COPY.feedbackHintPhone : COACH_COPY.feedbackHint}
       />
       <Disclaimer />
     </>

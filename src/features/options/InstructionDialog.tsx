@@ -13,6 +13,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Button, Callout, Field, NumberInput } from "../../components";
 import { announce } from "../../lib/announce";
 import { errorTone } from "../../lib/errors";
+import { useBackButton } from "../../lib/backButton";
 import { trapTab } from "../../lib/keyboard";
 import { submitOptionInstruction } from "../../lib/ipc";
 import { toAppError, type AppError, type InstructionResult, type Position } from "../../lib/types";
@@ -74,6 +75,11 @@ export function InstructionDialog({ position, onClose }: InstructionDialogProps)
     panel.current?.querySelector<HTMLElement>("input:checked, input, button")?.focus();
     return () => opener?.focus();
   }, []);
+
+  // Android Back closes it like Esc, and likewise does nothing while sending.
+  useBackButton(true, () => {
+    if (!isSubmitting) onClose();
+  });
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "Escape" && !isSubmitting) {
@@ -155,15 +161,19 @@ export function InstructionDialog({ position, onClose }: InstructionDialogProps)
             <span className="text-[12px] text-muted">Held: {contractsText(held)} available</span>
           </div>
 
-          <fieldset className="flex flex-col gap-2">
+          <fieldset className="flex flex-col gap-2 max-md:gap-0">
             <legend className="mb-1.5 text-[12px] font-semibold text-muted">Instruction</legend>
             {INSTRUCTION_TYPES.map((t) => (
-              <label key={t} className="flex items-center gap-2 text-[14px] text-text">
+              // Phone (A2-07): each row is a 48 px touch target.
+              <label
+                key={t}
+                className="flex items-center gap-2 text-[14px] text-text max-md:min-h-12 max-md:gap-3"
+              >
                 <input
                   type="radio"
                   value={t}
                   disabled={done || isSubmitting}
-                  className="h-4 w-4 shrink-0 accent-accent disabled:cursor-not-allowed"
+                  className="h-4 w-4 shrink-0 accent-accent disabled:cursor-not-allowed max-md:h-5 max-md:w-5"
                   {...form.register("instructionType")}
                 />
                 {TYPE_LABEL[t]}

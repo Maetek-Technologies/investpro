@@ -14,6 +14,7 @@ import { Button } from "../../components";
 import { balancesKey } from "../../lib/events";
 import { daysUntil } from "../../lib/format";
 import { forgetKey, getBalances, listAccounts, setLiveTrading } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { toAppError } from "../../lib/types";
 import { accountOptionLabel } from "../shell/AccountPicker";
 import { useSessionStore } from "../shell/sessionStore";
@@ -23,6 +24,8 @@ export const REPLACE_BUTTON = "Replace API key…";
 export const DISCONNECT_BUTTON = "Disconnect";
 export const ACCOUNT_HINT =
   "Replacing or disconnecting the key turns live trading off. Disconnect deletes the saved key from this computer after you confirm.";
+export const ACCOUNT_HINT_ANDROID =
+  "Replacing or disconnecting the key turns live trading off. Disconnect deletes the saved key from this phone after you confirm.";
 export const NOT_CONNECTED = "Not connected.";
 export const BUILD_LABEL = { mock: "Mock build", prod: "Production" } as const;
 
@@ -133,7 +136,7 @@ export function AccountSettings() {
         </Button>
       </div>
       <p id="account-hint" className="text-[12px] text-muted">
-        {ACCOUNT_HINT}
+        {isAndroid() ? ACCOUNT_HINT_ANDROID : ACCOUNT_HINT}
       </p>
       {error && (
         <p role="alert" className="text-[13px] text-loss-text">

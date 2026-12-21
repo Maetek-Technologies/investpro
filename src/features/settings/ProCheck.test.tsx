@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../../lib/ipc";
 import { createQueryClient } from "../../lib/queryClient";
 import type { ModeState, ProCheckQuestions } from "../../lib/types";
@@ -15,6 +15,7 @@ vi.mock("../../lib/ipc", () => ({
   modeGet: vi.fn(),
   modeProCheckQuestions: vi.fn(),
   modeProCheckSubmit: vi.fn(),
+  modeSetPro: vi.fn(),
 }));
 
 const QUESTIONS: ProCheckQuestions = {
@@ -48,6 +49,8 @@ function renderCheck() {
   );
 }
 
+afterEach(() => vi.unstubAllGlobals());
+
 beforeEach(() => {
   vi.clearAllMocks();
   useModeStore.getState().reset();
@@ -55,6 +58,31 @@ beforeEach(() => {
 });
 
 describe("ProCheck", () => {
+  const READY: ModeState = {
+    mode: "guided",
+    money: "practice",
+    canTurnOnPro: true,
+    proBlockers: [],
+    epoch: 0,
+  };
+  const TURN_ON = { name: "Turn on Pro mode…" };
+
+  it("turns Pro on from Settings, on Android too (A5-01)", async () => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    useModeStore.getState().setState(READY);
+    renderCheck();
+    expect(await screen.findByRole("button", { name: "Check my answers" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", TURN_ON)).toBeNull();
+    expect(ipc.modeSetPro).not.toHaveBeenCalled();
+  });
+
+  it("keeps turning Pro on in Settings on desktop", async () => {
+    useModeStore.getState().setState(READY);
+    renderCheck();
+    expect(await screen.findByRole("button", { name: "Check my answers" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", TURN_ON)).toBeNull();
+  });
+
   it("shows the title, lead and Rust's questions as labelled radio groups", async () => {
     renderCheck();
     expect(screen.getByRole("heading", { name: "Pro mode check" })).toBeInTheDocument();

@@ -3,10 +3,11 @@
 // confirm, live trading off) and restarts the app. Nothing here checks or installs by
 // itself. P8-04: an update the quiet launch check found (`offered`) is shown as if checked,
 // so the status-bar notice leads straight to it; installing it still needs the button and
-// the native confirm.
+// the native confirm. Android (A4-02): no install; "Open release page" instead.
 import { useState } from "react";
 import { Button } from "../../components";
-import { checkForUpdate, installUpdate, type UpdateCheck } from "../../lib/ipc";
+import { checkForUpdate, installUpdate, openReleasePage, type UpdateCheck } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { toAppError } from "../../lib/types";
 import { useSessionStore } from "../shell/sessionStore";
 
@@ -20,6 +21,10 @@ export const RELEASE_ONLY = "Updates are only available in release builds.";
 export const INSTALL_HINT =
   "Installing turns live trading off and restarts InvestPro. It waits until no order change is being sent.";
 export const INSTALL_CANCELLED = "Cancelled. Nothing was installed.";
+/** Android (A4-02): nothing installs from inside the app. */
+export const OPEN_RELEASE_BUTTON = "Open release page";
+export const OPEN_RELEASE_HINT =
+  "Download the APK there and open it to install. InvestPro keeps your settings, alerts and saved key.";
 
 export const versionLine = (version: string, build: string) =>
   `InvestPro ${version} (${build} build)`;
@@ -58,6 +63,15 @@ export function UpdateSettings({ offered, onChecked }: UpdateSettingsProps = {})
     }
   };
 
+  const openPage = async () => {
+    setError(null);
+    try {
+      await openReleasePage();
+    } catch (e) {
+      setError(toAppError(e).message);
+    }
+  };
+
   const install = async (result: UpdateCheck) => {
     if (!result.version) return;
     setError(null);
@@ -75,6 +89,7 @@ export function UpdateSettings({ offered, onChecked }: UpdateSettingsProps = {})
   };
 
   const isMock = buildInfo?.build === "mock";
+  const android = isAndroid();
   const result =
     status.kind === "checked" || status.kind === "installing"
       ? status.result
@@ -114,7 +129,19 @@ export function UpdateSettings({ offered, onChecked }: UpdateSettingsProps = {})
         {status.kind === "installing" && <p className="text-[13px] text-text-2">{INSTALLING}</p>}
         {note && <p className="text-[13px] text-muted">{note}</p>}
       </div>
-      {result?.available && result.version && (
+      {result?.available && result.version && android && (
+        <div className="flex flex-col gap-1">
+          <div>
+            <Button onClick={() => void openPage()} aria-describedby="open-release-hint">
+              {OPEN_RELEASE_BUTTON}
+            </Button>
+          </div>
+          <p id="open-release-hint" className="text-[12px] text-muted">
+            {OPEN_RELEASE_HINT}
+          </p>
+        </div>
+      )}
+      {result?.available && result.version && !android && (
         <div className="flex flex-col gap-1">
           <div>
             <Button

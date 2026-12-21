@@ -5,6 +5,7 @@ import { balancesKey, positionsKey } from "../../lib/events";
 import { fmtAccount } from "../../lib/format";
 import { getBalances, getPositions } from "../../lib/ipc";
 import { toAppError, type HistoryRange } from "../../lib/types";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { useSessionStore } from "../shell/sessionStore";
 import { ExposureTiles } from "./ExposureTiles";
 import { HistoryChart } from "./HistoryChart";
@@ -31,6 +32,12 @@ export function PortfolioPage() {
   const accountId = connected ? session.selectedAccountId : undefined;
   const enabled = connected && accountId !== undefined;
   const [range, setRange] = useState<HistoryRange>("1M");
+  // The range only changes the history chart. On a phone the chart is far below the header,
+  // so the control sits right above it (UI_SPEC §4.1).
+  const phone = useIsPhone();
+  const rangePicker = (
+    <Segmented ariaLabel="History range" options={RANGES} value={range} onChange={setRange} />
+  );
 
   const balances = useQuery({
     queryKey: balancesKey(accountId),
@@ -56,10 +63,10 @@ export function PortfolioPage() {
     // so each scrolls on its own. (A `calc(100% + 3rem)` height didn't resolve in the
     // macOS WebKit webview, so nothing scrolled.) Below xl the page stacks in normal flow
     // and <main> scrolls it.
-    <div className="-m-6 flex flex-col xl:absolute xl:inset-0 xl:m-0 xl:flex-row">
+    <div className="-m-3 flex flex-col md:-m-6 xl:absolute xl:inset-0 xl:m-0 xl:flex-row">
       <section
         aria-labelledby="portfolio-title"
-        className="flex min-w-0 flex-col gap-6 p-6 *:shrink-0 xl:min-h-0 xl:flex-1 xl:overflow-auto"
+        className="flex min-w-0 flex-col gap-6 p-3 *:shrink-0 md:p-6 xl:min-h-0 xl:flex-1 xl:overflow-auto"
       >
         <header className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-baseline gap-4">
@@ -72,7 +79,7 @@ export function PortfolioPage() {
               </span>
             )}
           </div>
-          <Segmented ariaLabel="History range" options={RANGES} value={range} onChange={setRange} />
+          {!phone && rangePicker}
         </header>
 
         {!enabled ? (
@@ -94,7 +101,14 @@ export function PortfolioPage() {
           />
         )}
 
-        <HistoryChart accountId={accountId} range={range} enabled={enabled} />
+        {phone ? (
+          <div className="flex flex-col gap-2">
+            {rangePicker}
+            <HistoryChart accountId={accountId} range={range} enabled={enabled} />
+          </div>
+        ) : (
+          <HistoryChart accountId={accountId} range={range} enabled={enabled} />
+        )}
 
         <Card title="Positions" flush>
           {!enabled ? null : positions.isPending ? (

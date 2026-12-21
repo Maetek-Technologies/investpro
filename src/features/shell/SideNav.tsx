@@ -20,7 +20,7 @@ export const PRIMARY_ITEMS: readonly NavItem[] = [
   { label: "Alerts", to: "/alerts" },
 ];
 
-const SECONDARY_ITEMS: readonly NavItem[] = [{ label: "Settings", to: "/settings" }];
+export const SECONDARY_ITEMS: readonly NavItem[] = [{ label: "Settings", to: "/settings" }];
 
 /** Guided side nav (UI_SPEC §10.3), above the divider. */
 export const GUIDED_PRIMARY_ITEMS: readonly NavItem[] = [

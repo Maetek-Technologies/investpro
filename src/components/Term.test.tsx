@@ -65,12 +65,12 @@ describe("Term", () => {
     expect(learnGlossary).toHaveBeenCalledTimes(1);
   });
 
-  it("uses tokens for the popup: --s3 background, 320 px max width", async () => {
+  it("uses tokens for the popup: --s3 background, 320 px max width (less on a narrow window)", async () => {
     renderTerm();
     await findTerm();
     const popup = tooltip().parentElement as HTMLElement;
     expect(popup.className).toContain("bg-s3");
-    expect(popup.className).toContain("max-w-[320px]");
+    expect(popup.className).toContain("max-w-[min(320px,calc(100vw-16px))]");
     expect(popup.className).not.toMatch(/#[0-9a-f]{3,6}/i);
   });
 
@@ -162,5 +162,54 @@ describe("Term", () => {
     await user.hover(term);
     expect(screen.queryByRole("button", { name: "Read more" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Ask the coach about this" })).toBeNull();
+  });
+
+  it("a tap shows the definition and doesn't open the row around it (A5-02)", async () => {
+    const onRow = vi.fn();
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <div role="group" aria-label="Apple, open company page" onClick={onRow}>
+          <Term termId="stock">stock</Term>
+        </div>
+      </QueryClientProvider>,
+    );
+    await userEvent.click(await findTerm());
+    expect(tooltip()).toBeVisible();
+    expect(onRow).not.toHaveBeenCalled();
+  });
+
+  it("shifts the popup left so it stays inside a narrow window (A5-02)", async () => {
+    vi.stubGlobal("innerWidth", 360);
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        const popup = this.hasAttribute("data-term-popup");
+        // The popup starts under a term at x = 200 and is 300 px wide.
+        return DOMRect.fromRect(popup ? { x: 200, y: 0, width: 300, height: 80 } : {});
+      });
+    try {
+      renderTerm();
+      await userEvent.click(await findTerm());
+      const popup = tooltip().closest<HTMLElement>("[data-term-popup]");
+      // 200 + 300 = 500; the right edge may reach 360 - 8 = 352: 148 px to the left.
+      expect(popup?.style.left).toBe("-148px");
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("keeps plain text in the popup under an all-caps label (A5-02)", async () => {
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <dt className="tracking-[0.06em] uppercase">
+          <Term termId="stock">stock</Term>
+        </dt>
+      </QueryClientProvider>,
+    );
+    await findTerm();
+    const popup = tooltip().closest("[data-term-popup]");
+    expect(popup?.className).toContain("normal-case");
+    expect(popup?.className).toContain("tracking-normal");
   });
 });

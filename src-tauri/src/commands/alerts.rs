@@ -29,9 +29,16 @@ pub async fn list_alerts(state: State<'_, AppState>) -> Result<Vec<AlertRuleDto>
 #[tauri::command]
 pub async fn save_alert(
     rule: AlertRuleInput,
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
 ) -> Result<AlertRuleDto, AppError> {
-    blocking(&state.alerts, move |s| s.save(&rule, chrono::Utc::now())).await
+    let saved = blocking(&state.alerts, move |s| s.save(&rule, chrono::Utc::now())).await?;
+    // Android: the first alert asks for notification permission (A3-02), never at launch.
+    #[cfg(target_os = "android")]
+    crate::alert_watch::ask_for_first_alert(&app);
+    #[cfg(not(target_os = "android"))]
+    let _ = app;
+    Ok(saved)
 }
 
 /// Raises the native confirm "Delete alert “…”?" from Rust (safe button →

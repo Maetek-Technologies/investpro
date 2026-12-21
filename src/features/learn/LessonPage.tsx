@@ -11,8 +11,9 @@ import { LEARN_COPY } from "./copy";
 import { DoneMark } from "./LearnPage";
 import { useLesson, useMarkDone } from "./queries";
 
+// On a phone the back link is a 48 px target; the negative margin keeps the page's spacing.
 const BACK_LINK =
-  "inline-flex items-center text-[13px] font-medium text-accent-text hover:underline";
+  "inline-flex items-center text-[13px] font-medium text-accent-text hover:underline max-md:-my-3.5 max-md:min-h-12 max-md:self-start";
 
 export function LessonPage() {
   const { lessonId = "" } = useParams();
@@ -108,7 +109,7 @@ function LessonBody({ lesson }: { lesson: Lesson }) {
               {q.options.map((o) => {
                 const id = `lesson-${q.id}-${o.id}`;
                 return (
-                  <div key={o.id} className="flex items-center gap-2">
+                  <div key={o.id} className="flex items-center gap-2 max-md:min-h-12">
                     <input
                       id={id}
                       type="radio"
@@ -118,7 +119,10 @@ function LessonBody({ lesson }: { lesson: Lesson }) {
                       onChange={() => setAnswers((a) => ({ ...a, [q.id]: o.id }))}
                       className="h-4 w-4 accent-accent"
                     />
-                    <label htmlFor={id} className="text-[14px] text-text-2">
+                    <label
+                      htmlFor={id}
+                      className="text-[14px] text-text-2 max-md:flex-1 max-md:py-3"
+                    >
                       {o.text}
                     </label>
                   </div>

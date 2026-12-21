@@ -15,7 +15,7 @@ export function Suggestions({ onAsk }: { onAsk: (question: string) => void }) {
           <button
             type="button"
             onClick={() => onAsk(q)}
-            className="rounded-pill border border-coach-line bg-coach-soft px-3 py-1.5 text-left text-[12px] text-coach-text transition-colors hover:bg-s3"
+            className="rounded-pill border border-coach-line bg-coach-soft px-3 py-1.5 text-left text-[12px] text-coach-text transition-colors hover:bg-s3 max-md:min-h-12"
           >
             {q}
           </button>

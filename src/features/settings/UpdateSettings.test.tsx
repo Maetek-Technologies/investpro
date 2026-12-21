@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../../lib/ipc";
 import { useSessionStore } from "../shell/sessionStore";
 import {
@@ -9,6 +9,8 @@ import {
   INSTALL_BUTTON,
   INSTALL_CANCELLED,
   INSTALL_HINT,
+  OPEN_RELEASE_BUTTON,
+  OPEN_RELEASE_HINT,
   RELEASE_ONLY,
   UP_TO_DATE,
   UpdateSettings,
@@ -18,6 +20,7 @@ import {
 vi.mock("../../lib/ipc", () => ({
   checkForUpdate: vi.fn(),
   installUpdate: vi.fn(),
+  openReleasePage: vi.fn(),
 }));
 
 const prod = () =>
@@ -159,5 +162,48 @@ describe("UpdateSettings", () => {
     expect(await screen.findByText(UP_TO_DATE)).toBeInTheDocument();
     expect(onChecked).toHaveBeenCalledWith({ available: false, currentVersion: "0.1.0" });
     expect(screen.queryByText(availableLine("0.2.0"))).not.toBeInTheDocument();
+  });
+});
+
+describe("UpdateSettings on Android (A4-02)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    vi.mocked(ipc.checkForUpdate).mockReset();
+    vi.mocked(ipc.installUpdate).mockReset();
+    vi.mocked(ipc.openReleasePage).mockReset().mockResolvedValue(undefined);
+    useSessionStore.getState().reset();
+    prod();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("offers the release page instead of installing", async () => {
+    const user = userEvent.setup();
+    render(
+      <UpdateSettings
+        offered={{ available: true, currentVersion: "0.1.0", version: "0.2.0", notes: "New." }}
+      />,
+    );
+    expect(screen.getByText(availableLine("0.2.0"))).toBeInTheDocument();
+    expect(screen.getByText("New.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: INSTALL_BUTTON })).not.toBeInTheDocument();
+    expect(screen.queryByText(INSTALL_HINT)).not.toBeInTheDocument();
+    const open = screen.getByRole("button", { name: OPEN_RELEASE_BUTTON });
+    expect(open).toHaveAccessibleDescription(OPEN_RELEASE_HINT);
+    await user.click(open);
+    expect(ipc.openReleasePage).toHaveBeenCalledTimes(1);
+    expect(ipc.installUpdate).not.toHaveBeenCalled();
+  });
+
+  it("shows why the page didn't open", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.openReleasePage).mockRejectedValue({
+      kind: "internal",
+      message: "Couldn't open the release page.",
+    });
+    render(
+      <UpdateSettings offered={{ available: true, currentVersion: "0.1.0", version: "0.2.0" }} />,
+    );
+    await user.click(screen.getByRole("button", { name: OPEN_RELEASE_BUTTON }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't open the release page.");
   });
 });

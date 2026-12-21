@@ -31,3 +31,7 @@ src/api-types/clearstreet.ts
 
 # Coach live eval transcripts (TESTING.md §7.5): fixture data, but the user's own run
 docs/notes/coach-eval/
+
+# Android release keystore (ANDROID_PLAN A4-01): never committed.
+*.jks
+*.keystore

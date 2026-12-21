@@ -68,7 +68,8 @@ function ThumbButton({
       disabled={disabled}
       onClick={onClick}
       className={cx(
-        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border",
+        // 48 px on the phone (A5-06), as every phone tap target.
+        "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-sm border max-md:h-12 max-md:w-12",
         "transition-colors duration-150 ease-out disabled:cursor-not-allowed",
         pressed
           ? "border-accent-text bg-s3 text-text"

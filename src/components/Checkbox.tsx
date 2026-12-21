@@ -12,19 +12,26 @@ export function Checkbox({ label, id, className, disabled, title, ...rest }: Che
   const inputId = id ?? autoId;
   return (
     <div
-      className={cx("inline-flex items-center gap-2", disabled && "opacity-50", className)}
+      className={cx(
+        "inline-flex items-center gap-2 max-md:min-h-12",
+        disabled && "opacity-50",
+        className,
+      )}
       title={title}
     >
       <input
         id={inputId}
         type="checkbox"
         disabled={disabled}
-        className="h-4 w-4 shrink-0 accent-accent disabled:cursor-not-allowed"
+        className="h-4 w-4 shrink-0 accent-accent disabled:cursor-not-allowed max-md:h-6 max-md:w-6"
         {...rest}
       />
       <label
         htmlFor={inputId}
-        className={cx("text-[14px] text-text select-none", disabled && "cursor-not-allowed")}
+        className={cx(
+          "text-[14px] text-text select-none max-md:flex max-md:min-h-12 max-md:items-center",
+          disabled && "cursor-not-allowed",
+        )}
       >
         {label}
       </label>

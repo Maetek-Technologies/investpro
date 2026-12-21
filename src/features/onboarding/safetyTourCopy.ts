@@ -57,6 +57,43 @@ export const TOUR_STEPS: readonly TourStep[] = [
   },
 ];
 
+/** The phone's paragraphs (UI_SPEC §6.4 "Android"): [step index, paragraph index, text]. */
+const ANDROID_PARAGRAPHS: readonly (readonly [number, number, string])[] = [
+  [
+    0,
+    0,
+    "While the top-bar switch reads LIVE OFF, nothing can be submitted: no new orders, no replaces and no option instructions. You can still look around and preview orders.",
+  ],
+  [
+    0,
+    1,
+    "It is off every time InvestPro starts. To turn it on, tap the switch, press Turn on in the system dialog, then use your fingerprint or screen lock. Tap it again to turn it off; that needs no confirmation.",
+  ],
+  [
+    0,
+    2,
+    "It also turns itself off when your key expires, is removed or is locked, when you switch accounts or paste a new key, and when you leave InvestPro: going Home, locking the phone, or opening recent apps or the notification shade.",
+  ],
+  [
+    2,
+    1,
+    "No single tap submits an order, turns on live trading or cancels all. Omni suggestions only fill in the ticket or open a screen; they go through the same preview and confirmation.",
+  ],
+];
+
+/** The Android app's steps: the same titles and order, with the phone's paragraphs. */
+export const ANDROID_TOUR_STEPS: readonly TourStep[] = TOUR_STEPS.map((step, i) => ({
+  ...step,
+  paragraphs: step.paragraphs.map(
+    (text, j) => ANDROID_PARAGRAPHS.find(([si, pi]) => si === i && pi === j)?.[2] ?? text,
+  ),
+}));
+
+/** The steps for this platform. */
+export function tourSteps(android: boolean): readonly TourStep[] {
+  return android ? ANDROID_TOUR_STEPS : TOUR_STEPS;
+}
+
 /** "Step 2 of 4" */
 export function stepLabel(index: number, total: number = TOUR_STEPS.length): string {
   return `Step ${index + 1} of ${total}`;

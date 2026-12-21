@@ -18,16 +18,36 @@ pub async fn check_for_update(
     check_release(app, &updates).await
 }
 
-#[cfg(feature = "prod")]
+#[cfg(all(feature = "prod", desktop))]
 async fn check_release(app: AppHandle, updates: &Updates) -> Result<UpdateCheck, AppError> {
     updater::require_pubkey(updater::plugin::configured_pubkey(&app).as_deref())?;
     let source = updater::plugin::PluginSource(app);
     updater::check(&source, updates, crate::config::VERSION).await
 }
 
-#[cfg(not(feature = "prod"))]
+/// Android (A4-02): reads `latest.json` itself; a newer version can only be opened.
+#[cfg(all(feature = "prod", target_os = "android"))]
+async fn check_release(_app: AppHandle, updates: &Updates) -> Result<UpdateCheck, AppError> {
+    let source = updater::LatestJsonSource {
+        url: updater::LATEST_JSON_URL.to_string(),
+        current: crate::config::VERSION.to_string(),
+    };
+    updater::check(&source, updates, crate::config::VERSION).await
+}
+
+#[cfg(not(all(feature = "prod", any(desktop, target_os = "android"))))]
 async fn check_release(_app: AppHandle, _updates: &Updates) -> Result<UpdateCheck, AppError> {
     Err(AppError::blocked(updater::MSG_RELEASE_ONLY))
+}
+
+/// `open_release_page` (A4-02): the newest published release's page in the browser, where
+/// the Android APK is downloaded. Fixed URL; the webview has no opener permission.
+#[tauri::command]
+pub fn open_release_page(app: AppHandle) -> Result<(), AppError> {
+    use tauri_plugin_opener::OpenerExt as _;
+    app.opener()
+        .open_url(updater::LATEST_RELEASE_URL, None::<&str>)
+        .map_err(|e| AppError::internal_with_cause(updater::MSG_OPEN_PAGE_FAILED, e))
 }
 
 /// `get_available_update` (P8-04): the newer version the last check (the quiet launch
@@ -49,6 +69,10 @@ pub async fn install_update(
     updates: State<'_, Updates>,
 ) -> Result<(), AppError> {
     updater::require_release_build()?;
+    // Android: nothing is installed from inside the app (A4-02).
+    if cfg!(target_os = "android") {
+        return Err(AppError::blocked(updater::MSG_INSTALL_FROM_PAGE));
+    }
     let instructions = state.instructions_in_flight.clone();
     let busy = move || crate::safety::order_changes_in_flight() || instructions.any_busy();
     updater::install(

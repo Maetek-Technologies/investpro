@@ -1,7 +1,17 @@
 import { useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, EmptyState, ErrorState, Price, Qty, Select, Skeleton } from "../../components";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  Price,
+  Qty,
+  Select,
+  Skeleton,
+  TAP_TARGET,
+} from "../../components";
+import { cx } from "../../components/cx";
 import { exchangeName } from "../../lib/exchanges";
 import { fmtTime } from "../../lib/format";
 import { getExecutions } from "../../lib/ipc";
@@ -139,7 +149,10 @@ function ChosenWatchlist({
     <div className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2 text-[13px]">
         {picker ?? <span className="min-w-0 truncate text-text-2">{detail.data?.name ?? ""}</span>}
-        <Link to={watchlistPath(id)} className="shrink-0 text-accent-text hover:underline">
+        <Link
+          to={watchlistPath(id)}
+          className={cx("shrink-0 text-accent-text hover:underline", TAP_TARGET)}
+        >
           View all
         </Link>
       </div>

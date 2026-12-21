@@ -261,6 +261,15 @@ export type CancelAllResult = { requested: number };
 /** Result of `check_unknown_order`. `order` is passed through exactly as ClearStreet sent it. */
 export type UnknownOrderCheck = { found: boolean; order?: Order };
 
+/**
+ * Android (A3): whether price alerts are watched while the app is off screen (IPC.md
+ * `get_alert_watch`). `off` means the setting is off; always `off` on desktop.
+ */
+export type AlertWatchState = "off" | "starting" | "watching" | "stopped" | "no_notifications";
+/** Whether InvestPro may post notifications (Android asks; desktop is always `allowed`). */
+export type NotificationPermission = "allowed" | "denied" | "not_asked";
+export type AlertWatch = { state: AlertWatchState; notifications: NotificationPermission };
+
 export type Settings = {
   density: "compact" | "comfortable";
   defaultOrderType: OrderType;

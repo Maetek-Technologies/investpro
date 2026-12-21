@@ -19,7 +19,7 @@ export function OrdersPage() {
       <h1 id="orders-title" className="text-[22px] font-bold text-text">
         Orders
       </h1>
-      <div className="flex items-start gap-4">
+      <div className="flex items-start gap-4 max-md:flex-col max-md:items-stretch">
         {replaceTarget && (
           <ReplaceTicket
             key={`${replaceTarget.id}:${replaceNonce}`}
@@ -28,7 +28,7 @@ export function OrdersPage() {
           />
         )}
         {/* Kept mounted (hidden) while replacing so a half-filled ticket isn't lost. */}
-        <div className="shrink-0" hidden={replaceTarget !== null}>
+        <div className="shrink-0 max-md:w-full" hidden={replaceTarget !== null}>
           <Ticket />
         </div>
         <div className="flex min-w-0 flex-1 flex-col gap-4">

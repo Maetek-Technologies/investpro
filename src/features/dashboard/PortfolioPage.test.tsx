@@ -360,6 +360,30 @@ describe("PortfolioPage", () => {
     );
   });
 
+  it("on a phone the range control sits right above the history chart, not in the header", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      vi.mocked(ipc.getBalances).mockResolvedValue(balances());
+      vi.mocked(ipc.getPositions).mockResolvedValue([]);
+      vi.mocked(ipc.getPortfolioHistory).mockResolvedValue(HISTORY);
+      vi.mocked(ipc.getExecutions).mockResolvedValue({ items: [] });
+      renderPage();
+      const chart = await screen.findByRole("img");
+      const group = screen.getByRole("group", { name: "History range" });
+      expect(group.closest("header")).toBeNull();
+      // The picker comes right before the chart's card.
+      const wrapper = group.parentElement;
+      expect(wrapper?.firstElementChild).toBe(group);
+      expect(wrapper?.contains(chart)).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("updates live from position-update events through the shared cache hook", async () => {
     vi.mocked(ipc.getBalances).mockResolvedValue(balances());
     vi.mocked(ipc.getPositions).mockResolvedValue([STOCK]);

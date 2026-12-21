@@ -87,3 +87,59 @@ jobs:
           # Avoid linuxdeploy strip errors with modern ELF sections on Linux.
           NO_STRIP: true
         run: pnpm tauri build --debug
+
+  # ANDROID_PLAN A0-06: every push and PR builds the debug APK (mock build) on Ubuntu.
+  # The APK (~360 MB, unstripped debug) is not uploaded; the build passing is the check.
+  # These steps use the Node 24 majors of the actions; the desktop job above still pins v4.
+  android:
+    name: android (debug APK)
+    runs-on: ubuntu-24.04
+    env:
+      # Same versions as local builds (src-tauri/gen/android, docs/ANDROID_PLAN.md).
+      NDK_VERSION: 30.0.16248370
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK and NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;${{ env.NDK_VERSION }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust stable (Android target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: android
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build debug APK (mock)
+        run: |
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          pnpm tauri android build --debug --apk --target aarch64
+          ls -lh src-tauri/gen/android/app/build/outputs/apk/universal/debug/app-universal-debug.apk

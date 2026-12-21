@@ -8,10 +8,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, type NavigateOptions } from "react-router-dom";
 import { Button, Callout } from "../../components";
 import { announce } from "../../lib/announce";
 import { fmtQty } from "../../lib/format";
+import { useIsPhone } from "../../lib/useIsPhone";
 import {
   omniActionToDrafts,
   openChartWindow,
@@ -46,6 +47,23 @@ import {
 } from "./actionFormat";
 import { useOmniStore } from "./omniStore";
 import { SCREENERS_PATH, omniScreenerState } from "../screener/omniHandoff";
+import { OrderLine } from "../../components/OrderLine";
+import { PhoneReason } from "../../components/PhoneReason";
+
+/**
+ * Go to the page an action opens. On a phone the dock covers that page, so it closes
+ * (A2-09), unless `keepOpen` (the card has something left to read, e.g. orders not added).
+ */
+function useGoTo() {
+  const navigate = useNavigate();
+  const phone = useIsPhone();
+  const setOpen = useOmniStore((s) => s.setOpen);
+  return (path: string, options?: NavigateOptions & { keepOpen?: boolean }) => {
+    const { keepOpen = false, ...rest } = options ?? {};
+    void navigate(path, rest);
+    if (phone && !keepOpen) setOpen(false);
+  };
+}
 
 export const CARD_FOOTNOTE =
   "Omni only fills in the form. Nothing is sent without your preview and system confirmation.";
@@ -79,9 +97,7 @@ export type ActionCardProps = {
 
 function Mono({ children }: { children: string }) {
   // Exact symbol (OSI keeps its spaces): mono + `white-space: pre` (CLAUDE.md rule 6).
-  return (
-    <span className="font-num text-[13px] whitespace-pre text-text tabular-nums">{children}</span>
-  );
+  return <OrderLine text={children} className="text-[13px] text-text" />;
 }
 
 function ErrorLine({ error }: { error: AppError | string }) {
@@ -170,7 +186,7 @@ function PrefillNewCard({
   responseId: string | null;
   final: boolean;
 }) {
-  const navigate = useNavigate();
+  const goTo = useGoTo();
   const check = useDraftCheck(responseId, part.action_id, final);
   const [dismissed, setDismissed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -196,7 +212,7 @@ function PrefillNewCard({
         const text = `Added ${n} order${n === 1 ? "" : "s"} to the batch. Preview, then submit to send.`;
         setNote(text);
         announce(text);
-        navigate("/orders");
+        goTo("/orders", { keepOpen: result.notAdded.length > 0 || result.batchFull });
       }
     } catch (e) {
       setError(toAppError(e));
@@ -357,7 +373,7 @@ function ModifyRow({
   responseId: string | null;
   final: boolean;
 }) {
-  const navigate = useNavigate();
+  const goTo = useGoTo();
   const openReplace = useTicketStore((s) => s.openReplace);
   const { order, block, retry } = useTargetBlock({
     kind: "modify",
@@ -373,7 +389,7 @@ function ModifyRow({
     if (!order || blocked) return;
     // Only string changes reach the replace form (parseAction refused numbers).
     openReplace(order, modifyChanges(item));
-    navigate("/orders");
+    goTo("/orders");
   }
 
   const summary = order ? orderSummary(order) : item.order_id;
@@ -476,16 +492,22 @@ function ChartChip({ action }: { action: OpenChartAction }) {
 function ScreenerChip({ action }: { action: Record<string, unknown> }) {
   // SAFETY.md §6: opens /screeners with the filters loaded, NOT run. Read-only: nothing
   // is sent; the screener page maps the filters against the catalog.
-  const navigate = useNavigate();
-  return (
+  const goTo = useGoTo();
+  const chip = (
     <button
       type="button"
       className={chipClass}
       title={SCREENER_HINT}
-      onClick={() => navigate(SCREENERS_PATH, { state: omniScreenerState(action) })}
+      onClick={() => goTo(SCREENERS_PATH, { state: omniScreenerState(action) })}
     >
       Open screener
     </button>
+  );
+  return (
+    <div className="flex flex-col gap-1">
+      {chip}
+      <PhoneReason>{SCREENER_HINT}</PhoneReason>
+    </div>
   );
 }
 

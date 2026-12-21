@@ -1,0 +1,6 @@
+<resources>
+    <!-- Dark only, like the app (UI_SPEC §1). -->
+    <style name="Theme.investpro" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
+</resources>

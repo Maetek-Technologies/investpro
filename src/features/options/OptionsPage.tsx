@@ -335,7 +335,7 @@ export function OptionsPage() {
           <SearchBox
             label={SEARCH_LABEL}
             globalShortcut={false}
-            className="w-80"
+            className="w-80 max-w-full"
             onSelect={(inst) => navigate(optionsPath(inst.id))}
           />
         </div>

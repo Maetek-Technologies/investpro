@@ -64,7 +64,7 @@ export function CancelAllButton() {
         Cancel all ({count})
       </Button>
       {error && (
-        <div className="absolute top-10 right-0 z-20 w-80">
+        <div className="absolute top-10 right-0 z-20 w-80 max-md:fixed max-md:inset-x-3 max-md:top-18 max-md:w-auto">
           <Callout tone={errorTone(error)} role="alert">
             <div className="flex flex-col gap-1.5">
               <span>{error.message}</span>

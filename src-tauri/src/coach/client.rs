@@ -88,7 +88,7 @@ impl AnthropicClient {
     }
 
     fn with_base_url(base_url: &str, key: CoachKeySupplier) -> Result<Self, CoachError> {
-        let mut builder = reqwest::Client::builder();
+        let mut builder = crate::http::client_builder();
         // The local mock (and tests): a proxy from the environment can't reach this machine,
         // and would see the key. The real host keeps the user's proxy settings.
         let host = url::Url::parse(base_url)

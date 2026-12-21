@@ -2,7 +2,7 @@
 // instrument by its UUID.
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Button, Select } from "../../components";
+import { Button, PhoneReason, Select } from "../../components";
 import { addWatchlistItem } from "../../lib/ipc";
 import { toAppError } from "../../lib/types";
 import { useWatchlists, watchlistKey } from "./queries";
@@ -26,15 +26,20 @@ export function AddToWatchlist({ instrumentId }: { instrumentId: string }) {
   });
 
   if (options.length === 0) {
+    const reason = lists.isPending ? "Loading watchlists…" : "Create a watchlist first";
     return (
-      <Button disabled title={lists.isPending ? "Loading watchlists…" : "Create a watchlist first"}>
-        Add to watchlist
-      </Button>
+      <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>button]:flex-1">
+        <Button disabled title={reason}>
+          Add to watchlist
+        </Button>
+        <PhoneReason>{reason}</PhoneReason>
+      </div>
     );
   }
 
+  // On a phone the picker and the button share a full-width row (UI_SPEC §4.1).
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>button]:flex-1 max-md:[&>select]:flex-1 max-md:[&>span]:basis-full">
       {options.length > 1 && (
         <Select
           aria-label="Watchlist"
@@ -44,7 +49,7 @@ export function AddToWatchlist({ instrumentId }: { instrumentId: string }) {
             setChosen(e.target.value);
             add.reset();
           }}
-          className="w-48"
+          className="w-48 max-md:w-auto max-md:min-w-0"
         />
       )}
       <Button

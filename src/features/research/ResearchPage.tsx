@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Card, ErrorState, Skeleton } from "../../components";
+import { Card, ErrorState, Skeleton, TAP_TARGET } from "../../components";
+import { cx } from "../../components/cx";
 import { getInstrument } from "../../lib/ipc";
 import { toAppError, type Instrument } from "../../lib/types";
 import { instrumentKey } from "../market/InstrumentPage";
@@ -42,7 +43,7 @@ function ResearchHome() {
           <SearchBox
             label="Search symbols for research"
             globalShortcut={false}
-            className="w-80"
+            className="w-80 max-w-full"
             onSelect={(inst) => navigate(researchPath(inst.id))}
           />
         </div>
@@ -119,12 +120,21 @@ function ResearchTabs({ inst }: { inst: Instrument }) {
           research
         </h1>
         {inst.name && <span className="text-[14px] text-text-2">{inst.name}</span>}
-        <Link to={instrumentPath(inst.id)} className="text-[13px] text-accent-text underline">
+        <Link
+          to={instrumentPath(inst.id)}
+          className={cx("text-[13px] text-accent-text underline", TAP_TARGET)}
+        >
           Instrument page
         </Link>
       </header>
       <Card>
-        <Tabs tabs={RESEARCH_TABS} value={tab} onChange={select} ariaLabel="Research">
+        <Tabs
+          tabs={RESEARCH_TABS}
+          value={tab}
+          onChange={select}
+          ariaLabel="Research"
+          phoneSelect="Section"
+        >
           {panel}
         </Tabs>
       </Card>

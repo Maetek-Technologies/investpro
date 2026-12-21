@@ -28,6 +28,7 @@ import {
   LastUpdated,
   Money,
   NumberInput,
+  PhoneReason,
   Price,
   Segmented,
   Select,
@@ -570,7 +571,7 @@ export function Ticket() {
   return (
     <Card
       title="Order ticket"
-      className="w-[400px] shrink-0"
+      className="w-[400px] shrink-0 max-md:w-full"
       actions={
         <span className="font-num text-[12px] text-muted tabular-nums" data-testid="batch-count">
           Batch: {batchCount} of {MAX_BATCH}
@@ -809,6 +810,7 @@ export function Ticket() {
             title={extReason ?? undefined}
             onChange={(e) => edit("extendedHours", e.target.checked)}
           />
+          {!values.extendedHours && <PhoneReason>{extReason}</PhoneReason>}
           {shown("extendedHours") && (
             <p className="text-[12px] font-medium text-loss-text">{shown("extendedHours")}</p>
           )}
@@ -883,6 +885,7 @@ export function Ticket() {
               Preview batch
             </Button>
           </div>
+          <PhoneReason>{batchCount >= MAX_BATCH ? BATCH_FULL : undefined}</PhoneReason>
           <p className="text-[12px] text-muted">{PREVIEW_NOTE}</p>
         </div>
       </form>

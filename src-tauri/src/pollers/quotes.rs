@@ -16,7 +16,7 @@ use serde::Serialize;
 use crate::clearstreet::ClearStreetApi;
 use crate::clearstreet::models::MarketDataSnapshot;
 use crate::error::{AppError, ErrorKind};
-use crate::pollers::{Intervals, PollFn, PollerHub, PollerKind};
+use crate::pollers::{CadenceFn, Intervals, PollFn, PollerHub, PollerKind};
 
 /// Open-market quote interval. PLAN.md §11 allows 2–5 s; change it here (and in
 /// `src/features/shell/pollerStatus.ts`) if needed. The bounds are checked at compile time.
@@ -34,6 +34,11 @@ const _: () = assert!(
 );
 
 pub const QUOTE_INTERVALS: Intervals = Intervals::new(QUOTE_OPEN_INTERVAL, QUOTE_CLOSED_INTERVAL);
+
+/// Android, off screen with background alert watching on: the alert quotes are checked
+/// less often to save battery (user decision 2026-12-20). Closed-market pacing is unchanged.
+pub const BACKGROUND_QUOTE_INTERVALS: Intervals =
+    Intervals::new(Duration::from_secs(15), QUOTE_CLOSED_INTERVAL);
 
 /// Quote owners set from Rust only, polled even while the window is hidden: the alerts
 /// engine and the practice engine (open paper orders and positions, N2-02).
@@ -66,6 +71,8 @@ pub struct QuoteSubscriptions {
     /// True while the main window is hidden (tray mode): only the alerts engine's ids are
     /// polled; the views' subscriptions stay registered but are skipped until it is shown.
     alerts_only: AtomicBool,
+    /// Android: while `alerts_only`, poll at [`BACKGROUND_QUOTE_INTERVALS`].
+    slow_in_background: AtomicBool,
     /// Alert ids ClearStreet refused on their own (see [`AlertQuoteHealth`]).
     alert_health: Mutex<AlertQuoteHealth>,
 }
@@ -148,6 +155,17 @@ impl QuoteSubscriptions {
 
     pub fn is_alerts_only(&self) -> bool {
         self.alerts_only.load(Ordering::SeqCst)
+    }
+
+    /// Android: poll alert quotes at [`BACKGROUND_QUOTE_INTERVALS`] while off screen.
+    pub fn set_slow_in_background(&self, on: bool) {
+        self.slow_in_background.store(on, Ordering::SeqCst);
+    }
+
+    /// The quote poller's intervals now: `Some` overrides [`QUOTE_INTERVALS`].
+    pub fn cadence(&self) -> Option<Intervals> {
+        (self.is_alerts_only() && self.slow_in_background.load(Ordering::SeqCst))
+            .then_some(BACKGROUND_QUOTE_INTERVALS)
     }
 
     fn health(&self) -> std::sync::MutexGuard<'_, AlertQuoteHealth> {
@@ -358,13 +376,15 @@ pub fn register_quote_poller(
     subs: Arc<QuoteSubscriptions>,
     emit: MarketDataEmitter,
 ) {
+    let cadence_subs = subs.clone();
+    let cadence: CadenceFn = Arc::new(move || cadence_subs.cadence());
     let run_once: PollFn = Arc::new(move || {
         let api = api.clone();
         let subs = subs.clone();
         let emit = emit.clone();
         Box::pin(async move { poll_once(api.as_ref(), &subs, &emit).await })
     });
-    hub.register(PollerKind::Quotes, QUOTE_INTERVALS, run_once);
+    hub.register_with_cadence(PollerKind::Quotes, QUOTE_INTERVALS, Some(cadence), run_once);
 }
 
 /// The main window was hidden or shown. While hidden (in tray mode; with tray mode off
@@ -688,6 +708,61 @@ mod tests {
         assert_eq!(QUOTE_INTERVALS.closed, Duration::from_secs(60));
         assert!(QUOTE_OPEN_INTERVAL >= QUOTE_OPEN_INTERVAL_MIN);
         assert!(QUOTE_OPEN_INTERVAL <= QUOTE_OPEN_INTERVAL_MAX);
+    }
+
+    /// Seconds (from now, over `secs`) at which the fake API was called.
+    async fn poll_times(h: &Harness, secs: u64) -> Vec<u64> {
+        let mut times = Vec::new();
+        let mut seen = h.api.calls().len();
+        for t in 1..=secs {
+            advance(Duration::from_secs(1)).await;
+            let now = h.api.calls().len();
+            if now > seen {
+                times.push(t);
+            }
+            seen = now;
+        }
+        times
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn android_background_alert_quotes_poll_every_15_s_and_speed_up_on_return() {
+        let h = harness(true);
+        h.subs.set_slow_in_background(true);
+        h.subs
+            .set(crate::alerts::QUOTE_OWNER, vec!["AAPL_ID".to_string()]);
+        h.hub.set_tray_mode(true);
+        let gaps = |t: Vec<u64>| t.windows(2).map(|w| w[1] - w[0]).collect::<Vec<_>>();
+        assert_eq!(
+            gaps(poll_times(&h, 9).await),
+            [3, 3],
+            "on screen: every 3 s"
+        );
+        // Off screen: after the sleep already started, every 15 s.
+        set_window_hidden(&h.subs, &h.hub, true);
+        let hidden = poll_times(&h, 50).await;
+        assert_eq!(gaps(hidden[1..].to_vec()), [15, 15], "{hidden:?}");
+        assert!(hidden[0] <= 3);
+        // Back on screen: at once, then every 3 s again.
+        let before = h.api.calls().len();
+        set_window_hidden(&h.subs, &h.hub, false);
+        advance(Duration::from_millis(10)).await;
+        assert_eq!(h.api.calls().len(), before + 1, "polls at once on return");
+        assert_eq!(gaps(poll_times(&h, 9).await), [3, 3]);
+    }
+
+    #[test]
+    fn background_quote_pacing_is_android_only_and_hidden_only() {
+        let subs = QuoteSubscriptions::new();
+        assert_eq!(subs.cadence(), None);
+        subs.set_alerts_only(true);
+        assert_eq!(subs.cadence(), None, "desktop tray mode keeps 3 s");
+        subs.set_slow_in_background(true);
+        assert_eq!(subs.cadence(), Some(BACKGROUND_QUOTE_INTERVALS));
+        assert_eq!(BACKGROUND_QUOTE_INTERVALS.open, Duration::from_secs(15));
+        assert_eq!(BACKGROUND_QUOTE_INTERVALS.closed, QUOTE_CLOSED_INTERVAL);
+        subs.set_alerts_only(false);
+        assert_eq!(subs.cadence(), None);
     }
 
     #[tokio::test(start_paused = true)]

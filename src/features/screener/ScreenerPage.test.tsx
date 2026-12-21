@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as ipc from "../../lib/ipc";
 import { createQueryClient } from "../../lib/queryClient";
 import type { WatchlistDetail } from "../../lib/types";
@@ -526,6 +526,68 @@ describe("ScreenerPage: logos, sort, collapse, selection", () => {
     await user.click(all);
     expect(screen.getByRole("button", { name: "Send to watchlist…" })).toBeInTheDocument();
     expect(unnamedControls()).toEqual([]);
+  });
+});
+
+describe("ScreenerPage on a phone (A2-06)", () => {
+  beforeEach(() => {
+    for (const fn of Object.values(m)) fn.mockReset();
+    m.catalog.mockResolvedValue(CATALOG);
+    m.list.mockResolvedValue([SAVED]);
+    m.run.mockResolvedValue(PAGE);
+    m.lists.mockResolvedValue([{ id: CORE_ID, name: "Core", created_at: "2026-11-02T14:30:00Z" }]);
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("keeps the filters in a sheet: errors open it, a run with results closes it", async () => {
+    const user = userEvent.setup();
+    renderAt("/screeners");
+    expect(await screen.findByText(BEFORE_RUN_TEXT)).toBeInTheDocument();
+    expect(screen.getByTestId("filter-summary")).toHaveTextContent("Sorted by Market Cap");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Field (filter 1)")).not.toBeVisible();
+
+    // Run with an unfinished filter: nothing is sent and the sheet opens on the problem.
+    await user.click(screen.getByRole("button", { name: "Run" }));
+    const sheet = screen.getByRole("dialog", { name: "Filters" });
+    expect(within(sheet).getByText("Choose a field.")).toBeInTheDocument();
+    expect(m.run).not.toHaveBeenCalled();
+
+    await user.selectOptions(within(sheet).getByLabelText("Field (filter 1)"), "market_cap");
+    await user.type(within(sheet).getByLabelText("Value (filter 1)"), "10000000000");
+    await user.click(within(sheet).getByRole("button", { name: "Run" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(m.run).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Showing 2 of 2")).toBeInTheDocument();
+    expect(screen.getByTestId("filter-summary")).toHaveTextContent("1 filter");
+    // Results are cards; sorting is the sheet's "Sort by", so no header sort buttons.
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /: sort / })).not.toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Select all loaded results" })).toBeVisible();
+
+    await user.click(screen.getByRole("button", { name: "Edit filters" }));
+    expect(
+      within(screen.getByRole("dialog", { name: "Filters" })).getByLabelText("Value (filter 1)"),
+    ).toHaveValue("10000000000");
+    await user.click(screen.getByRole("button", { name: "Close Filters" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("a saved screener runs on open with its actions in the sheet", async () => {
+    const user = userEvent.setup();
+    renderAt(`/screeners/${SAVED_ID}`);
+    expect(await screen.findByText("Showing 2 of 2")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit filters" }));
+    const sheet = screen.getByRole("dialog", { name: "Over $10B" });
+    for (const name of ["Save changes", "Rename…", "Save as new…", "Delete screener"]) {
+      expect(within(sheet).getByRole("button", { name })).toBeInTheDocument();
+    }
   });
 });
 

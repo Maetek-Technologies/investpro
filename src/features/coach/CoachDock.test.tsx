@@ -108,7 +108,17 @@ function openDock(status: CoachStatus = ON, mode: ModeState = GUIDED_PRACTICE) {
   useOmniStore.getState().setOpen(true);
 }
 
+const phone = vi.hoisted(() => ({ android: false }));
+vi.mock("../../lib/isAndroid", () => ({ isAndroid: () => phone.android }));
+const keyboard = vi.hoisted(() => ({ open: false }));
+vi.mock("../../lib/useKeyboardOpen", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../lib/useKeyboardOpen")>()),
+  useKeyboardOpen: () => keyboard.open,
+}));
+
 beforeEach(() => {
+  phone.android = false;
+  keyboard.open = false;
   listeners.clear();
   vi.clearAllMocks();
   vi.mocked(ipc.omniEntitlementStatus).mockResolvedValue({ enabled: false });
@@ -359,12 +369,26 @@ describe("asking", () => {
     expect(screen.queryByText(/Late/)).not.toBeInTheDocument();
   });
 
+  it("phone with the keyboard up: no chips and no lines under the box (A5-06)", async () => {
+    openDock();
+    keyboard.open = true;
+    renderShell(`/instrument/${INST}`);
+    await box();
+    expect(screen.queryByRole("list", { name: COACH_COPY.suggestions })).not.toBeInTheDocument();
+    expect(screen.queryByText(/This month:/)).not.toBeInTheDocument();
+    expect(screen.queryByText(COACH_COPY.disclaimer)).not.toBeInTheDocument();
+  });
+
   it("suggested questions follow the screen and send with its instrument", async () => {
     const user = userEvent.setup();
     openDock();
     renderShell(`/instrument/${INST}`);
     const list = await screen.findByRole("list", { name: COACH_COPY.suggestions });
     expect(within(list).getAllByRole("button")).toHaveLength(3);
+    // 48 px tall on the phone (A5-06).
+    for (const chip of within(list).getAllByRole("button")) {
+      expect(chip.className).toContain("max-md:min-h-12");
+    }
     await user.click(within(list).getByRole("button", { name: "What does this company do?" }));
     expect(ipc.coachAsk).toHaveBeenCalledWith({
       text: "What does this company do?",
@@ -406,12 +430,27 @@ describe("asking", () => {
     renderShell();
     await send(user, "One");
     await emit(event("r1", "done", { answer: answer() }));
+    // 48 px squares on the phone (A5-06).
+    expect(screen.getByRole("button", { name: "Helpful" }).className).toContain("max-md:h-12");
+    expect(screen.getByRole("button", { name: "Helpful" }).className).toContain("max-md:w-12");
     await user.click(screen.getByRole("button", { name: "Not helpful" }));
     expect(screen.getByText("Saved on this computer only.")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Send feedback" }));
     expect(ipc.coachFeedback).toHaveBeenCalledExactlyOnceWith("answer-1", "down", undefined);
     expect(await screen.findByText("Thanks for the feedback")).toBeInTheDocument();
     expect(ipc.omniFeedback).not.toHaveBeenCalled();
+  });
+
+  it("on the phone the feedback hint says this phone (A5-06)", async () => {
+    phone.android = true;
+    const user = userEvent.setup();
+    openDock();
+    renderShell();
+    await send(user, "One");
+    await emit(event("r1", "done", { answer: answer() }));
+    await user.click(screen.getByRole("button", { name: "Not helpful" }));
+    expect(screen.getByText("Saved on this phone only.")).toBeInTheDocument();
+    expect(screen.queryByText("Saved on this computer only.")).not.toBeInTheDocument();
   });
 });
 

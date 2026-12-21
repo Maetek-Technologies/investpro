@@ -20,6 +20,7 @@ import {
   type SubmitResult,
 } from "../../lib/types";
 import { PREVIEW_TTL_MS, useTicketStore } from "./useTicketStore";
+import { OrderLine } from "../../components/OrderLine";
 
 export const LIVE_OFF_TOOLTIP = "Turn on live trading to submit";
 export const PREVIEW_EXPIRED = "Preview expired. Preview again.";
@@ -110,9 +111,7 @@ export function readyNote(entry: Extract<PreviewEntry, { ok: true }>): string {
 
 function Summary({ children }: { children: string }) {
   // Order line in mono; `pre` keeps padded OSI symbols exact (CLAUDE.md rule 6).
-  return (
-    <span className="font-num text-[13px] whitespace-pre text-text tabular-nums">{children}</span>
-  );
+  return <OrderLine text={children} className="text-[13px] text-text" />;
 }
 
 /** SAFETY.md §6: Omni-originated drafts carry a small "From Omni" badge. */

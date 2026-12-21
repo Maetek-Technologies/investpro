@@ -39,6 +39,7 @@ export function Button({
       data-size={size}
       className={cx(
         "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm font-medium whitespace-nowrap",
+        "max-md:h-12", // touch target (UI_SPEC §4.1)
         "transition-[background-color,filter,color] duration-150 ease-out",
         "disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:brightness-100",
         VARIANT[variant],

@@ -1,5 +1,8 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from "react";
+import { Field } from "../../components/Field";
+import { Select } from "../../components/Select";
 import { cx } from "../../components/cx";
+import { useIsPhone } from "../../lib/useIsPhone";
 
 export type TabDef<T extends string> = { id: T; label: string };
 
@@ -11,6 +14,11 @@ export type TabsProps<T extends string> = {
   /** The selected tab's panel (only the selected panel is rendered). */
   children: ReactNode;
   className?: string;
+  /**
+   * On a phone, show a labelled dropdown with this label instead of the tab row (A2-08:
+   * eight tabs wrap onto three lines). Leave out to keep tabs on a phone too.
+   */
+  phoneSelect?: string;
 };
 
 /**
@@ -25,9 +33,11 @@ export function Tabs<T extends string>({
   ariaLabel,
   children,
   className,
+  phoneSelect,
 }: TabsProps<T>) {
   const baseId = useId();
   const refs = useRef<Partial<Record<T, HTMLButtonElement | null>>>({});
+  const phone = useIsPhone();
 
   function onKeyDown(e: KeyboardEvent<HTMLButtonElement>, index: number) {
     let next: number | null = null;
@@ -41,6 +51,27 @@ export function Tabs<T extends string>({
     if (!t) return;
     onChange(t.id);
     refs.current[t.id]?.focus();
+  }
+
+  if (phone && phoneSelect !== undefined) {
+    const current = tabs.find((t) => t.id === value);
+    return (
+      <div className={cx("flex flex-col gap-4", className)}>
+        <Field label={phoneSelect} id={`${baseId}-select`}>
+          <Select
+            value={value}
+            options={tabs.map((t) => ({ value: t.id, label: t.label }))}
+            onChange={(e) => {
+              const t = tabs.find((x) => x.id === e.target.value);
+              if (t) onChange(t.id);
+            }}
+          />
+        </Field>
+        <section aria-label={current?.label ?? ariaLabel} className="min-w-0">
+          {children}
+        </section>
+      </div>
+    );
   }
 
   return (
@@ -67,7 +98,7 @@ export function Tabs<T extends string>({
               onClick={() => onChange(t.id)}
               onKeyDown={(e) => onKeyDown(e, i)}
               className={cx(
-                "inline-flex h-8 items-center rounded-sm px-3 text-[13px] transition-colors duration-150 ease-out",
+                "inline-flex h-8 items-center rounded-sm px-3 text-[13px] max-md:h-12 transition-colors duration-150 ease-out",
                 selected
                   ? "bg-s3 font-semibold text-text"
                   : "text-text-2 hover:bg-s2 hover:text-text",

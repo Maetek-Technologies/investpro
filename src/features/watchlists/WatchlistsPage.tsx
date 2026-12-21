@@ -155,7 +155,7 @@ function WatchlistNav({ lists, isPending, error, onRetry, selectedId }: Watchlis
               to={watchlistPath(w.id)}
               aria-current={w.id === selectedId ? "page" : undefined}
               className={cx(
-                "block truncate rounded-sm px-3 py-1.5 text-[14px] transition-colors duration-150 ease-out",
+                "block truncate rounded-sm px-3 py-1.5 text-[14px] transition-colors duration-150 ease-out max-md:py-3.5",
                 w.id === selectedId
                   ? "bg-s3 font-semibold text-text"
                   : "text-text-2 hover:bg-s2 hover:text-text",

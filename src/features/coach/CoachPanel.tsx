@@ -6,6 +6,8 @@ import { useLocation } from "react-router-dom";
 import { ErrorState, RichText, Segmented, Skeleton } from "../../components";
 import { fmtMoney } from "../../lib/format";
 import { toAppError } from "../../lib/types";
+import { useIsPhone } from "../../lib/useIsPhone";
+import { useKeyboardOpen } from "../../lib/useKeyboardOpen";
 import { AlertInWords } from "../alerts/AlertInWords";
 import { Composer } from "../omni/Composer";
 import { CapReached } from "./CoachGate";
@@ -147,6 +149,10 @@ function Chat({ spent, cap, capReached }: { spent: string; cap: string; capReach
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const busy = turns.some((t) => t.kind === "ask" && isRunning(t));
   const limitText = COACH_COPY.capReached(fmtMoney(cap));
+  // Phone with the keyboard up (A5-06): the chips and the lines under the box give their
+  // room to the conversation, which was left with one clipped line. Every answer still
+  // ends with the disclaimer; both come back when the keyboard goes.
+  const typing = useKeyboardOpen(useIsPhone());
 
   useEffect(() => {
     textareaRef.current?.focus();
@@ -164,7 +170,8 @@ function Chat({ spent, cap, capReached }: { spent: string; cap: string; capReach
           <CapReached cap={cap} />
         </div>
       ) : (
-        !busy && (
+        !busy &&
+        !typing && (
           <Suggestions
             onAsk={(q) => {
               ask(q);
@@ -184,12 +191,14 @@ function Chat({ spent, cap, capReached }: { spent: string; cap: string; capReach
         sendLabel={COACH_COPY.send}
         limit={{ max: MAX_CHARS, message: COACH_COPY.tooLong }}
         footer={
-          <span className="flex flex-col gap-1 text-[12px]">
-            <span className={nearLimit(spent, cap) ? "text-live" : undefined}>
-              {COACH_COPY.spend(fmtMoney(spent), fmtMoney(cap))}
+          typing ? null : (
+            <span className="flex flex-col gap-1 text-[12px]">
+              <span className={nearLimit(spent, cap) ? "text-live" : undefined}>
+                {COACH_COPY.spend(fmtMoney(spent), fmtMoney(cap))}
+              </span>
+              <span>{COACH_COPY.disclaimer}</span>
             </span>
-            <span>{COACH_COPY.disclaimer}</span>
-          </span>
+          )
         }
       />
     </>

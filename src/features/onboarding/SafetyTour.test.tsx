@@ -14,6 +14,7 @@ import {
   REOPEN_NOTE,
   SETTINGS_BUTTON,
   SKIP_LABEL,
+  ANDROID_TOUR_STEPS,
   TOUR_STEPS,
 } from "./safetyTourCopy";
 import { SafetyTourSetting } from "./SafetyTourSetting";
@@ -65,6 +66,29 @@ describe("SafetyTour", () => {
   afterEach(() => {
     useSafetyTourStore.getState().reset();
     useSessionStore.getState().reset();
+    vi.unstubAllGlobals();
+  });
+
+  it("on Android, says tap, fingerprint and leaving the app instead of click and the tray", async () => {
+    vi.stubGlobal("navigator", {
+      ...navigator,
+      userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv",
+    });
+    const user = userEvent.setup();
+    renderTour();
+    const dialog = await screen.findByRole("dialog", { name: FIRST });
+    expect(dialog).toHaveTextContent(/tap the switch/);
+    expect(dialog).toHaveTextContent(/fingerprint or screen lock/);
+    expect(dialog).toHaveTextContent(/when you leave InvestPro/);
+    expect(dialog).toHaveTextContent("LIVE OFF");
+    expect(dialog).not.toHaveTextContent(/click|tray|LIVE TRADING OFF/i);
+    for (const p of ANDROID_TOUR_STEPS[0]?.paragraphs ?? []) {
+      expect(screen.getByText(p)).toBeInTheDocument();
+    }
+    await user.click(screen.getByRole("button", { name: NEXT_LABEL }));
+    await user.click(screen.getByRole("button", { name: NEXT_LABEL }));
+    expect(screen.getByRole("dialog")).toHaveTextContent(/No single tap submits/);
+    expect(screen.getByRole("dialog")).not.toHaveTextContent(/keyboard shortcut/);
   });
 
   it("opens by itself on first connect, walks every step and saves seen on Done", async () => {

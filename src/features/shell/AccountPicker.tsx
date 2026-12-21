@@ -84,7 +84,7 @@ export function AccountPicker() {
         value={selectedId}
         disabled={switching}
         onChange={(e) => void handleChange(Number(e.target.value))}
-        className="h-8 rounded-sm border border-line bg-s2 px-2.5 font-num text-[13px] text-text tabular-nums hover:bg-s3 disabled:opacity-60"
+        className="h-8 rounded-sm border border-line bg-s2 px-2.5 font-num text-[13px] text-text tabular-nums hover:bg-s3 disabled:opacity-60 max-md:h-12 max-md:text-[16px]"
       >
         {accountIds.map((id) => (
           <option key={id} value={id} className="bg-s1 text-text">

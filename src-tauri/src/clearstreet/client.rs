@@ -81,7 +81,7 @@ impl HttpClient {
     ) -> Result<Self, AppError> {
         let base_url = Url::parse(base_url)
             .map_err(|e| AppError::bug(format_args!("invalid ClearStreet base URL: {e}")))?;
-        let builder = reqwest::Client::builder();
+        let builder = crate::http::client_builder();
         // The mock build only talks to this machine: a proxy from the environment can't reach
         // it, and would see the requests. The prod build keeps the user's proxy settings.
         #[cfg(not(feature = "prod"))]

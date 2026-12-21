@@ -217,6 +217,120 @@ Routes: `/portfolio` (default), `/orders`, `/markets` (§5.11), `/instrument/:id
 `/connect/passphrase`, `/unlock`. `/research` (no id) shows the Research search. Unknown
 paths redirect to `/portfolio`.
 
+### 4.1 Phone layout (Android, below 768 px)
+
+```
+┌ Top bar, 64 px ──────────────────────────┐
+│ [●] [🔍]        [LIVE OFF] [Cancel all (n)] │
+├──────────────────────────────────────────┤
+│ Content area (route), 12 px padding        │
+├──────────────────────────────────────────┤
+│ Portfolio  Orders  Markets  Watchlists  More │
+└──────────────────────────────────────────┘
+```
+
+- Same routes and screens as §4. Desktop windows are at least 1280 px wide, so they never
+  get this layout (`lib/useIsPhone.ts`).
+- **Always visible, on every screen**: the live trading switch ("LIVE ON" / "LIVE OFF",
+  read out as "LIVE TRADING ON" / "OFF"; same colours as §6.1) and Cancel all. A failed
+  switch shows its reason under the top bar, since there is no tooltip.
+- **Status button** (`aria-label` "Account and status. {connection}"): its dot is the status
+  bar's connection dot. Opens a sheet with the account picker, mode, market status, poller
+  times and key expiry. There is no status bar.
+- **Search** opens a full-screen panel.
+- **Bottom bar**: the first four side-nav items and **More** (the other items, then Omni AI;
+  in Guided, the coach). More is highlighted while one of its pages is open.
+- **Sheets** (`components/Sheet.tsx`): modal; closed by the button, Esc, a tap outside,
+  Android Back or going to another page. Focus goes back to the button that opened them.
+- **Back** (`lib/backButton.ts`): closes the open sheet or modal (the option instruction
+  dialog not while it is sending; the safety tour is skipped), the Replace order card
+  (back to the ticket, like Close; not while a replace is being sent) or the Omni or coach
+  dock (A2-09), else goes back a
+  page, else leaves the app. If the keyboard is up, Android hides it first.
+- The Omni or coach dock covers the content area but not the two bars (it reaches the
+  bottom while the keyboard is up, so the composer sits on the keyboard). Choosing a page
+  or Back closes it, and so does an Omni card that opens a page ("Open in order ticket",
+  "Open in replace", "Open screener"), except when orders were left out ("Not added: …")
+  or the batch is full, so that can be read first. The screener chip's tooltip is written
+  out under it.
+- In the coach dock with the keyboard up (A5-06), the suggested questions and the lines
+  under the question box (this month's spend, the disclaimer) are hidden so the
+  conversation keeps its room; every answer still ends with the disclaimer, and both come
+  back when the keyboard goes. The thumbs and the suggestion chips are 48 px there.
+- The content area is one scroll box across pages (A5-06): a new page opens at the top;
+  Back and Forward return to where that page was left. A search-param or hash change on
+  the same page keeps the place (`features/shell/useScrollReset.ts`; desktop too).
+- Touch targets are at least 48 × 48 px (`TAP_TARGET` for links and small buttons). Price
+  and quantity fields open the decimal keypad (`inputmode`) and still hold strings.
+- No hover: a disabled control whose reason is a tooltip on desktop shows it as a line
+  under the control (`components/PhoneReason.tsx`). A `Select` with disabled options writes
+  one line per reason under itself: "Unavailable: Stop, Stop limit. {reason}" (the
+  phone's picker shows them greyed with no reason). A full batch says so under the ticket's
+  buttons.
+- **Keyboard** (`lib/useKeyboardOpen.ts`, A2-03): while it is up (a text field has focus
+  and the view is under 80% of its tallest at this width) the bottom bar is hidden, so the
+  form keeps the room. The top bar stays: live trading and Cancel all are always visible.
+  A field losing focus counts only after 400 ms (or at once when the view grows back), so
+  tapping a button above the keyboard isn't moved out from under the finger (A2-09).
+- **Markets** (A2-05): the economic calendar is a list of day headings and one card per
+  event (time, name, impact; then Actual / Estimate / Previous), with no inner scroll box.
+  The instrument page's actions are two a row (Buy | Sell), the watchlist picker a row of
+  its own.
+- **Screeners** (A2-06): the filters card is a summary ("1 filter · Sorted by Market Cap,
+  descending", "Unsaved changes") with "Edit filters" and "Run". "Edit filters" opens the
+  builder in a bottom sheet (title: the screener's name or "Filters") with the save
+  actions, filter rows (field and Remove on one line, the rest full width), Sort by and
+  Order, "Add filter" and "Run". A run with results closes the sheet; a filter that needs
+  fixing (before or after the run) opens it. Results are cards; sorting is the sheet's
+  "Sort by", so only "Select all" sits above them.
+- **Option chain** (A2-07): one side at a time, chosen with a Calls / Puts control (Calls
+  first); columns Strike (fixed on the left while the rest scrolls sideways), Bid, Ask,
+  Last, IV, Delta, OI, Contract (exact OSI; "Instruction…" on held long contracts); rows
+  48 px. "IV: ClearStreet does not provide implied volatility yet." is written under the
+  control. The option instruction dialog's radio rows are 48 px.
+- **Update notice** (A4-02): there is no status bar, so a newer version (the launch check
+  or a manual check, prod build) shows as an 8 px `--accent` dot after "More" (its name
+  becomes "More, update available") and a first row in the More sheet, "Update available:
+  InvestPro {version}" (semibold, `--accent-text`), going to `/settings#updates`.
+- **Background alerts** (A3-01, A3-03, `alert_watch.rs`, `background_watch.rs`,
+  `AlertService.kt`): with "Watch price alerts in the background" on, a foreground service
+  (in its own process) keeps watching. Its silent notification (channel "Watching price
+  alerts"): title "Watching your price alerts", text "InvestPro checks prices for your
+  alerts while it's in the background or closed. Live trading is off until you're back.",
+  action **Stop** (turns the setting off, also when the app is closed: saved the next time
+  it starts); tapping it opens the app. Off screen only the alert instruments' quotes (every
+  15 s while the market is open, 60 s while closed) and the market clock are polled. Closed
+  (removed from the recent apps, or Back on the first screen), the service watches the
+  price alerts by itself, the same way; a fire posts "InvestPro alert" with the alert
+  message (channel "Price alerts", tapping opens the app), a refused key posts "Alerts
+  paused: reconnect InvestPro" and stops watching. The Alerts page line replaces
+  the desktop tray-mode note, by `get_alert_watch` state: off "Alerts are checked only while
+  InvestPro is open. To get price alerts while it's in the background, turn on “Watch price
+  alerts in the background” in Settings."; starting "Starting to watch price alerts in the
+  background…"; watching "Price alerts are also checked while InvestPro is in the
+  background. P&L alerts are checked only while it's open."; stopped (in `--live`) "Price
+  alerts are not being watched in the background: Android stopped it. They're checked only
+  while InvestPro is open."; no_notifications (in `--live`, A3-02) "Price alerts are not
+  being watched in the background: notifications are off for InvestPro, so an alert
+  couldn't reach you."
+- **Notification permission** (A3-02): asked for (Android's own dialog) when "Watch price
+  alerts in the background" is turned on, and when the first alert is saved; never at
+  launch. While notifications are refused or turned off, the Alerts page shows under the
+  line above: "Notifications are off for InvestPro. Alerts still show on this screen while
+  the app is open, but can't reach you as notifications. Turn them on in Android settings."
+  and a secondary button **Open notification settings** (InvestPro's page in Android
+  settings; an error shows below it in `--loss-text`, `role="alert"`). Coming back to the
+  app re-reads the permission. Not shown while it was simply never asked.
+- **Research** (A2-08): a "Section" dropdown (the native picker) replaces the eight tabs,
+  which would wrap onto three lines; the choice still goes in `?tab=`. The instrument
+  page's three tabs stay tabs. Statements are cards, one per line item, with each
+  period's value as a label + value pair. The header tooltips are written out under the
+  note instead: "Filed: Q1 2025 on 2025-05-01, Q4 2024 on 2025-01-31". The other
+  sections fit 360 px as they are.
+- **Tiles** (`components/Tile.tsx`, A2-02) are rows, one per line: label and sub-line on
+  the left, the value on the right at 18 px on one line. Portfolio's 1D / 1W / 1M / YTD
+  control sits right above the history chart instead of in the page header.
+
 ---
 
 ## 5. Screens
@@ -232,6 +346,10 @@ visible).
 - Title "Connect your ClearStreet account". Body: "Paste the API key from your
   ClearStreet dashboard. It's stored in your system keychain and never shown again or
   sent anywhere except ClearStreet."
+  **Android (A2-01):** "Paste the API key from your ClearStreet dashboard. It's stored on
+  this phone, encrypted with a key that Android keeps, and never shown again or sent
+  anywhere except ClearStreet." On a phone the card fills the width (12 px page padding)
+  and has 20 px padding instead of 32.
 - Password input labelled "API key". Under it, after paste, "Expires YYYY-MM-DD (read
   from the key)" if the JWT has `exp`.
 - Primary button "Connect" → `connect_account`. On success go to `/portfolio`.
@@ -452,6 +570,10 @@ show in a loss callout under the button with a "Dismiss" button.
 Not drawn on the canvas; build them from the same components:
 - **Watchlists**: left list of watchlists (create / delete; the API has no rename), right table: SYMBOL,
   LAST, CHG, CHG %, BID, ASK, VOLUME; row actions "Trade", "Remove". "Add symbol" search.
+  **As built (A2-05):** "Trade" opens the order ticket with the symbol and side Buy and goes
+  to `/orders` (Guided: `/trade/:id?side=buy`, disabled with the reason for options, OSI
+  symbols and OTC stocks), like the instrument page's Buy; it sends nothing. Disabled with
+  "This symbol's details didn't load." when the item has no instrument.
 - **Screeners**: filter builder generated from `/screener/catalog` (one row per filter:
   field select → operator select → value input; "Add filter"), "Run", results table with
   columns from the response, "Save screener", "Send to watchlist…".
@@ -565,7 +687,7 @@ Not drawn on the canvas; build them from the same components:
     newest period first · from company filings", then a DataTable (caption "{Statement}
     by period, amounts in {currency}"): first column LINE ITEM, then one numeric
     (right-aligned, mono) column per period, header "Q1 2025" / "FY 2025" / "TTM 2025"
-    (tooltip "Filed {date}"). Rows in statement order (labels in `statements.ts`), totals
+    (tooltip "Filed {date}"; on a phone, a "Filed: …" line, §4.1). Rows in statement order (labels in `statements.ts`), totals
     and subtotals semibold; rows with no value in any loaded period are hidden; line
     items the app doesn't know are added at the end with a humanised label. Values:
     USD money compact from a million ("$94.93B", "−$2.60B"), below as `fmtMoney`; EPS as
@@ -822,6 +944,24 @@ change is being sent." While installing: "Downloading and installing. Confirm in
 dialog." (both buttons disabled). The safe button in the native dialog shows the muted
 line "Cancelled. Nothing was installed."; any other error shows its message
 (`role="alert"`, loss colour).
+
+**Android (A2-01, A4-02).** The Updates card is there (A4-02) but never installs: with a
+newer version, "Install and restart…" and its hint are replaced by a secondary button
+**Open release page** (the newest release on GitHub, in the browser) with the hint
+"Download the APK there and open it to install. InvestPro keeps your settings, alerts and
+saved key." (an error shows below in `--loss-text`, `role="alert"`). No tray-mode checkbox (its place is taken by the phone's version, below), and no
+"Open logs folder" button or its hint (About shows only the version and build). Copy
+changes: the alerts checkbox reads "Show a notification when an alert fires", and the
+Account hint ends "Disconnect deletes the saved key from this phone after you confirm."
+Everything else is as on the desktop.
+
+**Android (A3-01).** Where the tray checkbox is: "Watch price alerts in the background"
+(the same `trayMode` setting) with the hint "Keeps checking prices for your alerts while
+InvestPro is off screen or closed, with a notification that stays until you stop it, so
+price alerts still fire. Only prices for your alerts are checked; P&L alerts and expiry
+reminders wait until you open the app. Uses more battery. Live trading turns off
+whenever you leave the app. Turning it on asks to allow notifications." (A3-02) See §4.1 "Background alerts" for the notification and the
+Alerts page line.
 
 **As built (P5-03, P5-04)**: Notifications card with two checkboxes: "Show a desktop
 notification when an alert fires" (`notificationsAlerts`) and "Keep running in the tray
@@ -1129,6 +1269,22 @@ Step 4, `Cancel all is your kill switch` (picture: Cancel all (n)):
 
 Buttons: `Skip tour`, `Back`, `Next`, `Done`.
 
+**Android (A2-01).** The phone app (`lib/isAndroid.ts`) replaces these paragraphs; every
+other string, the step titles and the order are the same. The step 1 picture reads
+LIVE OFF, as the phone's top bar does (§4.1).
+- Step 1, first: While the top-bar switch reads LIVE OFF, nothing can be submitted: no
+  new orders, no replaces and no option instructions. You can still look around and
+  preview orders.
+- Step 1, second: It is off every time InvestPro starts. To turn it on, tap the switch,
+  press Turn on in the system dialog, then use your fingerprint or screen lock. Tap it
+  again to turn it off; that needs no confirmation.
+- Step 1, third: It also turns itself off when your key expires, is removed or is
+  locked, when you switch accounts or paste a new key, and when you leave InvestPro: going
+  Home, locking the phone, or opening recent apps or the notification shade.
+- Step 3, second: No single tap submits an order, turns on live trading or cancels all.
+  Omni suggestions only fill in the ticket or open a screen; they go through the same
+  preview and confirmation.
+
 Settings → card `Safety` (first card): text "A short tour of live trading, previews,
 confirmations and Cancel all." and a secondary button `Show safety tour`.
 
@@ -1200,6 +1356,18 @@ Library test for its states.
 
 Icons: inline SVG components, 1.6–1.8 px stroke, `currentColor`, `aria-hidden` when
 decorative. No emoji anywhere. No icon font.
+
+### 7.1 Tables on a phone
+
+Below 768 px `DataTable` shows one card per row (a labelled `<ul>`), never a sideways scroll
+box. The first column is the card's title; the rest are label + value pairs, two per line;
+action columns get their own line. A column can say where it goes with `phone`
+("title", "value", "full", "more"). "more" hides it behind "More details", used only for
+reference values (client order ID, a screener's 9th column and later), never for anything
+needed to judge an order or a position. Sort buttons and "select all" sit above the cards.
+Option symbols keep their padding. Numbers are never split over two lines. Order lines
+(`OrderLine`: open orders, batch preview, Replace before/after, Omni cards) wrap so that the
+price always shows, but never inside an option symbol. The option chain is not a `DataTable` and keeps its grid.
 
 ---
 
@@ -1724,8 +1892,9 @@ step per screen, PRACTICE badge or REAL MONEY chip in the header.
    limits", "Over your limit", "Broad funds over your target", "Cash left", "Earnings soon",
    "Big rise today", "Big fall today", "Possible wash sale", "Recent trade", "Day trade",
    "Large order".
-6. **Review and confirm** — the preview in plain words: "{Buy|Sell} about {qty} shares of
-   {Name} at up to {limit}" · "Estimated {cost|proceeds}: {amount}" · "Assumes a full fill
+6. **Review and confirm** — the preview in plain words: "Buy about {qty} shares of {Name}
+   at up to {limit}" / "Sell about {qty} shares of {Name} at {limit} or more" (a sell's
+   limit is a floor; user decision 2026-12-21, A5-03) · "Estimated {cost|proceeds}: {amount}" · "Assumes a full fill
    at the limit price. Not a guarantee of fill or final cost." · line "Practice money" /
    "Real money". Cool-off: the button reads "You can send in {n} s" (disabled, counts down
    from `coolOffUntil`, `aria-live` polite every 10 s). Button "Send order…" (primary
@@ -2014,7 +2183,8 @@ a gate). States: skeleton rows; `ErrorState` + Retry inside the card.
   words."
 - Messages: user bubbles as Omni's; coach answers left, rendered with §10.12, each
   followed by citation chips, "Answered by {model}" (only after a fallback), "Was this
-  helpful?" thumbs (local `coach_feedback`) and the disclaimer line. While streaming:
+  helpful?" thumbs (local `coach_feedback`; the comment hint "Saved on this computer
+  only.", on Android "Saved on this phone only.") and the disclaimer line. While streaming:
   plain text + "Looking up {tool}…" line + "Stop" (`coach_cancel`).
 - **Proposal cards** (teal border `--coach-line`, bg `--coach-soft`), each through
   `coach_proposal_to_drafts` (N-10) where it makes orders:
@@ -2084,7 +2254,9 @@ form (§5.6) prefilled, in one column; only "Save alert" saves. Then "Alert save
 - **"Your alerts"** (`YourAlerts.tsx`), below it: every saved alert, also ones made in Pro, as
   "{SYM} {condition} · {repeat}", the status badge, "Turn off" / "Turn on" and "Delete", with the
   wording, commands and native delete dialog of §5.6 (shared in `AlertControls.tsx`; keeping the
-  alert shows nothing), then the §5.6 line about alerts running only while the app is open.
+  alert shows nothing), then the §5.6 line about alerts running only while the app is open
+  (on Android, A5-06: the §4.1 line on background watching instead, as on the Alerts
+  page).
   Empty: "No alerts yet. Get notified when a price or P&L crosses a line." A failed read shows
   the error with "Retry" above the last list.
 - The card shows ClearStreet's name under the rule (not when it is only the ticker).
@@ -2150,7 +2322,9 @@ questions. Here is exactly what is sent:". Two lists (from `coach_consent_text`)
   not a link) "anthropic.com/legal".
 - Step 2 on the same screen, "Your Anthropic API key": password input "Anthropic API
   key", hint "Create one at console.anthropic.com, for a single workspace. It's stored in your
-  system keychain and never shown again." (Linux fallback: plus "Passphrase" input.) Errors:
+  system keychain and never shown again." (Linux fallback: plus "Passphrase" input.)
+  **Android (A5-06):** the hint ends "It's stored on this phone, encrypted with a key that
+  Android keeps, and never shown again." Errors:
   "That Anthropic key was rejected." / a key for the whole organization "This key covers your
   whole Anthropic organization. Create one for a single workspace and paste that instead." /
   network "Couldn't reach Anthropic. Check your connection and try again."
@@ -2222,6 +2396,9 @@ marker "Needs another look." (the group gets `aria-invalid`), the link "Back to 
 (→ `/settings#mode`), and the singular "1 answer needs another look.". A pass re-reads
 `mode_get` (Rust emits no event for it) so the card's blockers update.
 
+**Android** is the same as the desktop since A5-01 (ANDROID_PLAN D-A11): the first run is
+`/welcome`, the plan is needed (SAFETY N-8), and Pro is turned on from Settings → Mode.
+
 **Native dialogs** (Rust, `tauri-plugin-dialog`; safe button first per S-4):
 As built (N1-03, `mode.rs`): "Turn on Pro mode" and "Use real money" exactly as below
 (the account reads `Margin ••••9816` / `Cash ••••2070`, or just `••••9816` when the
@@ -2231,7 +2408,7 @@ subtype is unknown, as in §6.3). The Pro check's five questions are in
   type and turns off Guided limits: no checks against your plan, short selling and
   options allowed where your account permits. Pro mode uses real money in account
   {Margin|Cash} ••••{last4}. Live trading will be turned off. You can go back to Guided
-  mode with one click.` (just `••••{last4}` when the subtype is unknown; no selected
+  mode with one click.` (Android, A5-06: `…with one tap.`) (just `••••{last4}` when the subtype is unknown; no selected
   account → `not_connected`, no dialog; user decision 2026-12-10), buttons `Stay in Guided` / `Turn on Pro mode`.
 - **Use real money** — Title `Use real money?`, message `Trades will go to ClearStreet
   and use real money from account {Margin|Cash} ••••{last4}. Guided limits still apply and
@@ -2479,6 +2656,15 @@ description even while it is hidden. "Read more" shows only when the entry has a
 caller passes `onAskCoach` (pass it only while the coach is enabled). As built (N6-01):
 `onReadMore` defaults to `TermLessonContext`, which the Shell provides in Guided mode. An id that isn't in
 the glossary, or a glossary that hasn't loaded, renders the text plainly (no tab stop).
+
+As built (A5-02, phone): a tap focuses the term, so the popup opens on touch too, and the
+tap stops there: a term inside a clickable row or phone card doesn't open the row. The
+popup is at most `min(320px, 100vw − 16px)` wide and, when it would stick out on the right,
+shifts left to end 8 px from the window edge. Its buttons are 48 px tall on a phone. The
+popup resets case and letter spacing, so a term in an all-caps label (a card label, a table
+header) still shows its definition in plain text.
+`DataTable` columns whose header is a `Term` set `textHeader`, so on a phone the term shows
+in each card and not in the controls row above the cards (§7.1).
 The 25 terms are in `src-tauri/resources/glossary.json` (draft, awaiting the user's
 review like lessons, D-N7).
 

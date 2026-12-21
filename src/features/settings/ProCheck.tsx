@@ -33,7 +33,6 @@ export function ProCheck() {
   const [result, setResult] = useState<ProCheckResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
@@ -85,7 +84,7 @@ export function ProCheck() {
                 {q.options.map((o) => {
                   const id = `pro-check-${q.id}-${o.id}`;
                   return (
-                    <div key={o.id} className="flex items-center gap-2">
+                    <div key={o.id} className="flex items-center gap-2 max-md:min-h-12">
                       <input
                         id={id}
                         type="radio"
@@ -95,7 +94,10 @@ export function ProCheck() {
                         onChange={() => setAnswers((a) => ({ ...a, [q.id]: o.id }))}
                         className="h-4 w-4 accent-accent"
                       />
-                      <label htmlFor={id} className="text-[14px] text-text-2">
+                      <label
+                        htmlFor={id}
+                        className="text-[14px] text-text-2 max-md:flex-1 max-md:py-3"
+                      >
                         {o.text}
                       </label>
                     </div>
@@ -130,7 +132,7 @@ export function ProCheck() {
             </Button>
             <Link
               to={`/settings#${MODE_ANCHOR}`}
-              className="inline-flex h-10 items-center rounded-sm px-4 text-[14px] font-medium text-text-2 hover:bg-s2 hover:text-text"
+              className="inline-flex h-10 items-center rounded-sm px-4 text-[14px] font-medium text-text-2 max-md:h-12 hover:bg-s2 hover:text-text"
             >
               {PRO_CHECK_COPY.back}
             </Link>

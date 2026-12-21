@@ -42,7 +42,7 @@ export function Tiles({ balances }: { balances: AccountBalances }) {
   const sign = decimalSign(balances.daily_pnl);
   const margin = marginUsed(balances);
   return (
-    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4">
+    <div className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 max-md:grid-cols-1 max-md:gap-2">
       <Tile label="Net liquidation" value={fmtMoney(balances.equity)} />
       <Tile
         label="Day P&L"
@@ -63,7 +63,7 @@ export function Tiles({ balances }: { balances: AccountBalances }) {
 export function TilesSkeleton() {
   return (
     <div
-      className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4"
+      className="grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 max-md:grid-cols-1 max-md:gap-2"
       data-testid="tiles-loading"
     >
       {[0, 1, 2, 3].map((i) => (

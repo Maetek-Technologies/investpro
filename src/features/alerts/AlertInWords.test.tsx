@@ -17,7 +17,7 @@ import { useModeStore } from "../shell/modeStore";
 import { useSessionStore } from "../shell/sessionStore";
 import { PNL_REAL_ACCOUNT } from "./alertFormat";
 import { ALERT_COPY, alertSuggestion } from "./AlertInWords";
-import { NO_ALERTS_TEXT, RUNS_WHILE_OPEN_TEXT } from "./AlertsPage";
+import { NO_ALERTS_TEXT, RUNS_WHILE_OPEN_TEXT, WATCH_TEXT } from "./AlertsPage";
 import { YOUR_ALERTS } from "./YourAlerts";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
@@ -33,7 +33,10 @@ vi.mock("../../lib/ipc", () => ({
   paperGetPositions: vi.fn(),
   paperGetAccount: vi.fn(),
   searchInstruments: vi.fn(),
+  getAlertWatch: vi.fn(),
 }));
+const phone = vi.hoisted(() => ({ android: false }));
+vi.mock("../../lib/isAndroid", () => ({ isAndroid: () => phone.android }));
 
 const PROPOSAL: CoachProposalOf<"alert"> = {
   kind: "alert",
@@ -80,6 +83,7 @@ async function suggest(user: ReturnType<typeof userEvent.setup>) {
 describe("alerts in words", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    phone.android = false;
     vi.mocked(ipc.coachStatus).mockReset().mockResolvedValue(ON);
     vi.mocked(ipc.coachNlAlert).mockReset().mockResolvedValue(PROPOSAL);
     vi.mocked(ipc.saveAlert).mockReset().mockResolvedValue(SAVED);
@@ -145,6 +149,16 @@ describe("alerts in words", () => {
     expect(await screen.findByText(/^Alert saved: AAPL/)).toBeInTheDocument();
     expect(screen.getByText(RUNS_WHILE_OPEN_TEXT)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "SUGGESTED ALERT" })).not.toBeInTheDocument();
+  });
+
+  it("on Android, Your alerts says where background watching stands, not tray mode (A5-06)", async () => {
+    phone.android = true;
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({ state: "watching", notifications: "allowed" });
+    const user = userEvent.setup();
+    renderPanel();
+    await user.click(await screen.findByRole("button", { name: "Set an alert" }));
+    expect(await screen.findByText(WATCH_TEXT.watching)).toBeInTheDocument();
+    expect(screen.queryByText(RUNS_WHILE_OPEN_TEXT)).not.toBeInTheDocument();
   });
 
   it("shows ClearStreet's name with the ticker", async () => {

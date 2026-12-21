@@ -1,4 +1,6 @@
+pub mod alert_watch;
 pub mod alerts;
+pub mod background_watch;
 pub mod chart;
 pub mod checked;
 pub mod clearstreet;
@@ -12,6 +14,7 @@ pub mod expiry;
 pub mod exposure;
 pub mod guided;
 pub mod history;
+pub mod http;
 pub mod keystore;
 pub mod learn;
 pub mod logging;
@@ -24,6 +27,8 @@ pub mod paper;
 pub mod pollers;
 pub mod research;
 pub mod safety;
+#[cfg(any(target_os = "android", test))]
+pub mod screens;
 pub mod session;
 pub mod settings;
 pub mod state;
@@ -79,7 +84,10 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     // Pollers start paused until the session reaches Connected.
     let pollers = Arc::new(PollerHub::new_paused(health_emit));
-    pollers.set_tray_mode(settings.get().tray_mode);
+    pollers.set_tray_mode(cfg!(desktop) && settings.get().tray_mode);
+    // Android: in the background only the alert quotes and the clock are polled, and only
+    // while the alert-watch service runs (`alert_watch.rs` sets tray mode then).
+    pollers.set_hidden_quotes_only(cfg!(target_os = "android"));
 
     let db = Arc::new(db::open(&app.path().app_data_dir()?.join(config::DB_FILE))?);
     // SAFETY.md §5: orders whose POST was interrupted by the app stopping are unknown;
@@ -321,6 +329,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let quotes = Arc::new(pollers::quotes::QuoteSubscriptions::new());
+    // Android: alert quotes every 15 s (not 3 s) while off screen, to save battery.
+    quotes.set_slow_in_background(cfg!(target_os = "android"));
 
     // Practice engine (N2-02): reads ClearStreet only through the read-only view (N-9).
     // Its hooks (events, the `"paper"` quote owner, plan health) are installed below.
@@ -584,8 +594,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 
     // P8-04: one quiet update check at launch, prod build only. Errors are only logged; a
     // newer version shows a status-bar notice. It never downloads or installs.
-    #[cfg(feature = "prod")]
+    #[cfg(all(feature = "prod", desktop))]
     updater::plugin::spawn_startup_check(&handle);
+    // Android (A4-02): the same quiet check; a newer version is only announced.
+    #[cfg(all(feature = "prod", target_os = "android"))]
+    updater::spawn_android_startup_check(&handle);
 
     // Coach (N4): the Anthropic key has its own keychain entry. The client stays inside the
     // gate, which checks consent, key and spend cap before every request (C-10).
@@ -617,10 +630,30 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         start_delay: coach::service::START_DELAY,
     });
 
+    let watch_handle = handle.clone();
+    let alert_watch = Arc::new(alert_watch::AlertWatch::new(
+        pollers.clone(),
+        // Android reads the permission at start (`alert_watch::attach`); desktop never asks.
+        if cfg!(target_os = "android") {
+            alert_watch::Notifications::NotAsked
+        } else {
+            alert_watch::Notifications::Allowed
+        },
+        Arc::new(move |status| {
+            if let Err(e) = watch_handle.emit("alert-watch-changed", status) {
+                tracing::warn!(error = %e, "couldn't emit alert-watch-changed");
+            }
+        }),
+    ));
+
     app.manage(AppState {
         session,
         api,
-        dialog: Arc::new(TauriConfirmDialog(handle)),
+        dialog: Arc::new(TauriConfirmDialog(handle.clone())),
+        #[cfg(target_os = "android")]
+        user_check: Arc::new(crate::safety::user_check::BiometricCheck(handle.clone())),
+        #[cfg(not(target_os = "android"))]
+        user_check: Arc::new(crate::safety::user_check::NoCheck),
         live,
         db,
         previews,
@@ -634,6 +667,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         omni,
         alerts,
         alert_pause,
+        alert_watch,
         news_links: Arc::new(research::NewsLinks::new()),
         logos: Arc::new(logos::LogoService::new(Box::new(
             logos::HttpLogoFetcher::new()?,
@@ -647,6 +681,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         coach_answers,
         uses_key_file,
     });
+    #[cfg(target_os = "android")]
+    screens::attach(app.handle().clone());
+    // After the state: starts the alert-watch service if the setting is on (A3-01).
+    #[cfg(target_os = "android")]
+    alert_watch::attach(app.handle().clone());
     Ok(())
 }
 
@@ -661,7 +700,7 @@ pub fn run() {
     // second prod launch exits at once; the running app shows and focuses its main window
     // (also when hidden to the tray). The second launch's argv and cwd are ignored and
     // never logged.
-    #[cfg(feature = "prod")]
+    #[cfg(all(feature = "prod", desktop))]
     let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
         tracing::info!("another launch was started; showing the running window");
         tray::show_main(app);
@@ -669,8 +708,15 @@ pub fn run() {
     // Updater (P7-01), **prod build only**, used from Rust only (`check_for_update` /
     // `install_update`); no updater or process permission is granted to any webview. It
     // never installs by itself; it checks once quietly at launch (P8-04, in `setup`).
-    #[cfg(feature = "prod")]
+    #[cfg(all(feature = "prod", desktop))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    // Fingerprint or PIN before live trading (D-A7): from Rust only (`BiometricCheck`); no
+    // biometric permission is granted to any webview.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_biometric::init());
+    // The alert-watch foreground service (A3-01): Rust only, no commands of its own.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(alert_watch::plugin());
     builder
         // Last update `check_for_update` found (empty in mock/dev builds).
         .manage(updater::Updates::new())
@@ -699,6 +745,7 @@ pub fn run() {
             match event {
                 // Tray mode (P5-04): closing hides the window; pollers keep running. Only
                 // when the tray icon really exists, so the window can always come back.
+                #[cfg(desktop)]
                 tauri::WindowEvent::CloseRequested { api, .. }
                     if tray::close_action(
                         state.settings.get().tray_mode
@@ -708,9 +755,12 @@ pub fn run() {
                     api.prevent_close();
                     tray::hide_main(window);
                 }
+                // On Android, being on screen or not is handled in `screens.rs`.
+                #[cfg(desktop)]
                 tauri::WindowEvent::Focused(true) => {
                     pollers::quotes::set_window_hidden(&state.quotes, &state.pollers, false)
                 }
+                #[cfg(desktop)]
                 tauri::WindowEvent::Focused(false) | tauri::WindowEvent::Resized(_) => {
                     let hidden = !window.is_visible().unwrap_or(true)
                         || window.is_minimized().unwrap_or(false);
@@ -732,6 +782,8 @@ pub fn run() {
             commands::app::get_build_info,
             commands::app::get_settings,
             commands::app::update_settings,
+            commands::app::get_alert_watch,
+            commands::app::open_notification_settings,
             commands::app::open_chart_window,
             commands::app::open_logs_folder,
             commands::app::get_poll_intervals,
@@ -798,6 +850,7 @@ pub fn run() {
             commands::updates::check_for_update,
             commands::updates::install_update,
             commands::updates::get_available_update,
+            commands::updates::open_release_page,
             commands::learn::learn_glossary,
             commands::learn::learn_lessons,
             commands::learn::learn_lesson,

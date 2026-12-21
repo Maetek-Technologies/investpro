@@ -208,3 +208,13 @@ export function formatLine(
         : (fmtCompact(value) ?? fmtQty(value));
   }
 }
+
+/**
+ * "Filed: Q1 2025 on 2025-05-02, Q4 2024 on 2025-01-31": the desktop header tooltips,
+ * written out on a phone (which has no hover).
+ */
+export function filedLine(
+  periods: readonly Pick<StatementPeriod, "period" | "year" | "period_type" | "filing_date">[],
+): string {
+  return `Filed: ${periods.map((p) => `${periodLabel(p)} on ${p.filing_date}`).join(", ")}`;
+}

@@ -3,7 +3,7 @@
 // endpoint (SAFETY.md N-9). Reset goes through Rust's native "Reset practice account?"
 // dialog; its safe button is `cancelled_by_user`. Money stays a string (CLAUDE.md rule 3).
 // The "Graduate to real money" card (N6-03) reads `learn_graduation` and offers the switch.
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Button,
@@ -348,6 +348,21 @@ function ResetCard({ startingCash }: { startingCash: string }) {
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [busy, setBusy] = useState(false);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const leadRef = useRef<HTMLParagraphElement>(null);
+  const openRef = useRef<HTMLButtonElement>(null);
+  // The button that opened the panel is gone: focus its first line and show all of it (on a
+  // phone it opened below the fold, A5-04). Closing it hands focus back to the button.
+  const wasOpen = useRef(false);
+  useEffect(() => {
+    if (open) {
+      leadRef.current?.focus({ preventScroll: true });
+      panelRef.current?.scrollIntoView?.({ block: "nearest" });
+    } else if (wasOpen.current) {
+      openRef.current?.focus();
+    }
+    wasOpen.current = open;
+  }, [open]);
 
   function start() {
     setAmount(/^\d+$/.test(startingCash) ? startingCash : DEFAULT_PRACTICE_AMOUNT);
@@ -384,8 +399,10 @@ function ResetCard({ startingCash }: { startingCash: string }) {
     <div className="flex flex-col gap-3">
       {open ? (
         <Card>
-          <div className="flex flex-col gap-4">
-            <p className="text-[14px] text-text">{PRACTICE_COPY.reset.lead}</p>
+          <div ref={panelRef} className="flex flex-col gap-4">
+            <p ref={leadRef} tabIndex={-1} className="text-[14px] text-text outline-none">
+              {PRACTICE_COPY.reset.lead}
+            </p>
             <AmountField
               id={`${id}-amount`}
               value={amount}
@@ -410,7 +427,9 @@ function ResetCard({ startingCash }: { startingCash: string }) {
         </Card>
       ) : (
         <div>
-          <Button onClick={start}>{PRACTICE_COPY.reset.open}</Button>
+          <Button ref={openRef} onClick={start}>
+            {PRACTICE_COPY.reset.open}
+          </Button>
         </div>
       )}
       {done && (

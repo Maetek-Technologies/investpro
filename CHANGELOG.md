@@ -4,6 +4,41 @@ All notable changes to InvestPro. Versions follow [Semantic Versioning](https://
 the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml` is
 always the same (see `docs/RELEASING.md`).
 
+## 0.3.0 (2026-12-21)
+
+InvestPro for Android.
+
+### Added
+
+- An Android app (arm64), `InvestPro_0.3.0_android-arm64.apk` on the Releases page. It
+  has every desktop screen in Guided and Pro mode, laid out for a phone: a bottom bar and
+  a More sheet, tables as cards, 48 px touch targets, the decimal keypad for prices and
+  quantities, and Back closing the open sheet before leaving the page.
+- On Android, live trading turns off when you leave the app (Home, the app switcher,
+  the notification shade, the screen lock), and turning it on asks for your fingerprint
+  or screen-lock PIN.
+- On Android, price alerts are watched in the background with a notification you can
+  stop, even after the app is closed. Notification permission is asked for only when you
+  turn watching on or save your first alert, and the Alerts screen says plainly when
+  alerts are not being watched.
+- On Android, Settings → Updates says when a newer release exists and opens its page.
+  Updates are installed by hand from the APK (same signing key, data kept).
+
+### Fixed
+
+- The watchlist Trade button was still a disabled placeholder; it now opens the order
+  ticket, or the Guided trade in Guided mode.
+- A sell's review line in Guided trade said "at up to" the limit; it now says "at
+  {limit} or more".
+- Moving to another page now starts at its top; Back returns to where you were.
+- Glossary popups stay inside the window, and tapping a term no longer opens the row it
+  sits in.
+- Research statements no longer show a stray row of period labels, and filing dates are
+  written out instead of being in a tooltip.
+- The safety tour no longer flashes over the Welcome screen at first run.
+- Practice's reset form now takes focus when opened, and "Don't reset" returns focus to
+  its button.
+
 ## 0.2.3 (2026-12-15)
 
 Screener improvements.
