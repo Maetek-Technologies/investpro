@@ -876,7 +876,7 @@ type ModeState = {
   mode: Mode;
   money: Money;               // always 'real' when mode is 'pro'
   proUnlockedAt?: string;     // RFC 3339, last successful mode_set_pro
-  canTurnOnPro: boolean;      // already unlocked, or plan accepted (not on Android) && knowledge check passed
+  canTurnOnPro: boolean;      // already unlocked, or plan accepted && knowledge check passed (every platform)
   proBlockers: ('plan_not_accepted' | 'check_not_passed')[]; // empty once unlocked
   epoch: number;              // rises with every committed change; ignore older replies
 };
@@ -981,7 +981,7 @@ type GuidedPreviewInfo = {
 | Command | Args | Returns | Notes |
 |---|---|---|---|
 | `mode_get` | — | `ModeState` | |
-| `mode_set_pro` | — | `ModeState` | N-8: needs a selected account (else `not_connected`); on the first unlock only, an accepted plan (not on Android) + knowledge check (else `blocked` with the N-8 message); then the native "Turn on Pro mode?" dialog naming the real-money account (safe → `cancelled_by_user`). Forces live trading off, drops tokens, audits `mode_change`, emits `mode-changed`. |
+| `mode_set_pro` | — | `ModeState` | N-8: needs a selected account (else `not_connected`); on the first unlock only, an accepted plan + knowledge check (else `blocked` with the N-8 message); then the native "Turn on Pro mode?" dialog naming the real-money account (safe → `cancelled_by_user`). Forces live trading off, drops tokens, audits `mode_change`, emits `mode-changed`. |
 | `mode_set_guided` | — | `ModeState` | No dialog. Same side effects. Money returns to the last Guided money (default `practice`). |
 | `mode_set_money` | `money: Money` | `ModeState` | Guided only (Pro → `blocked` "Practice is only available in Guided mode."). `real` raises the native "Use real money?" dialog; `practice` needs none. Same side effects. |
 | `mode_pro_check_questions` | — | `{ questions: { id: string; text: string; options: { id: string; text: string }[] }[] }` | Static set (UI_SPEC §10.11), shipped with the app. |

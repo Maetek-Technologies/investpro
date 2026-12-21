@@ -67,6 +67,20 @@ describe("first run", () => {
     expect(useFirstRunStore.getState().checked).toBe(true);
   });
 
+  it("keeps the tour held through the move to /welcome (no frame where it can open)", async () => {
+    vi.mocked(ipc.profileGet).mockResolvedValue(null);
+    useModeStore.getState().setState(GUIDED);
+    const seen: boolean[] = [];
+    const off = useFirstRunStore.subscribe((s) => {
+      seen.push(!s.checked || s.inWelcome);
+    });
+    renderProbe();
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/welcome"));
+    off();
+    expect(seen.every(Boolean)).toBe(true);
+    expect(screen.getByTestId("held")).toHaveTextContent("true");
+  });
+
   it("stays put with a saved profile", async () => {
     vi.mocked(ipc.profileGet).mockResolvedValue({} as InvestorProfile);
     useModeStore.getState().setState(GUIDED);
@@ -95,28 +109,14 @@ describe("first run", () => {
     expect(ipc.profileGet).not.toHaveBeenCalled();
   });
 
-  it("opens the Pro check on Android until Pro was turned on, and holds the tour", async () => {
+  it("on Android opens /welcome like the desktop, not the Pro check (A5-01)", async () => {
     vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
-    useModeStore.getState().setState({ ...GUIDED, proBlockers: ["check_not_passed"] });
+    vi.mocked(ipc.profileGet).mockResolvedValue(null);
+    useModeStore.getState().setState(GUIDED);
     renderProbe();
-    await waitFor(() =>
-      expect(screen.getByTestId("where")).toHaveTextContent("/settings/pro-check"),
-    );
     expect(screen.getByTestId("held")).toHaveTextContent("true");
-    expect(ipc.profileGet).not.toHaveBeenCalled();
-  });
-
-  it("doesn't force the Pro check on Android once Pro was turned on", async () => {
-    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
-    useModeStore.getState().setState({
-      ...GUIDED,
-      canTurnOnPro: true,
-      proBlockers: [],
-      proUnlockedAt: "2026-12-18T00:00:00Z",
-    });
-    renderProbe();
-    await waitFor(() => expect(screen.getByTestId("held")).toHaveTextContent("false"));
-    expect(screen.getByTestId("where")).toHaveTextContent("/today");
+    await waitFor(() => expect(screen.getByTestId("where")).toHaveTextContent("/welcome"));
+    expect(ipc.profileGet).toHaveBeenCalledTimes(1);
   });
 
   it("a failed read doesn't force the flow", async () => {

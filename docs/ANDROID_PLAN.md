@@ -12,12 +12,13 @@ committed). Task format and Definition of Done: as in `TASKS.md` and `CLAUDE.md`
 | D-A2 | **Alerts notify in the background**, through a foreground service (§4). |
 | D-A3 | Distributed as a **signed APK** on GitHub Releases, not Google Play. |
 | D-A4 | New Android-only crates approved: `android-native-keyring-store`, `keyring-core`, `webpki-root-certs`; `tauri-plugin-biometric` for D-A7 (2026-12-20). |
-| D-A5 | The phone app shows the **Pro check at first run** until Guided mode is built (A5). |
+| D-A5 | The phone app shows the **Pro check at first run** until Guided mode is built (A5). Ended by D-A11. |
 | D-A6 | Opening the **chart does not turn live trading off**. Leaving the app still does. |
 | D-A9 | The **app switcher, notification shade and split screen count as leaving** (focus leaves the app), and the switcher card is blanked (2026-12-20, SAFETY S-3). |
 | D-A10 | **All testing is on the emulator until release** (2026-12-20). Every "checked on a device" below means the emulator until then; the real-phone pass happens once, at release (A4-03). |
 | D-A7 | Turning on live trading needs a **fingerprint or PIN**. |
-| D-A8 | Turning on Pro mode needs **no accepted plan** on Android; the Pro check and the dialog stay (2026-12-18, SAFETY N-8). |
+| D-A8 | Turning on Pro mode needs **no accepted plan** on Android; the Pro check and the dialog stay (2026-12-18, SAFETY N-8). Reversed by D-A11. |
+| D-A11 | With Guided built (A5-01), the phone works **as the desktop**: the first run is Welcome → profile → plan in Guided practice, and the first Pro unlock needs an accepted plan as well as the check and the dialog (2026-12-21, SAFETY N-8). |
 
 Open questions are in §6.
 
@@ -193,7 +194,7 @@ Each task: usable at 360 px, existing tests pass, new layout tests, checked on a
 | A5-05 | Journal, Learn |
 | A5-06 | Coach as a full screen, consent and key |
 
-Until A5 is done, first run on the phone goes to the Pro check, then Pro (D-A5; built before A2, its wording checked in A2-01).
+Since A5-01 the first run on the phone is the desktop's (D-A11): Welcome, profile, plan, money, in Guided practice. Before that it went to the Pro check (D-A5).
 
 ## 4. Background alerts
 
@@ -292,14 +293,28 @@ phone version of tray mode.
   screen → the watcher took over the same way. The saved key is read in `:watch` through
   the key store's own context setup (`io.crates.keyring.Keyring`); no new dependency (JNI
   types come from Tauri's `tao` re-export).
-- A4-01: prepared, waiting on the user's keystore. `app/build.gradle.kts` signs release
+- A4-01: keystore and secrets set (2026-12-21); the signing works. `app/build.gradle.kts` signs release
   builds when the gitignored `keystore.properties` exists; `release.yml` has an `android`
   job (after the desktop builds) that writes it from secrets `ANDROID_KEY_BASE64`,
   `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, builds the prod APK (arm64), checks the
   signature and adds `InvestPro_X.Y.Z_android-arm64.apk` to the draft. Checked locally
   with a throwaway key: signed prod release APK, 21 MB, versionCode 2003 / 0.2.3, minSdk
-  24; R8 kept every class and native method Rust calls by name. Not yet run on GitHub.
-  Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+  24; R8 kept every class and native method Rust calls by name. On GitHub, a manual
+  "Android signing check" run (no release touched) built and signed the prod APK (21 MB,
+  APK Signature Scheme v2, certificate O=Maetek Technologies, SHA-256 `d03e5dd7…32f79f`).
+  Not yet run: the upload into a real draft (next version bump). Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+- A5-01: done. First run on the phone = the desktop's (D-A11): Welcome → About you → My
+  plan → money, then Today; the Android-only Pro check at first run and its "Turn on Pro
+  mode…" button are gone, and `mode.rs` needs an accepted plan before the first Pro unlock
+  on every platform (`PLAN_REQUIRED` removed). Fixed on the way (desktop too): the safety
+  tour could open over `/welcome` for one render when the profile read came back empty;
+  the redirect now holds it before moving. About-you radio rows are 48 px on the phone.
+  Checked on the emulator (fresh install, mock): no tour over Welcome, the tour after
+  leaving it, every step at 360 px with no sideways scroll, plan accepted → the Pro check →
+  the native "Turn on Pro mode?" dialog → Pro; with the plan skipped, `mode_set_pro` →
+  "Accept your plan first." and no dialog, Today shows "Finish your plan". Still desktop
+  wording, left for later A5 tasks: the Pro dialog's "with one click", the coach's key
+  hints ("this computer", "system keychain").
 - A4-02: done. Android prod builds check the published `latest.json` once at launch and on
   "Check for updates" (a plain GET, `updater::LatestJsonSource`); a newer plain `X.Y.Z`
   shows as a dot on More, a first row in the More sheet and in Settings → Updates (back on
@@ -311,7 +326,7 @@ phone version of tray mode.
   Updates, and Open release page opening Chrome. The Android prod build compiles. Not
   checked on the emulator: a real check against GitHub (mock builds never check; a prod
   build talks to the real API).
-- Next: A4-01 finishes once the release workflow has put a signed APK in a draft; then
+- Next: A4-01's upload step runs with the next release (a new version); then
   A4-03 (the live checklist, by the user).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).

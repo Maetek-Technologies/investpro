@@ -85,7 +85,8 @@ function RadioQuestion({
           {options.map((o, i) => {
             const id = `${base}-${o.value}`;
             return (
-              <div key={o.value} className="flex items-center gap-2">
+              // Phone (A5-01): each row is a 48 px touch target; the label fills it.
+              <div key={o.value} className="flex items-center gap-2 max-md:min-h-12">
                 <input
                   id={id}
                   type="radio"
@@ -97,7 +98,7 @@ function RadioQuestion({
                   ref={i === 0 ? field.ref : undefined}
                   className="h-4 w-4 accent-accent"
                 />
-                <label htmlFor={id} className="text-[14px] text-text-2">
+                <label htmlFor={id} className="text-[14px] text-text-2 max-md:flex-1 max-md:py-3">
                   {o.label}
                 </label>
               </div>

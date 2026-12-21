@@ -2383,9 +2383,8 @@ marker "Needs another look." (the group gets `aria-invalid`), the link "Back to 
 (→ `/settings#mode`), and the singular "1 answer needs another look.". A pass re-reads
 `mode_get` (Rust emits no event for it) so the card's blockers update.
 
-**Android** (ANDROID_PLAN D-A5): the first run opens the check instead of `/welcome`, once per
-app run until Pro has been turned on; the safety tour waits. No plan is needed (SAFETY N-8).
-After a pass "Turn on Pro mode…" replaces "Check my answers" and raises the native dialog.
+**Android** is the same as the desktop since A5-01 (ANDROID_PLAN D-A11): the first run is
+`/welcome`, the plan is needed (SAFETY N-8), and Pro is turned on from Settings → Mode.
 
 **Native dialogs** (Rust, `tauri-plugin-dialog`; safe button first per S-4):
 As built (N1-03, `mode.rs`): "Turn on Pro mode" and "Use real money" exactly as below
