@@ -24,4 +24,17 @@ describe("Tile", () => {
     render(<Tile label="L" value="V" tone={tone} />);
     expect(screen.getByText("V").className).toContain(cls);
   });
+
+  it("is a row on a phone: label and sub on the left, the value right and never split", () => {
+    const { container } = render(
+      <Tile label="Net liquidation" value="$12,500,000.00" sub="Reg T · 2× margin" />,
+    );
+    const tile = container.firstElementChild as HTMLElement;
+    expect(tile.className).toMatch(/max-md:grid\b/);
+    expect(tile.className).toContain("max-md:min-w-0");
+    const value = screen.getByText("$12,500,000.00");
+    expect(value.className).toContain("max-md:whitespace-nowrap");
+    expect(value.className).toContain("max-md:col-start-2");
+    expect(screen.getByText("Reg T · 2× margin").className).toContain("max-md:col-start-1");
+  });
 });

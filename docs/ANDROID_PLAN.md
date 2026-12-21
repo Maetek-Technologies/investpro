@@ -247,6 +247,8 @@ phone version of tray mode.
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- A2-02: done. Portfolio at 360 px: no sideways scroll, no split figures; tiles are rows
+  (UI_SPEC §4.1), the range control sits above the history chart, positions are cards (A1).
 - A2-01: done. The safety tour, Connect and Settings use the phone's wording (UI_SPEC
   §6.4, §5.1, §5.10 "Android"): tap, fingerprint or screen lock, leaving the app, "this
   phone". Settings has no Updates card, tray checkbox or logs button. The Pro check at

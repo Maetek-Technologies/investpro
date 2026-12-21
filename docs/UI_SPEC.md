@@ -251,6 +251,9 @@ paths redirect to `/portfolio`.
   and quantity fields open the decimal keypad (`inputmode`) and still hold strings.
 - No hover: a disabled control whose reason is a tooltip on desktop shows it as a line
   under the control (`components/PhoneReason.tsx`).
+- **Tiles** (`components/Tile.tsx`, A2-02) are rows, one per line: label and sub-line on
+  the left, the value on the right at 18 px on one line. Portfolio's 1D / 1W / 1M / YTD
+  control sits right above the history chart instead of in the page header.
 
 ---
 

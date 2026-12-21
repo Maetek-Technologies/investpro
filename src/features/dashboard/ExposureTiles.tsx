@@ -15,7 +15,8 @@ export const EXPOSURE_COPY = {
   short: { label: "Short exposure", sub: "Market value of short positions" },
 } as const;
 
-const GRID = "grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4";
+const GRID =
+  "grid grid-cols-[repeat(auto-fit,minmax(200px,1fr))] gap-4 max-md:grid-cols-1 max-md:gap-2";
 
 function ExposureSkeleton() {
   return (
