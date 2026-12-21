@@ -148,6 +148,14 @@ describe("Learn list (/learn)", () => {
     expect(screen.getByTestId("where")).toHaveTextContent("/learn/wash-sale");
   });
 
+  it("on a phone the link covers its whole row (48 px tap target, ANDROID_PLAN A5-05)", async () => {
+    renderAt("/learn");
+    const link = await screen.findByRole("link", { name: "What is a wash sale?" });
+    expect(link.className).toContain("max-md:after:absolute");
+    expect(link.className).toContain("max-md:after:inset-0");
+    expect(link.closest("li")?.className).toContain("max-md:relative");
+  });
+
   it("loading: skeletons", () => {
     vi.mocked(ipc.learnLessons).mockReturnValue(never());
     renderAt("/learn");
@@ -199,6 +207,23 @@ describe("A lesson (/learn/:lessonId)", () => {
     // Arrow keys move within the group (native radios).
     await user.keyboard("{ArrowUp}");
     expect(within(q1).getByRole("radio", { name: "One company" })).toBeChecked();
+  });
+
+  it("on a phone All lessons is a 48 px target (A5-05)", async () => {
+    renderAt("/learn/index-funds");
+    const back = await screen.findByRole("link", { name: "All lessons" });
+    expect(back.className).toContain("max-md:min-h-12");
+  });
+
+  it("on a phone each answer row is a 48 px target and its label fills the row (A5-05)", async () => {
+    renderAt("/learn/index-funds");
+    const q1 = await screen.findByRole("group", { name: "1. What does an index fund hold?" });
+    for (const radio of within(q1).getAllByRole("radio")) {
+      const label = q1.querySelector(`label[for="${radio.id}"]`);
+      expect(radio.parentElement?.className).toContain("max-md:min-h-12");
+      expect(label?.className).toContain("max-md:flex-1");
+      expect(label?.className).toContain("max-md:py-3");
+    }
   });
 
   it("wrong answers: Rust marks them, the rest stay, nothing is done", async () => {

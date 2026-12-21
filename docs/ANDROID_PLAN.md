@@ -303,6 +303,13 @@ phone version of tray mode.
   "Android signing check" run (no release touched) built and signed the prod APK (21 MB,
   APK Signature Scheme v2, certificate O=Maetek Technologies, SHA-256 `d03e5dd7…32f79f`).
   Not yet run: the upload into a real draft (next version bump). Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+- A5-05: done. Journal at 360 px: the All/Practice/Real filter, "Add a note" (the box
+  stays above the keyboard; the note saved), a trade entry opened with its checks,
+  figures and "What happened next?". Learn: the lesson list, a lesson, its quiz (a wrong
+  answer marked "Needs another look.", then "Lesson done." and the Done mark in the list).
+  No sideways scroll. Fixed for the phone only: each lesson link covers its whole row,
+  quiz answers are 48 px rows whose label fills the row, and "All lessons" is a 48 px
+  target. Coach parts (Monthly review, "Ask the coach", "From the lesson") wait for A5-06.
 - A5-04: done. Practice at 360 px: tiles, the graduation checklist, an open practice order
   (a resting limit buy) and its Cancel, recent fills, "Switch to real money…" (native "Use
   real money?", Keep practising kept practice) and "Reset practice account…" (native

@@ -64,11 +64,12 @@ export function LearnPage() {
 
 function LessonRow({ lesson }: { lesson: LessonSummary }) {
   return (
-    <li className="flex items-center justify-between gap-4 border-b border-line-soft px-4 py-3 last:border-b-0">
+    // On the phone the link covers the whole row so the tap target is the row, not one text line.
+    <li className="flex items-center justify-between gap-4 border-b border-line-soft px-4 py-3 last:border-b-0 max-md:relative">
       <div className="flex min-w-0 flex-col gap-0.5">
         <Link
           to={lessonPath(lesson.id)}
-          className="text-[14px] font-medium text-accent-text hover:underline"
+          className="text-[14px] font-medium text-accent-text hover:underline max-md:after:absolute max-md:after:inset-0"
         >
           {lesson.title}
         </Link>
