@@ -13,6 +13,7 @@ import { announce } from "../../lib/announce";
 import { fmtClientId } from "../../lib/format";
 import { errorTone } from "../../lib/errors";
 import { previewReplace, submitReplace } from "../../lib/ipc";
+import { useBackButton } from "../../lib/backButton";
 import { useReturnFocus } from "../../lib/useReturnFocus";
 import {
   toAppError,
@@ -104,6 +105,11 @@ export function ReplaceTicket({ order, suggested }: ReplaceTicketProps) {
   const [error, setError] = useState<AppError | null>(null);
   const [busy, setBusy] = useState<"preview" | "submit" | null>(null);
   const busyRef = useRef(false);
+  // Android Back closes Replace and returns to the ticket, like Close (UI_SPEC §4.1). While
+  // a replace is being sent it does nothing: leaving the page mustn't hide the outcome.
+  useBackButton(true, () => {
+    if (!busyRef.current) closeReplace();
+  });
 
   const t = orderType(order);
 

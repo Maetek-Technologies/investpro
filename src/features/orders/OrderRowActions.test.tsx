@@ -11,6 +11,7 @@ import { LIVE_OFF_TOOLTIP } from "./BatchPreview";
 import { OrderLists } from "./OrderLists";
 import { OrderRowActions, SEND_AGAIN_READY, UnknownRowActions } from "./OrderRowActions";
 import { REPLACE_NOTE, ReplaceTicket } from "./ReplaceTicket";
+import { settledForTests } from "../../lib/backButton";
 import { useOrderUpdates } from "./useOrderData";
 import { useTicketStore } from "./useTicketStore";
 
@@ -23,6 +24,16 @@ vi.mock("@tauri-apps/api/event", () => ({
     return Promise.resolve(() => listeners.delete(event));
   }),
 }));
+
+// Android Back (A2-04): the test presses it through the registered handler.
+const back = vi.hoisted(() => ({ android: false, pressed: null as (() => void) | null }));
+vi.mock("@tauri-apps/api/app", () => ({
+  onBackButtonPress: (handler: () => void) => {
+    back.pressed = handler;
+    return Promise.resolve({ unregister: () => Promise.resolve() });
+  },
+}));
+vi.mock("../../lib/isAndroid", () => ({ isAndroid: () => back.android }));
 
 // No submit_batch / cancel_all here: a row action must only reach its own command.
 vi.mock("../../lib/ipc", () => ({
@@ -101,6 +112,8 @@ async function setLive(on: boolean) {
 }
 
 beforeEach(() => {
+  back.android = false;
+  back.pressed = null;
   listeners.clear();
   vi.mocked(ipc.listOrders).mockReset().mockResolvedValue({ items: [] });
   vi.mocked(ipc.getExecutions).mockReset().mockResolvedValue({ items: [] });
@@ -205,6 +218,40 @@ describe("Replace", () => {
     expect(screen.getByRole("button", { name: /^Replace BUY/ })).toHaveFocus();
     expect(vi.mocked(ipc.previewReplace)).not.toHaveBeenCalled();
     expect(vi.mocked(ipc.submitReplace)).not.toHaveBeenCalled();
+  });
+
+  it("Android Back closes Replace like Close, but not while the replace is being sent", async () => {
+    back.android = true;
+    const user = userEvent.setup();
+    vi.mocked(ipc.previewReplace).mockResolvedValue({
+      token: "rp-1",
+      expiresAt: new Date(Date.now() + 60_000).toISOString(),
+      before: "BUY 200 AAPL LMT 48.00 DAY",
+      after: "BUY 200 AAPL LMT 49.00 DAY",
+    });
+    let finish: (o: Order) => void = () => {};
+    vi.mocked(ipc.submitReplace).mockReturnValue(new Promise((r) => (finish = r)));
+    await setup([order()]);
+    const pressBack = async () => {
+      await act(async () => {
+        await settledForTests();
+      });
+      act(() => back.pressed?.());
+    };
+
+    await user.click(screen.getByRole("button", { name: /^Replace BUY/ }));
+    await pressBack();
+    expect(screen.queryByRole("form", { name: "Replace order" })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /^Replace BUY/ }));
+    await user.click(screen.getByRole("button", { name: "Preview replace" }));
+    await screen.findByTestId("replace-preview");
+    await setLive(true);
+    await user.click(screen.getByRole("button", { name: "Replace order…" }));
+    await pressBack(); // sending: Back is ignored, the outcome stays on screen
+    expect(screen.getByRole("form", { name: "Replace order" })).toBeInTheDocument();
+    await act(async () => finish(order({ status: "PENDING_REPLACE" })));
+    expect(ipc.submitReplace).toHaveBeenCalledTimes(1);
   });
 
   it("previews, needs live trading, then hands Rust only the token", async () => {

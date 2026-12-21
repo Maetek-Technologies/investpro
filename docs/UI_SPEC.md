@@ -243,8 +243,9 @@ paths redirect to `/portfolio`.
 - **Sheets** (`components/Sheet.tsx`): modal; closed by the button, Esc, a tap outside,
   Android Back or going to another page. Focus goes back to the button that opened them.
 - **Back** (`lib/backButton.ts`): closes the open sheet or modal (the option instruction
-  dialog not while it is sending; the safety tour is skipped), else goes back a page, else
-  leaves the app. If the keyboard is up, Android hides it first.
+  dialog not while it is sending; the safety tour is skipped) or the Replace order card
+  (back to the ticket, like Close; not while a replace is being sent), else goes back a
+  page, else leaves the app. If the keyboard is up, Android hides it first.
 - The Omni or coach dock covers the content area but not the two bars. Choosing a page
   closes it.
 - Touch targets are at least 48 × 48 px (`TAP_TARGET` for links and small buttons). Price

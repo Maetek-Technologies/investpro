@@ -247,6 +247,12 @@ phone version of tray mode.
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- A2-04: done. On the emulator against the mock: batch of two, preview (and its 60 s
+  expiry), PIN, native "Send 2 live orders?", results; Replace (Before/After, native
+  confirm), Cancel, the three order tabs, and a timed-out submit (callout, then the lookup
+  finds it). Back now closes the Replace card instead of leaving Orders. The UNKNOWN row
+  itself wasn't seen: the mock always stores the order, so the lookup finds it first; its
+  actions are covered by unit tests.
 - A2-03: done. The ticket at 360 px: every order type (the trailing offset row), Good till
   date, VWAP/TWAP times, DMA destination, the short callout, option contracts (OSI kept,
   writing blocked) and field errors. Disabled options' reasons are written out under each
