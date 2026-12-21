@@ -260,4 +260,56 @@ describe("SearchBox", () => {
     expect(searchShortcutLabel(true)).toBe("⌘K");
     expect(searchShortcutLabel(false)).toBe("Ctrl+K");
   });
+
+  it("brings the box up and fits the list above a phone keyboard (A5-03)", async () => {
+    search.mockResolvedValue([AAPL, AAPU]);
+    vi.stubGlobal("innerHeight", 453);
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    let scrolled = false;
+    scroll.mockImplementation(() => {
+      scrolled = true;
+    });
+    const rect = vi
+      .spyOn(HTMLElement.prototype, "getBoundingClientRect")
+      .mockImplementation(function (this: HTMLElement) {
+        // Before the scroll the box sits at y = 430 and the list ends far below the window;
+        // after it the box's bottom is at y = 220.
+        if (this.getAttribute("role") === "combobox")
+          return DOMRect.fromRect({ y: scrolled ? 172 : 430, height: 48, width: 300 });
+        return DOMRect.fromRect({ y: 482, height: 200, width: 300 });
+      });
+    try {
+      const user = setup();
+      renderSearch();
+      await user.type(screen.getByRole("combobox", { name: "Search symbols" }), "AA");
+      await flushDebounce();
+      await screen.findByRole("option", { name: /AAPU/ });
+      expect(scroll).toHaveBeenCalledWith({ block: "start" });
+      // 453 - 220 - 12 = 221 px of list.
+      expect(screen.getByRole("listbox").style.maxHeight).toBe("221px");
+    } finally {
+      rect.mockRestore();
+      vi.unstubAllGlobals();
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
+
+  it("leaves the page alone when the results fit", async () => {
+    search.mockResolvedValue([AAPL]);
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      const user = setup();
+      renderSearch();
+      await user.type(screen.getByRole("combobox", { name: "Search symbols" }), "AA");
+      await flushDebounce();
+      await screen.findByRole("option", { name: /AAPL/ });
+      // jsdom boxes are all 0 high: nothing ends below the window.
+      expect(scroll).not.toHaveBeenCalled();
+      expect(screen.getByRole("listbox").style.maxHeight).toBe("");
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
 });

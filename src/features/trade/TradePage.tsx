@@ -392,7 +392,8 @@ function WhatStep({
           {owned.items.map((h) => {
             const id = `${base}-${h.id}`;
             return (
-              <div key={h.id} className="flex items-center gap-2">
+              // Phone (A5-03): each row is a 48 px touch target; the label fills it.
+              <div key={h.id} className="flex items-center gap-2 max-md:min-h-12">
                 <input
                   id={id}
                   type="radio"
@@ -401,7 +402,7 @@ function WhatStep({
                   onChange={() => onPick({ id: h.id, symbol: h.symbol, name: h.name })}
                   className="h-4 w-4 accent-accent"
                 />
-                <label htmlFor={id} className="text-[14px] text-text-2">
+                <label htmlFor={id} className="text-[14px] text-text-2 max-md:flex-1 max-md:py-3">
                   {displayName(h.name, h.symbol)} ·{" "}
                   <span className="font-num tabular-nums">
                     {TRADE_COPY.sharesOwned(h.quantity)}
@@ -461,7 +462,7 @@ function WhyStep({
         {options.map((r) => {
           const id = `${base}-${r}`;
           return (
-            <div key={r} className="flex items-center gap-2">
+            <div key={r} className="flex items-center gap-2 max-md:min-h-12">
               <input
                 id={id}
                 type="radio"
@@ -470,7 +471,7 @@ function WhyStep({
                 ref={reasonRef}
                 className="h-4 w-4 accent-accent"
               />
-              <label htmlFor={id} className="text-[14px] text-text-2">
+              <label htmlFor={id} className="text-[14px] text-text-2 max-md:flex-1 max-md:py-3">
                 {REASON_LABEL[r]}
               </label>
             </div>
@@ -655,7 +656,8 @@ function HowStep({ headingRef, form, planState }: FormProps & { planState: PlanS
       <div className="rounded-md border border-line bg-s1 p-4 text-[14px] leading-6 text-text">
         <p data-testid="how-text">{text}</p>
         <p className="mt-2 text-[12px] text-muted">
-          <Term termId="limit-order" /> · <Term termId={values.side === "BUY" ? "ask" : "bid"} />
+          <Term termId={values.orderType === "MARKET" ? "market-order" : "limit-order"} /> ·{" "}
+          <Term termId={values.side === "BUY" ? "ask" : "bid"} />
         </p>
       </div>
       <div>

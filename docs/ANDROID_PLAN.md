@@ -303,6 +303,16 @@ phone version of tray mode.
   "Android signing check" run (no release touched) built and signed the prod APK (21 MB,
   APK Signature Scheme v2, certificate O=Maetek Technologies, SHA-256 `d03e5dd7…32f79f`).
   Not yet run: the upload into a real draft (next version bump). Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+- A5-03: done. Trade at 360 px in Guided practice: buy and sell, every step, the order
+  options (limit, market, until cancelled), a refusal over the plan's ceiling, Review, the
+  native practice dialog and the result. Fixed: search results sat under the keyboard
+  (`SearchBox`, every search: the box moves to the top and the list fits above the
+  keyboard; a "Not available in Guided mode" reason gets its own line); Trade's holdings
+  and reason radio rows were 21 px (now 48); the gauge's "Ceiling 35%" broke over two
+  lines into the next row; a market order's summary named "Limit order". User decision
+  2026-12-21: a sell's Review line reads "Sell about {qty} shares of {Name} at {limit} or
+  more" (it said "at up to", wrong for a sell; desktop too). Not checked on the emulator:
+  Guided with real money (live trading on, the real submit dialog).
 - A5-02: done. Today, Discover (ideas, a fund list, a company list, company search, the
   company page) and Holdings at 360 px in Guided practice, with a practice AAPL holding: no
   sideways scroll, every control at least 48 px. Fixed: "Needs your attention" rows put

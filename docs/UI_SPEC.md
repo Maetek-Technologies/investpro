@@ -1885,8 +1885,9 @@ step per screen, PRACTICE badge or REAL MONEY chip in the header.
    limits", "Over your limit", "Broad funds over your target", "Cash left", "Earnings soon",
    "Big rise today", "Big fall today", "Possible wash sale", "Recent trade", "Day trade",
    "Large order".
-6. **Review and confirm** — the preview in plain words: "{Buy|Sell} about {qty} shares of
-   {Name} at up to {limit}" · "Estimated {cost|proceeds}: {amount}" · "Assumes a full fill
+6. **Review and confirm** — the preview in plain words: "Buy about {qty} shares of {Name}
+   at up to {limit}" / "Sell about {qty} shares of {Name} at {limit} or more" (a sell's
+   limit is a floor; user decision 2026-12-21, A5-03) · "Estimated {cost|proceeds}: {amount}" · "Assumes a full fill
    at the limit price. Not a guarantee of fill or final cost." · line "Practice money" /
    "Real money". Cool-off: the button reads "You can send in {n} s" (disabled, counts down
    from `coolOffUntil`, `aria-live` polite every 10 s). Button "Send order…" (primary

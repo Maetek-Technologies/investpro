@@ -52,10 +52,16 @@ export function Gauge({
         />
       </div>
       <div aria-hidden="true" className="relative h-4 text-[11px] text-muted">
-        <span className="absolute -translate-x-1/2" style={{ left: at(limitPct, ceilingPct) }}>
+        <span
+          className="absolute -translate-x-1/2 whitespace-nowrap"
+          style={{ left: at(limitPct, ceilingPct) }}
+        >
           {TRADE_COPY.limitMark(limitPct)}
         </span>
-        <span className="absolute -translate-x-1/2" style={{ left: at(ceilingPct, ceilingPct) }}>
+        <span
+          className="absolute -translate-x-1/2 whitespace-nowrap"
+          style={{ left: at(ceilingPct, ceilingPct) }}
+        >
           {TRADE_COPY.ceilingMark(ceilingPct)}
         </span>
       </div>

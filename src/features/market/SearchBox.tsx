@@ -12,6 +12,13 @@ export const SEARCH_DEBOUNCE_MS = 200;
 /** Most rows shown (Rust caps the command at the same number). */
 export const MAX_RESULTS = 20;
 
+/** Space kept between the results list and the bottom of the window, px. */
+const LIST_GAP = 12;
+/** The list never gets shorter than three rows, px. */
+const LIST_MIN = 144;
+/** The list's height on a roomy screen, px (`max-h-[420px]`). */
+const LIST_MAX = 420;
+
 export const searchKey = (q: string) => ["instrument-search", q] as const;
 
 export function isMacPlatform(): boolean {
@@ -98,6 +105,8 @@ export function SearchBox({
 }: SearchBoxProps = {}) {
   const navigate = useNavigate();
   const inputRef = useRef<HTMLInputElement>(null);
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLUListElement>(null);
   const listId = useId();
   const optionId = (i: number) => `${listId}-opt-${i}`;
 
@@ -133,6 +142,27 @@ export function SearchBox({
   }, [globalShortcut]);
 
   const showPopover = open && text.trim() !== "";
+
+  // A phone's keyboard covers the lower half of the window (A5-03): when the results would
+  // end below what's visible, bring the box to the top of the page and fit the list into
+  // the space left above the keyboard. Runs again when the keyboard resizes the window.
+  useEffect(() => {
+    if (!showPopover) return;
+    const fit = () => {
+      const input = inputRef.current;
+      const popover = popoverRef.current;
+      const list = listRef.current;
+      if (!input || !popover || !list) return;
+      list.style.maxHeight = "";
+      if (popover.getBoundingClientRect().bottom <= window.innerHeight) return;
+      input.scrollIntoView?.({ block: "start" });
+      const room = window.innerHeight - input.getBoundingClientRect().bottom - LIST_GAP;
+      list.style.maxHeight = `${Math.max(LIST_MIN, Math.min(LIST_MAX, room))}px`;
+    };
+    fit();
+    window.addEventListener("resize", fit);
+    return () => window.removeEventListener("resize", fit);
+  }, [showPopover, results.length]);
   const waiting = text !== debounced || (hasQuery && search.isPending);
   const activeIndex = results.length > 0 ? Math.min(active, results.length - 1) : -1;
 
@@ -210,6 +240,7 @@ export function SearchBox({
 
       {showPopover && (
         <div
+          ref={popoverRef}
           // Keep focus in the input while clicking inside the popover.
           onMouseDown={(e) => e.preventDefault()}
           className="absolute top-[calc(100%+4px)] left-0 z-50 w-[420px] max-w-[calc(100vw-32px)] overflow-hidden rounded-md border border-line bg-s1 shadow-lg"
@@ -230,6 +261,7 @@ export function SearchBox({
           ) : null}
 
           <ul
+            ref={listRef}
             id={listId}
             role="listbox"
             aria-label="Search results"
@@ -248,7 +280,8 @@ export function SearchBox({
                   onMouseEnter={() => setActive(i)}
                   onClick={() => choose(inst)}
                   className={
-                    "flex h-9 items-center gap-3 px-3 text-[13px] max-md:h-12 " +
+                    // Phone (A5-03): a reason gets its own line, so the row grows past 48 px.
+                    "flex h-9 items-center gap-3 px-3 text-[13px] max-md:h-auto max-md:min-h-12 max-md:flex-wrap max-md:gap-y-0.5 max-md:py-2 " +
                     (reason ? "cursor-not-allowed " : "cursor-pointer ") +
                     (i === activeIndex ? "bg-s3" : "")
                   }
@@ -258,7 +291,9 @@ export function SearchBox({
                   </span>
                   <span className="min-w-0 flex-1 truncate text-text-2">{inst.name ?? ""}</span>
                   {reason ? (
-                    <span className="shrink-0 text-[12px] text-muted">{reason}</span>
+                    <span className="shrink-0 text-[12px] text-muted max-md:basis-full">
+                      {reason}
+                    </span>
                   ) : (
                     <Badge tone="neutral">{instrumentTypeLabel(inst.instrument_type)}</Badge>
                   )}
