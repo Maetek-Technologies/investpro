@@ -186,7 +186,7 @@ Each task: usable at 360 px, existing tests pass, new layout tests, checked on a
 | A5-05 | Journal, Learn |
 | A5-06 | Coach as a full screen, consent and key |
 
-Until A5 is done, first run on the phone goes to the Pro check, then Pro (D-A5; built in A2-01).
+Until A5 is done, first run on the phone goes to the Pro check, then Pro (D-A5; built before A2, its wording checked in A2-01).
 
 ## 4. Background alerts
 
@@ -247,8 +247,11 @@ phone version of tray mode.
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
-- The phone's safety tour still says "click" and "close the window to the tray", and the
-  Connect screen says the key is in the "system keychain" (A2-01).
+- A2-01: done. The safety tour, Connect and Settings use the phone's wording (UI_SPEC
+  §6.4, §5.1, §5.10 "Android"): tap, fingerprint or screen lock, leaving the app, "this
+  phone". Settings has no Updates card, tray checkbox or logs button. The Pro check at
+  first run was already in place (D-A5). The Guided coach's key hints still say "this
+  computer" and "system keychain" (A5).
 - **Emulator on the Mac**: SDK in `~/Library/Android/sdk`, AVD `InvestPro_Pixel`; run the
   mock with `adb reverse tcp:4011 tcp:4011`. Pressing Back on the first screen closes the
   app and ends its process (not a crash).

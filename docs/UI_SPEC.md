@@ -267,6 +267,10 @@ visible).
 - Title "Connect your ClearStreet account". Body: "Paste the API key from your
   ClearStreet dashboard. It's stored in your system keychain and never shown again or
   sent anywhere except ClearStreet."
+  **Android (A2-01):** "Paste the API key from your ClearStreet dashboard. It's stored on
+  this phone, encrypted with a key that Android keeps, and never shown again or sent
+  anywhere except ClearStreet." On a phone the card fills the width (12 px page padding)
+  and has 20 px padding instead of 32.
 - Password input labelled "API key". Under it, after paste, "Expires YYYY-MM-DD (read
   from the key)" if the JWT has `exp`.
 - Primary button "Connect" → `connect_account`. On success go to `/portfolio`.
@@ -858,6 +862,13 @@ dialog." (both buttons disabled). The safe button in the native dialog shows the
 line "Cancelled. Nothing was installed."; any other error shows its message
 (`role="alert"`, loss colour).
 
+**Android (A2-01).** No Updates card (the phone app is updated by installing a new APK,
+D-A3), no tray-mode checkbox (A3 adds the phone's version, a foreground service), and no
+"Open logs folder" button or its hint (About shows only the version and build). Copy
+changes: the alerts checkbox reads "Show a notification when an alert fires", and the
+Account hint ends "Disconnect deletes the saved key from this phone after you confirm."
+Everything else is as on the desktop.
+
 **As built (P5-03, P5-04)**: Notifications card with two checkboxes: "Show a desktop
 notification when an alert fires" (`notificationsAlerts`) and "Keep running in the tray
 when the window is closed" (`trayMode`) with the hint "Prices for your alerts and your
@@ -1163,6 +1174,22 @@ Step 4, `Cancel all is your kill switch` (picture: Cancel all (n)):
 - (last step only, 13 px `--muted`) You can open this tour again from Settings.
 
 Buttons: `Skip tour`, `Back`, `Next`, `Done`.
+
+**Android (A2-01).** The phone app (`lib/isAndroid.ts`) replaces these paragraphs; every
+other string, the step titles and the order are the same. The step 1 picture reads
+LIVE OFF, as the phone's top bar does (§4.1).
+- Step 1, first: While the top-bar switch reads LIVE OFF, nothing can be submitted: no
+  new orders, no replaces and no option instructions. You can still look around and
+  preview orders.
+- Step 1, second: It is off every time InvestPro starts. To turn it on, tap the switch,
+  press Turn on in the system dialog, then use your fingerprint or screen lock. Tap it
+  again to turn it off; that needs no confirmation.
+- Step 1, third: It also turns itself off when your key expires, is removed or is
+  locked, when you switch accounts or paste a new key, and when you leave InvestPro: going
+  Home, locking the phone, or opening recent apps or the notification shade.
+- Step 3, second: No single tap submits an order, turns on live trading or cancels all.
+  Omni suggestions only fill in the ticket or open a screen; they go through the same
+  preview and confirmation.
 
 Settings → card `Safety` (first card): text "A short tour of live trading, previews,
 confirmations and Cancel all." and a secondary button `Show safety tour`.

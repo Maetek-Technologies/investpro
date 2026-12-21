@@ -21,25 +21,26 @@ import {
   SKIP_LABEL,
   stepLabel,
   TOUR_LABEL,
-  TOUR_STEPS,
+  tourSteps,
   type TourVisual,
 } from "./safetyTourCopy";
 import { useSafetyTourStore } from "./safetyTourStore";
 import { useBackButton } from "../../lib/backButton";
+import { isAndroid } from "../../lib/isAndroid";
 
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 /** ⌘/Ctrl + K (search), J (Omni), 1…8 (side nav): UI_SPEC §8. */
 const APP_SHORTCUT = /^[jk1-8]$/i;
 
 /** A static picture of a top-bar control. Not a button: it does nothing and is hidden from AT. */
-function Visual({ kind }: { kind: TourVisual }) {
+function Visual({ kind, android }: { kind: TourVisual; android: boolean }) {
   if (kind === "live-off") {
     return (
       <div aria-hidden="true" className="flex items-center gap-2 text-[12px] text-muted">
         <span>Top bar:</span>
         <span className="flex h-8 items-center gap-1.5 rounded-sm border border-line bg-s2 px-2.5 text-[12px] font-semibold tracking-[0.04em] text-text-2 uppercase">
           <span className="inline-block h-2 w-2 rounded-pill border border-text-2" />
-          LIVE TRADING OFF
+          {android ? "LIVE OFF" : "LIVE TRADING OFF"}
         </span>
       </div>
     );
@@ -69,8 +70,10 @@ export function SafetyTourDialog({ onClose }: SafetyTourDialogProps) {
   const panel = useRef<HTMLDivElement>(null);
   const nextRef = useRef<HTMLButtonElement>(null);
   const [index, setIndex] = useState(0);
-  const step = TOUR_STEPS[index] ?? TOUR_STEPS[0];
-  const last = index === TOUR_STEPS.length - 1;
+  const [android] = useState(isAndroid);
+  const steps = tourSteps(android);
+  const step = steps[index] ?? steps[0];
+  const last = index === steps.length - 1;
 
   // Focus the primary button on open; give focus back to the opener on close.
   useEffect(() => {
@@ -152,12 +155,12 @@ export function SafetyTourDialog({ onClose }: SafetyTourDialogProps) {
       >
         <div aria-live="polite" className="flex flex-col gap-3">
           <p className="text-[12px] font-semibold text-muted">
-            {TOUR_LABEL} · {stepLabel(index)}
+            {TOUR_LABEL} · {stepLabel(index, steps.length)}
           </p>
           <h2 id={titleId} className="text-[17px] font-semibold text-text">
             {step.title}
           </h2>
-          <Visual kind={step.visual} />
+          <Visual kind={step.visual} android={android} />
           <div id={bodyId} className="flex flex-col gap-2.5 text-[14px] leading-[1.5] text-text-2">
             {step.paragraphs.map((p) => (
               <p key={p}>{p}</p>
@@ -168,7 +171,7 @@ export function SafetyTourDialog({ onClose }: SafetyTourDialogProps) {
 
         {/* Progress dots: decorative, the "Step n of 4" text carries the meaning. */}
         <div aria-hidden="true" className="flex gap-1.5">
-          {TOUR_STEPS.map((s, i) => (
+          {steps.map((s, i) => (
             <span
               key={s.title}
               className={`h-1.5 w-1.5 rounded-pill ${i === index ? "bg-accent-text" : "bg-s3"}`}

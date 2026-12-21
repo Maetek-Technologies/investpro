@@ -1,13 +1,15 @@
 // Settings (`/settings`, docs/UI_SPEC.md §5.10): Safety (P7-03), Account, Trading, Polling
 // (P8-03), Notifications (P5), Omni (P4-01), Updates (P7-01, P8-04) and About (P8-03).
 // Mode (N1-07, UI_SPEC §10.11): the first card in Guided mode, the last in Pro mode; hidden
-// until Rust has reported the mode.
+// until Rust has reported the mode. Android (A2-01) has no Updates card: the phone app is
+// updated by installing a new APK (ANDROID_PLAN D-A3).
 
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { Card } from "../../components";
 import type { UpdateCheck } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { OmniAccessSetting } from "../omni/Consent";
 import { SETTINGS_CARD_TITLE } from "../onboarding/safetyTourCopy";
 import { SafetyTourSetting } from "../onboarding/SafetyTourSetting";
@@ -74,17 +76,19 @@ export function SettingsPage() {
           <CoachCardBody />
         </Card>
       )}
-      <Card title={UPDATES_CARD_TITLE} id={UPDATES_ANCHOR} tabIndex={-1}>
-        <UpdateSettings
-          offered={offered}
-          onChecked={(result) =>
-            queryClient.setQueryData<UpdateCheck | null>(
-              availableUpdateKey,
-              result.available ? result : null,
-            )
-          }
-        />
-      </Card>
+      {!isAndroid() && (
+        <Card title={UPDATES_CARD_TITLE} id={UPDATES_ANCHOR} tabIndex={-1}>
+          <UpdateSettings
+            offered={offered}
+            onChecked={(result) =>
+              queryClient.setQueryData<UpdateCheck | null>(
+                availableUpdateKey,
+                result.available ? result : null,
+              )
+            }
+          />
+        </Card>
+      )}
       <Card title={ABOUT_CARD_TITLE}>
         <AboutSettings />
       </Card>

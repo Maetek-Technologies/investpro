@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { Button } from "../../components";
 import { openLogsFolder } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { toAppError } from "../../lib/types";
 import { useSessionStore } from "../shell/sessionStore";
 
@@ -47,16 +48,18 @@ export function AboutSettings() {
           </div>
         </dl>
       )}
-      <div className="flex flex-col gap-1">
-        <div>
-          <Button onClick={() => void openLogs()} disabled={busy} aria-describedby="logs-hint">
-            {OPEN_LOGS_BUTTON}
-          </Button>
+      {!isAndroid() && (
+        <div className="flex flex-col gap-1">
+          <div>
+            <Button onClick={() => void openLogs()} disabled={busy} aria-describedby="logs-hint">
+              {OPEN_LOGS_BUTTON}
+            </Button>
+          </div>
+          <p id="logs-hint" className="text-[12px] text-muted">
+            {LOGS_HINT}
+          </p>
         </div>
-        <p id="logs-hint" className="text-[12px] text-muted">
-          {LOGS_HINT}
-        </p>
-      </div>
+      )}
       {error && (
         <p role="alert" className="text-[13px] text-loss-text">
           {error}

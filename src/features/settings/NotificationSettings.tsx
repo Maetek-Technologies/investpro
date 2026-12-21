@@ -1,10 +1,12 @@
 // Settings → Notifications (UI_SPEC §5.10): alert notifications, expiry-day reminders
-// (P6-05) and tray mode (P5-03, P5-04).
+// (P6-05) and tray mode (P5-03, P5-04). Android has no tray (A3 adds a foreground service).
 import { Checkbox, Skeleton } from "../../components";
+import { isAndroid } from "../../lib/isAndroid";
 import { useSettings, useUpdateSettings } from "../../lib/settings";
 import { toAppError, type SettingsPatch } from "../../lib/types";
 
 export const ALERTS_LABEL = "Show a desktop notification when an alert fires";
+export const ALERTS_LABEL_ANDROID = "Show a notification when an alert fires";
 export const EXPIRY_LABEL = "Remind me on expiry day about held options near or in the money";
 export const EXPIRY_HINT =
   "From 9:00 New York time on the day a contract you hold expires, once a day, for contracts in the money or within 2% of it. Only while InvestPro is running and connected.";
@@ -27,11 +29,12 @@ export function NotificationSettings() {
   }
   const s = settings.data;
   const set = (patch: SettingsPatch) => update.mutate(patch);
+  const android = isAndroid();
 
   return (
     <div className="flex flex-col gap-3">
       <Checkbox
-        label={ALERTS_LABEL}
+        label={android ? ALERTS_LABEL_ANDROID : ALERTS_LABEL}
         checked={s.notificationsAlerts}
         disabled={update.isPending}
         onChange={(e) => set({ notificationsAlerts: e.target.checked })}
@@ -48,18 +51,20 @@ export function NotificationSettings() {
           {EXPIRY_HINT}
         </p>
       </div>
-      <div className="flex flex-col gap-1">
-        <Checkbox
-          label={TRAY_LABEL}
-          checked={s.trayMode}
-          disabled={update.isPending}
-          aria-describedby="tray-mode-hint"
-          onChange={(e) => set({ trayMode: e.target.checked })}
-        />
-        <p id="tray-mode-hint" className="pl-6 text-[12px] text-muted">
-          {TRAY_HINT}
-        </p>
-      </div>
+      {!android && (
+        <div className="flex flex-col gap-1">
+          <Checkbox
+            label={TRAY_LABEL}
+            checked={s.trayMode}
+            disabled={update.isPending}
+            aria-describedby="tray-mode-hint"
+            onChange={(e) => set({ trayMode: e.target.checked })}
+          />
+          <p id="tray-mode-hint" className="pl-6 text-[12px] text-muted">
+            {TRAY_HINT}
+          </p>
+        </div>
+      )}
       {update.isError && (
         <p role="alert" className="text-[13px] text-loss-text">
           {toAppError(update.error).message}

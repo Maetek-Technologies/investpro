@@ -3,8 +3,15 @@ import { useLocation, useNavigate } from "react-router-dom";
 import logoUrl from "../../assets/logo.svg";
 import { parseJwtExpiryDate } from "../../lib/format";
 import { connectAccount, setKeyFilePassphrase } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { toAppError, type AppError } from "../../lib/types";
 import { useSessionStore } from "../shell/sessionStore";
+
+/** UI_SPEC §5.1: where the key is kept, per platform. */
+export const CONNECT_BODY =
+  "Paste the API key from your ClearStreet dashboard. It's stored in your system keychain and never shown again or sent anywhere except ClearStreet.";
+export const CONNECT_BODY_ANDROID =
+  "Paste the API key from your ClearStreet dashboard. It's stored on this phone, encrypted with a key that Android keeps, and never shown again or sent anywhere except ClearStreet.";
 
 function BrandHeader() {
   return (
@@ -24,11 +31,11 @@ function BuildFooter() {
 
   const isMock = buildInfo.build === "mock";
   return (
-    <div className="mt-6 flex items-center justify-between gap-2 border-t border-line-soft pt-4 text-[12px] text-muted">
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-line-soft pt-4 text-[12px] text-muted">
       <div className="flex items-center gap-2">
         <span
           className={[
-            "rounded-sm px-2 py-0.5 font-semibold tracking-[0.04em] uppercase",
+            "rounded-sm px-2 py-0.5 font-semibold whitespace-nowrap tracking-[0.04em] uppercase",
             isMock ? "bg-accent-soft text-accent-text" : "bg-live-soft text-live-text",
           ].join(" ")}
         >
@@ -84,15 +91,14 @@ export function ConnectPage() {
   }
 
   return (
-    <main className="flex min-h-full items-center justify-center bg-bg p-6">
+    <main className="flex min-h-full items-center justify-center bg-bg p-6 max-md:p-3">
       <div className="w-full max-w-[480px]">
         <BrandHeader />
 
-        <section className="rounded-lg border border-line bg-s1 p-8">
+        <section className="rounded-lg border border-line bg-s1 p-8 max-md:p-5">
           <h1 className="text-[22px] font-bold text-text">Connect your ClearStreet account</h1>
           <p className="mt-2 text-[14px] leading-relaxed text-text-2">
-            Paste the API key from your ClearStreet dashboard. It&apos;s stored in your system
-            keychain and never shown again or sent anywhere except ClearStreet.
+            {isAndroid() ? CONNECT_BODY_ANDROID : CONNECT_BODY}
           </p>
 
           <form onSubmit={(e) => void handleSubmit(e)} className="mt-6 flex flex-col gap-4">
