@@ -3,6 +3,8 @@ import { NavLink, useLocation } from "react-router-dom";
 import { Sheet } from "../../components";
 import { cx } from "../../components/cx";
 import { COACH_COPY } from "../coach/copy";
+import { useAvailableUpdate, useUpdateAvailableEvent } from "../settings/availableUpdate";
+import { UPDATES_ANCHOR } from "../settings/UpdateNotice";
 import { useOmniStore } from "../omni/omniStore";
 import { useGuidedPractice, useMode } from "./modeStore";
 import {
@@ -14,6 +16,10 @@ import {
 
 /** Links in the bar itself; the rest are under "More" (UI_SPEC §4.1). */
 export const BAR_COUNT = 4;
+
+/** A4-02: the phone has no status bar, so a newer version shows under "More". */
+export const MORE_UPDATE_LABEL = "More, update available";
+export const updateRow = (version: string) => `Update available: InvestPro ${version}`;
 
 const tab = "flex h-14 w-full items-center justify-center px-1 text-[12px]";
 const look = (active: boolean) =>
@@ -28,6 +34,9 @@ export function BottomNav() {
   const [moreOn, setMoreOn] = useState<string | null>(null);
   const more = moreOn === page;
   const setDockOpen = useOmniStore((s) => s.setOpen);
+  useUpdateAvailableEvent();
+  const offer = useAvailableUpdate().data;
+  const update = offer?.available && offer.version ? offer.version : null;
   // The dock covers the page on a phone, so choosing a page closes it.
   const leave = () => {
     setMoreOn(null);
@@ -63,9 +72,17 @@ export function BottomNav() {
               aria-haspopup="dialog"
               aria-expanded={more}
               onClick={() => setMoreOn(page)}
-              className={cx(tab, look(inRest))}
+              aria-label={update ? MORE_UPDATE_LABEL : undefined}
+              className={cx(tab, look(inRest), "gap-1.5")}
             >
               More
+              {update && (
+                <span
+                  aria-hidden="true"
+                  data-testid="update-dot"
+                  className="inline-block h-2 w-2 rounded-pill bg-accent"
+                />
+              )}
             </button>
           </li>
         </ul>
@@ -73,6 +90,17 @@ export function BottomNav() {
 
       <Sheet open={more} title="More" onClose={() => setMoreOn(null)}>
         <ul className="flex flex-col">
+          {update && (
+            <li>
+              <NavLink
+                to={{ pathname: "/settings", hash: `#${UPDATES_ANCHOR}` }}
+                onClick={leave}
+                className="flex h-12 items-center rounded-sm px-3 text-[16px] font-semibold text-accent-text"
+              >
+                {updateRow(update)}
+              </NavLink>
+            </li>
+          )}
           {rest.map((item) => (
             <li key={item.to}>
               <NavLink

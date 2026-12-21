@@ -82,6 +82,7 @@ const COMMANDS: &[&str] = &[
     "check_for_update",
     "install_update",
     "get_available_update",
+    "open_release_page",
     "learn_glossary",
     "learn_lessons",
     "learn_lesson",

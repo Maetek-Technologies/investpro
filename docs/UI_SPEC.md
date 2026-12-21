@@ -281,6 +281,10 @@ paths redirect to `/portfolio`.
   Last, IV, Delta, OI, Contract (exact OSI; "Instruction…" on held long contracts); rows
   48 px. "IV: ClearStreet does not provide implied volatility yet." is written under the
   control. The option instruction dialog's radio rows are 48 px.
+- **Update notice** (A4-02): there is no status bar, so a newer version (the launch check
+  or a manual check, prod build) shows as an 8 px `--accent` dot after "More" (its name
+  becomes "More, update available") and a first row in the More sheet, "Update available:
+  InvestPro {version}" (semibold, `--accent-text`), going to `/settings#updates`.
 - **Background alerts** (A3-01, A3-03, `alert_watch.rs`, `background_watch.rs`,
   `AlertService.kt`): with "Watch price alerts in the background" on, a foreground service
   (in its own process) keeps watching. Its silent notification (channel "Watching price
@@ -934,8 +938,11 @@ dialog." (both buttons disabled). The safe button in the native dialog shows the
 line "Cancelled. Nothing was installed."; any other error shows its message
 (`role="alert"`, loss colour).
 
-**Android (A2-01).** No Updates card (the phone app is updated by installing a new APK,
-D-A3), no tray-mode checkbox (its place is taken by the phone's version, below), and no
+**Android (A2-01, A4-02).** The Updates card is there (A4-02) but never installs: with a
+newer version, "Install and restart…" and its hint are replaced by a secondary button
+**Open release page** (the newest release on GitHub, in the browser) with the hint
+"Download the APK there and open it to install. InvestPro keeps your settings, alerts and
+saved key." (an error shows below in `--loss-text`, `role="alert"`). No tray-mode checkbox (its place is taken by the phone's version, below), and no
 "Open logs folder" button or its hint (About shows only the version and build). Copy
 changes: the alerts checkbox reads "Show a notification when an alert fires", and the
 Account hint ends "Disconnect deletes the saved key from this phone after you confirm."

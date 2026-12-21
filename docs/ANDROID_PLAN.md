@@ -29,7 +29,7 @@ Open questions are in §6.
 | HTTPS certificates | The OS verifier | Mozilla's CA roots built into the app (`http.rs`). Certificates the user installs on the phone are not trusted. New roots arrive with app updates |
 | Confirm dialog | Safe button first (Windows, macOS) | Safe button **second**: Back or a tap outside reports the second button (`safety/dialog.rs`) |
 | Leaving the app | Tray mode, or the window closes | Live trading goes off when the app is paused or focus leaves it (switcher, shade, split screen); the pollers also pause once no InvestPro screen is visible (`screens.rs`, `AppActivity.kt`) |
-| Tray, single instance, updater | Yes | None. New versions are installed from the APK |
+| Tray, single instance, updater | Yes | None. A newer release is announced (A4-02); the user installs its APK from the release page |
 | Chart | Second window | Second screen, `ChartActivity`, with no permissions |
 | Backups | n/a | Turned off: no cloud backup or device transfer of the database or keys |
 
@@ -300,7 +300,19 @@ phone version of tray mode.
   with a throwaway key: signed prod release APK, 21 MB, versionCode 2003 / 0.2.3, minSdk
   24; R8 kept every class and native method Rust calls by name. Not yet run on GitHub.
   Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
-- Next: A4-01 done once the release workflow has put a signed APK in a draft; then A4-02.
+- A4-02: done. Android prod builds check the published `latest.json` once at launch and on
+  "Check for updates" (a plain GET, `updater::LatestJsonSource`); a newer plain `X.Y.Z`
+  shows as a dot on More, a first row in the More sheet and in Settings → Updates (back on
+  the phone), with **Open release page** (opens the newest release; nothing installs,
+  `install_update` refuses). Checked: unit tests (version order, `latest.json` reading,
+  same URL as the desktop updater), an opt-in test that read the real published
+  `latest.json` (0.2.2), and on the emulator (mock build, with a hand-sent
+  `update-available` for 0.2.4): the More dot, the sheet row, the row going to Settings →
+  Updates, and Open release page opening Chrome. The Android prod build compiles. Not
+  checked on the emulator: a real check against GitHub (mock builds never check; a prod
+  build talks to the real API).
+- Next: A4-01 finishes once the release workflow has put a signed APK in a draft; then
+  A4-03 (the live checklist, by the user).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its

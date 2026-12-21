@@ -293,6 +293,147 @@ pub async fn install(
     Ok(())
 }
 
+// ---------------------------------------------------------------------------------------
+// Android (ANDROID_PLAN A4-02): a notice only. There is no updater plugin there and the app
+// never installs anything: a newer version is announced the same way (launch check,
+// `get_available_update`, `update-available`) and the user installs the APK from the
+// release page (`open_release_page`).
+// ---------------------------------------------------------------------------------------
+
+/// Where the release builds publish `latest.json` (the same as `tauri.conf.json` →
+/// `plugins.updater.endpoints`; a test keeps them equal).
+pub const LATEST_JSON_URL: &str =
+    "https://github.com/Maetek-Technologies/investpro/releases/latest/download/latest.json";
+/// The page of the newest published release (it lists the APK).
+pub const LATEST_RELEASE_URL: &str =
+    "https://github.com/Maetek-Technologies/investpro/releases/latest";
+/// `blocked`: `install_update` on Android.
+pub const MSG_INSTALL_FROM_PAGE: &str =
+    "On Android, download the new version from its release page and open it to install.";
+/// `internal`: the browser couldn't be opened.
+pub const MSG_OPEN_PAGE_FAILED: &str = "Couldn't open the release page.";
+
+/// `X.Y.Z` (an optional leading `v`) as numbers; anything else (pre-releases included)
+/// is `None` and never counts as newer.
+fn version_numbers(v: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = v.trim().trim_start_matches('v').split('.');
+    let n = |p: Option<&str>| p.and_then(|p| p.parse::<u64>().ok());
+    let version = (n(parts.next())?, n(parts.next())?, n(parts.next())?);
+    parts.next().is_none().then_some(version)
+}
+
+/// True when `offered` is a plain release newer than `current`.
+pub fn is_newer(offered: &str, current: &str) -> bool {
+    match (version_numbers(offered), version_numbers(current)) {
+        (Some(o), Some(c)) => o > c,
+        _ => false,
+    }
+}
+
+#[derive(serde::Deserialize)]
+struct LatestJson {
+    version: String,
+    #[serde(default)]
+    notes: Option<String>,
+    #[serde(default)]
+    pub_date: Option<String>,
+}
+
+/// Reads a `latest.json` body: `Some` when it offers a version newer than `current`.
+pub fn offered_by_latest_json(
+    body: &str,
+    current: &str,
+) -> Result<Option<Arc<dyn PendingUpdate>>, AppError> {
+    let latest: LatestJson = serde_json::from_str(body).map_err(|e| {
+        tracing::warn!(error = %e, "latest.json isn't readable");
+        AppError::network(MSG_CHECK_FAILED)
+    })?;
+    if !is_newer(&latest.version, current) {
+        return Ok(None);
+    }
+    Ok(Some(Arc::new(PageOnly {
+        version: latest.version.trim().trim_start_matches('v').to_string(),
+        notes: latest.notes.filter(|n| !n.trim().is_empty()),
+        date: latest.pub_date,
+    })))
+}
+
+/// An offered version that can only be installed by hand.
+struct PageOnly {
+    version: String,
+    notes: Option<String>,
+    date: Option<String>,
+}
+
+#[async_trait]
+impl PendingUpdate for PageOnly {
+    fn version(&self) -> String {
+        self.version.clone()
+    }
+    fn notes(&self) -> Option<String> {
+        self.notes.clone()
+    }
+    fn date(&self) -> Option<String> {
+        self.date.clone()
+    }
+    async fn download(&self) -> Result<Vec<u8>, AppError> {
+        Err(AppError::blocked(MSG_INSTALL_FROM_PAGE))
+    }
+    fn install(&self, _bytes: &[u8]) -> Result<(), AppError> {
+        Err(AppError::blocked(MSG_INSTALL_FROM_PAGE))
+    }
+}
+
+/// Fetches `latest.json` itself (a plain GET; no key, no cookies).
+pub struct LatestJsonSource {
+    pub url: String,
+    pub current: String,
+}
+
+#[async_trait]
+impl UpdateSource for LatestJsonSource {
+    async fn check(&self) -> Result<Option<Arc<dyn PendingUpdate>>, AppError> {
+        let failed = |e: reqwest::Error| {
+            tracing::warn!(error = %e, "update check failed");
+            AppError::network(MSG_CHECK_FAILED)
+        };
+        let client = crate::http::client_builder()
+            .timeout(std::time::Duration::from_secs(15))
+            .build()
+            .map_err(failed)?;
+        let body = client
+            .get(&self.url)
+            .send()
+            .await
+            .and_then(reqwest::Response::error_for_status)
+            .map_err(failed)?
+            .text()
+            .await
+            .map_err(failed)?;
+        offered_by_latest_json(&body, &self.current)
+    }
+}
+
+/// Android prod build: the quiet launch check (like the desktop's, P8-04).
+#[cfg(all(feature = "prod", target_os = "android"))]
+pub fn spawn_android_startup_check(app: &tauri::AppHandle) {
+    use tauri::{Emitter as _, Manager as _};
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        let updates = app.state::<Updates>();
+        let source = LatestJsonSource {
+            url: LATEST_JSON_URL.to_string(),
+            current: crate::config::VERSION.to_string(),
+        };
+        let Some(found) = startup_check(&source, &updates, crate::config::VERSION).await else {
+            return;
+        };
+        if let Err(e) = app.emit_to("main", EVENT_UPDATE_AVAILABLE, &found) {
+            tracing::warn!(error = %e, "couldn't emit update-available");
+        }
+    });
+}
+
 /// Seconds since the epoch → RFC 3339 (`latest.json` `pub_date`).
 pub fn rfc3339_from_unix(secs: i64) -> Option<String> {
     chrono::DateTime::<chrono::Utc>::from_timestamp(secs, 0).map(|d| d.to_rfc3339())
@@ -416,6 +557,79 @@ mod tests {
     use crate::error::ErrorKind;
     use crate::safety::dialog::fake::FakeDialog;
     use crate::safety::live::test_support::{live, turn_on};
+
+    // --- Android notice (A4-02) ---------------------------------------------------------
+
+    #[test]
+    fn a4_02_only_a_plain_newer_release_counts() {
+        assert!(is_newer("0.2.4", "0.2.3"));
+        assert!(is_newer("v0.3.0", "0.2.9"));
+        assert!(is_newer("1.0.0", "0.10.10"));
+        assert!(is_newer("0.10.0", "0.9.0"), "numbers, not text");
+        assert!(!is_newer("0.2.3", "0.2.3"));
+        assert!(!is_newer("0.2.2", "0.2.3"), "older");
+        assert!(!is_newer("0.3.0-beta.1", "0.2.3"), "pre-releases never");
+        assert!(!is_newer("0.3", "0.2.3"));
+        assert!(!is_newer("garbage", "0.2.3"));
+        assert!(!is_newer("0.3.0.1", "0.2.3"));
+    }
+
+    #[tokio::test]
+    async fn a4_02_latest_json_offers_a_newer_version_that_installs_only_by_hand() {
+        let body = r#"{"version":"0.3.0","notes":"Faster charts.","pub_date":"2027-01-05T10:00:00Z","platforms":{}}"#;
+        let offered = offered_by_latest_json(body, "0.2.3")
+            .expect("read")
+            .expect("newer");
+        assert_eq!(offered.version(), "0.3.0");
+        assert_eq!(offered.notes().as_deref(), Some("Faster charts."));
+        assert_eq!(offered.date().as_deref(), Some("2027-01-05T10:00:00Z"));
+        let err = offered.download().await.expect_err("never downloads");
+        assert_eq!(err.kind, ErrorKind::Blocked);
+        assert_eq!(err.message, MSG_INSTALL_FROM_PAGE);
+        assert!(offered.install(&[]).is_err());
+
+        assert!(
+            offered_by_latest_json(r#"{"version":"0.2.3"}"#, "0.2.3")
+                .expect("read")
+                .is_none()
+        );
+        let bad = offered_by_latest_json("<html>", "0.2.3")
+            .err()
+            .expect("unreadable");
+        assert_eq!(bad.kind, ErrorKind::Network);
+        assert_eq!(bad.message, MSG_CHECK_FAILED);
+    }
+
+    #[test]
+    fn a4_02_reads_the_same_latest_json_as_the_desktop_updater() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).expect("conf");
+        assert_eq!(
+            conf["plugins"]["updater"]["endpoints"][0].as_str(),
+            Some(LATEST_JSON_URL)
+        );
+        assert_eq!(
+            LATEST_JSON_URL,
+            format!("{LATEST_RELEASE_URL}/download/latest.json")
+        );
+    }
+
+    /// Reads the real, published `latest.json` (a public GET; run by hand:
+    /// `cargo test real_latest_json -- --ignored`).
+    #[tokio::test]
+    #[ignore = "network: reads GitHub"]
+    async fn real_latest_json_is_readable() {
+        let source = LatestJsonSource {
+            url: LATEST_JSON_URL.to_string(),
+            current: "0.0.1".to_string(),
+        };
+        let offered = source
+            .check()
+            .await
+            .expect("check")
+            .expect("newer than 0.0.1");
+        assert!(version_numbers(&offered.version()).is_some());
+    }
 
     /// A scripted update. `install` records whether live trading was on at that moment.
     struct FakeUpdate {

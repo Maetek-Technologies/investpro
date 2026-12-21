@@ -714,7 +714,8 @@ once.
 
 ### `commands/updates.rs` (task P7-01; prod build only)
 `check_for_update() → UpdateCheck`, `install_update(version: string) → void`,
-`get_available_update() → UpdateCheck | null` (P8-04).
+`get_available_update() → UpdateCheck | null` (P8-04), `open_release_page() → void`
+(A4-02).
 
 ```ts
 type UpdateCheck = {
@@ -747,6 +748,15 @@ type UpdateCheck = {
   a manual check's (so `install_update(version)` accepts it) and emitted to the main
   window as `update-available`. It never downloads or installs. Mock/dev builds never
   check.
+- **Android (A4-02, prod build only):** no updater plugin. `check_for_update` and the
+  launch check read the same `latest.json` with a plain GET (no key, no cookies;
+  `updater::LatestJsonSource`) and offer its `version` only when it is a plain `X.Y.Z`
+  newer than the running one (pre-releases never). Same results, `get_available_update`
+  and `update-available` as on the desktop; no pubkey check (nothing is installed).
+  `install_update` is always `blocked` "On Android, download the new version from its
+  release page and open it to install." `open_release_page()` takes no arguments and
+  opens `https://github.com/Maetek-Technologies/investpro/releases/latest` in the browser
+  (Rust's opener; the URL is fixed); error `internal` "Couldn't open the release page."
 - `get_available_update()`: the newer version the last check (launch or manual) offered,
   or `null` (no update, no check yet, the last check found nothing, or mock/dev build). No
   network call, never errors. The UI reads it once at start (the event may fire before

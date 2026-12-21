@@ -354,7 +354,7 @@ describe("Settings page", () => {
     expect(unnamedControls()).toEqual([]);
   });
 
-  it("on Android: no Updates card, tray row or logs button, and the phone's wording", async () => {
+  it("on Android: an Updates card, no tray row or logs button, and the phone's wording", async () => {
     vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
     try {
       connect();
@@ -362,7 +362,8 @@ describe("Settings page", () => {
       for (const name of ["Account", "Trading", "Polling", "Notifications", "Omni"]) {
         expect(screen.getByRole("region", { name })).toBeInTheDocument();
       }
-      expect(screen.queryByRole("region", { name: "Updates" })).not.toBeInTheDocument();
+      // A4-02: the card is back (a notice and the release page; it never installs).
+      expect(screen.getByRole("region", { name: "Updates" })).toBeInTheDocument();
       const about = screen.getByRole("region", { name: ABOUT_CARD_TITLE });
       expect(within(about).getByText("Version")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: OPEN_LOGS_BUTTON })).not.toBeInTheDocument();
@@ -370,7 +371,7 @@ describe("Settings page", () => {
       expect(screen.getByText(ACCOUNT_HINT_ANDROID)).toBeInTheDocument();
       expect(screen.queryByText(ACCOUNT_HINT)).not.toBeInTheDocument();
       await screen.findByText("Show a notification when an alert fires");
-      expect(screen.queryByText(/tray|desktop|this computer/i)).not.toBeInTheDocument();
+      expect(screen.queryByText(/tray|this computer/i)).not.toBeInTheDocument();
       expect(unnamedControls()).toEqual([]);
     } finally {
       vi.unstubAllGlobals();

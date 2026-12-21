@@ -90,6 +90,7 @@
     "allow-check-for-update",
     "allow-install-update",
     "allow-get-available-update",
+    "allow-open-release-page",
     "allow-learn-glossary",
     "allow-learn-lessons",
     "allow-learn-lesson",

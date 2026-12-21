@@ -9,7 +9,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { Card } from "../../components";
 import type { UpdateCheck } from "../../lib/ipc";
-import { isAndroid } from "../../lib/isAndroid";
 import { OmniAccessSetting } from "../omni/Consent";
 import { SETTINGS_CARD_TITLE } from "../onboarding/safetyTourCopy";
 import { SafetyTourSetting } from "../onboarding/SafetyTourSetting";
@@ -76,19 +75,17 @@ export function SettingsPage() {
           <CoachCardBody />
         </Card>
       )}
-      {!isAndroid() && (
-        <Card title={UPDATES_CARD_TITLE} id={UPDATES_ANCHOR} tabIndex={-1}>
-          <UpdateSettings
-            offered={offered}
-            onChecked={(result) =>
-              queryClient.setQueryData<UpdateCheck | null>(
-                availableUpdateKey,
-                result.available ? result : null,
-              )
-            }
-          />
-        </Card>
-      )}
+      <Card title={UPDATES_CARD_TITLE} id={UPDATES_ANCHOR} tabIndex={-1}>
+        <UpdateSettings
+          offered={offered}
+          onChecked={(result) =>
+            queryClient.setQueryData<UpdateCheck | null>(
+              availableUpdateKey,
+              result.available ? result : null,
+            )
+          }
+        />
+      </Card>
       <Card title={ABOUT_CARD_TITLE}>
         <AboutSettings />
       </Card>

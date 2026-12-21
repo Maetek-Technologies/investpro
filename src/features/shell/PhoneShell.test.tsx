@@ -10,6 +10,7 @@ import { PHONE_QUERY } from "../../lib/useIsPhone";
 import { unnamedControls } from "../../test/a11y";
 import { useOmniStore } from "../omni/omniStore";
 import { Shell } from "./Shell";
+import { MORE_UPDATE_LABEL, updateRow } from "./BottomNav";
 import { PRIMARY_ITEMS } from "./SideNav";
 
 vi.mock("@tauri-apps/api/event", () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
@@ -163,5 +164,31 @@ describe("phone shell", () => {
     expect(within(nav()).getByRole("link", { name: "Settings" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "More" })).not.toBeInTheDocument();
     expect(screen.getByRole("contentinfo")).toBeInTheDocument();
+  });
+});
+
+describe("phone update notice (A4-02)", () => {
+  it("marks More and leads from it to Settings → Updates", async () => {
+    const user = userEvent.setup();
+    vi.mocked(ipc.getAvailableUpdate).mockResolvedValue({
+      available: true,
+      currentVersion: "0.2.3",
+      version: "0.3.0",
+    });
+    renderShell();
+    const more = await within(nav()).findByRole("button", { name: MORE_UPDATE_LABEL });
+    expect(screen.getByTestId("update-dot")).toBeInTheDocument();
+    await user.click(more);
+    const sheet = screen.getByRole("dialog", { name: "More" });
+    await user.click(within(sheet).getByRole("link", { name: updateRow("0.3.0") }));
+    expect(where()).toHaveTextContent("/settings");
+  });
+
+  it("shows nothing without a newer version", async () => {
+    vi.mocked(ipc.getAvailableUpdate).mockResolvedValue(null);
+    renderShell();
+    await waitFor(() => expect(ipc.getAvailableUpdate).toHaveBeenCalled());
+    expect(within(nav()).getByRole("button", { name: "More" })).toBeInTheDocument();
+    expect(screen.queryByTestId("update-dot")).not.toBeInTheDocument();
   });
 });

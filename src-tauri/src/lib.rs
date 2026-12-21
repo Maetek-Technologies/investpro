@@ -596,6 +596,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // newer version shows a status-bar notice. It never downloads or installs.
     #[cfg(all(feature = "prod", desktop))]
     updater::plugin::spawn_startup_check(&handle);
+    // Android (A4-02): the same quiet check; a newer version is only announced.
+    #[cfg(all(feature = "prod", target_os = "android"))]
+    updater::spawn_android_startup_check(&handle);
 
     // Coach (N4): the Anthropic key has its own keychain entry. The client stays inside the
     // gate, which checks consent, key and spend cap before every request (C-10).
@@ -847,6 +850,7 @@ pub fn run() {
             commands::updates::check_for_update,
             commands::updates::install_update,
             commands::updates::get_available_update,
+            commands::updates::open_release_page,
             commands::learn::learn_glossary,
             commands::learn::learn_lessons,
             commands::learn::learn_lesson,
