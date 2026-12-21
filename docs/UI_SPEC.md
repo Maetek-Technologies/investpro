@@ -253,6 +253,13 @@ paths redirect to `/portfolio`.
   "Open in replace", "Open screener"), except when orders were left out ("Not added: …")
   or the batch is full, so that can be read first. The screener chip's tooltip is written
   out under it.
+- In the coach dock with the keyboard up (A5-06), the suggested questions and the lines
+  under the question box (this month's spend, the disclaimer) are hidden so the
+  conversation keeps its room; every answer still ends with the disclaimer, and both come
+  back when the keyboard goes. The thumbs and the suggestion chips are 48 px there.
+- The content area is one scroll box across pages (A5-06): a new page opens at the top;
+  Back and Forward return to where that page was left. A search-param or hash change on
+  the same page keeps the place (`features/shell/useScrollReset.ts`; desktop too).
 - Touch targets are at least 48 × 48 px (`TAP_TARGET` for links and small buttons). Price
   and quantity fields open the decimal keypad (`inputmode`) and still hold strings.
 - No hover: a disabled control whose reason is a tooltip on desktop shows it as a line
@@ -2176,7 +2183,8 @@ a gate). States: skeleton rows; `ErrorState` + Retry inside the card.
   words."
 - Messages: user bubbles as Omni's; coach answers left, rendered with §10.12, each
   followed by citation chips, "Answered by {model}" (only after a fallback), "Was this
-  helpful?" thumbs (local `coach_feedback`) and the disclaimer line. While streaming:
+  helpful?" thumbs (local `coach_feedback`; the comment hint "Saved on this computer
+  only.", on Android "Saved on this phone only.") and the disclaimer line. While streaming:
   plain text + "Looking up {tool}…" line + "Stop" (`coach_cancel`).
 - **Proposal cards** (teal border `--coach-line`, bg `--coach-soft`), each through
   `coach_proposal_to_drafts` (N-10) where it makes orders:
@@ -2246,7 +2254,9 @@ form (§5.6) prefilled, in one column; only "Save alert" saves. Then "Alert save
 - **"Your alerts"** (`YourAlerts.tsx`), below it: every saved alert, also ones made in Pro, as
   "{SYM} {condition} · {repeat}", the status badge, "Turn off" / "Turn on" and "Delete", with the
   wording, commands and native delete dialog of §5.6 (shared in `AlertControls.tsx`; keeping the
-  alert shows nothing), then the §5.6 line about alerts running only while the app is open.
+  alert shows nothing), then the §5.6 line about alerts running only while the app is open
+  (on Android, A5-06: the §4.1 line on background watching instead, as on the Alerts
+  page).
   Empty: "No alerts yet. Get notified when a price or P&L crosses a line." A failed read shows
   the error with "Retry" above the last list.
 - The card shows ClearStreet's name under the rule (not when it is only the ticker).
@@ -2312,7 +2322,9 @@ questions. Here is exactly what is sent:". Two lists (from `coach_consent_text`)
   not a link) "anthropic.com/legal".
 - Step 2 on the same screen, "Your Anthropic API key": password input "Anthropic API
   key", hint "Create one at console.anthropic.com, for a single workspace. It's stored in your
-  system keychain and never shown again." (Linux fallback: plus "Passphrase" input.) Errors:
+  system keychain and never shown again." (Linux fallback: plus "Passphrase" input.)
+  **Android (A5-06):** the hint ends "It's stored on this phone, encrypted with a key that
+  Android keeps, and never shown again." Errors:
   "That Anthropic key was rejected." / a key for the whole organization "This key covers your
   whole Anthropic organization. Create one for a single workspace and paste that instead." /
   network "Couldn't reach Anthropic. Check your connection and try again."
@@ -2396,7 +2408,7 @@ subtype is unknown, as in §6.3). The Pro check's five questions are in
   type and turns off Guided limits: no checks against your plan, short selling and
   options allowed where your account permits. Pro mode uses real money in account
   {Margin|Cash} ••••{last4}. Live trading will be turned off. You can go back to Guided
-  mode with one click.` (just `••••{last4}` when the subtype is unknown; no selected
+  mode with one click.` (Android, A5-06: `…with one tap.`) (just `••••{last4}` when the subtype is unknown; no selected
   account → `not_connected`, no dialog; user decision 2026-12-10), buttons `Stay in Guided` / `Turn on Pro mode`.
 - **Use real money** — Title `Use real money?`, message `Trades will go to ClearStreet
   and use real money from account {Margin|Cash} ••••{last4}. Guided limits still apply and

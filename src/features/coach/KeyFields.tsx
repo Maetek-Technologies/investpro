@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { Field, NumberInput, TextInput } from "../../components";
 import { coachSetKey } from "../../lib/ipc";
+import { isAndroid } from "../../lib/isAndroid";
 import { toAppError, type CoachStatus } from "../../lib/types";
 import { COACH_COPY } from "./copy";
 
@@ -91,7 +92,13 @@ export function KeyFields({ form, disabled }: { form: KeyForm; disabled: boolean
       <Field
         label={COACH_COPY.keyLabel}
         id={`${uid}-key`}
-        hint={form.needsPassphrase ? COACH_COPY.keyFileHint : COACH_COPY.keyHint}
+        hint={
+          form.needsPassphrase
+            ? COACH_COPY.keyFileHint
+            : isAndroid()
+              ? COACH_COPY.keyHintPhone
+              : COACH_COPY.keyHint
+        }
         error={form.keyError ?? undefined}
       >
         <TextInput

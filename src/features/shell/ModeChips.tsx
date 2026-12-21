@@ -1,12 +1,13 @@
 // Top-bar mode chip, REAL MONEY chip and PRACTICE badge, and the practice frame around the
 // content area (UI_SPEC §10.1). All render nothing special until Rust has reported the mode,
 // so the top bar stays as in 0.1.2 when the mode is unknown.
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { PracticeBadge } from "../../components";
 import { cx } from "../../components/cx";
 import { MODE_ANCHOR } from "../settings/ModeCard";
 import { useGuidedPractice, useModeStore } from "./modeStore";
+import { useScrollReset } from "./useScrollReset";
 
 export const MODE_LABEL = { guided: "Guided", pro: "Pro" } as const;
 export const REAL_MONEY_CHIP = "REAL MONEY";
@@ -55,8 +56,11 @@ export function PracticeChip() {
  */
 export function ContentFrame({ children }: { children: ReactNode }) {
   const practice = useGuidedPractice();
+  const ref = useRef<HTMLElement>(null);
+  useScrollReset(ref);
   return (
     <main
+      ref={ref}
       data-practice-frame={practice ? "" : undefined}
       className={cx(
         "relative min-h-0 flex-1 overflow-auto p-3 md:p-6",

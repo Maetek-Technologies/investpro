@@ -303,6 +303,21 @@ phone version of tray mode.
   "Android signing check" run (no release touched) built and signed the prod APK (21 MB,
   APK Signature Scheme v2, certificate O=Maetek Technologies, SHA-256 `d03e5dd7…32f79f`).
   Not yet run: the upload into a real draft (next version bump). Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+- A5-06: done. The coach on the phone against the mock: Journal's "Set up the coach" →
+  consent at 360 px (the key box above the keyboard) → on; the dock full screen from More,
+  a question and its answer, feedback, "Set an alert" with a suggested alert, a lesson's
+  "Ask the coach" (opens at the box, asks nothing), Settings → Coach (Replace key, Models).
+  Phone wording: the key hint "stored on this phone, encrypted with a key that Android
+  keeps", feedback "Saved on this phone only.", "Your alerts" the background-watching line
+  instead of tray mode, and the native Pro dialog "…with one tap." (checked, then "Stay in
+  Guided"). Fixed for the phone: with the keyboard up the dock's conversation had one
+  clipped line (chips and the lines under the box now hide while typing); thumbs,
+  suggestion chips and the Models toggle are 48 px; Models is one column (names were cut).
+  Fixed everywhere: a new page opened at the old page's scroll position (a lesson from the
+  bottom of the list started past its title); it now starts at the top and Back returns to
+  where you were. Not checked: a Monthly review (needs trades in a finished month) and
+  "From the lesson" under an answer (the fake coach cites no lesson). Left alone: Rust's
+  rare key-store errors still say "system keychain".
 - A5-05: done. Journal at 360 px: the All/Practice/Real filter, "Add a note" (the box
   stays above the keyboard; the note saved), a trade entry opened with its checks,
   figures and "What happened next?". Learn: the lesson list, a lesson, its quiz (a wrong

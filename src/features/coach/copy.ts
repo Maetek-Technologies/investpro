@@ -36,6 +36,7 @@ export const COACH_COPY = {
   sources: "Sources",
   answeredBy: (model: string) => `Answered by ${model}`,
   feedbackHint: "Saved on this computer only.",
+  feedbackHintPhone: "Saved on this phone only.",
   explain: (term: string) => `What does "${term}" mean?`,
 
   unavailable: "Coach unavailable. Try again in a moment.",
@@ -65,6 +66,8 @@ export const COACH_COPY = {
   keyLabel: "Anthropic API key",
   keyHint:
     "Create one at console.anthropic.com, for a single workspace. It's stored in your system keychain and never shown again.",
+  keyHintPhone:
+    "Create one at console.anthropic.com, for a single workspace. It's stored on this phone, encrypted with a key that Android keeps, and never shown again.",
   keyFileHint:
     "Create one at console.anthropic.com, for a single workspace. It's stored in an encrypted file on this computer and never shown again.",
   keyEmpty: "Paste your Anthropic API key.",

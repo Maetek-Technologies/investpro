@@ -12,6 +12,7 @@ import {
   Skeleton,
   type DataTableColumn,
 } from "../../components";
+import { cx } from "../../components/cx";
 import { useAlertWatch } from "../../lib/alertWatch";
 import { openNotificationSettings } from "../../lib/ipc";
 import { isAndroid } from "../../lib/isAndroid";
@@ -36,6 +37,22 @@ export const WATCH_TEXT: Record<AlertWatchState, string> = {
   no_notifications:
     "Price alerts are not being watched in the background: notifications are off for InvestPro, so an alert couldn't reach you.",
 };
+
+/**
+ * When saved alerts are checked: the tray-mode note on the desktop, where background
+ * watching stands on Android (A3). Also under "Your alerts" in the coach dock (A5-06).
+ */
+export function AlertRunsNote({ size }: { size: "text-[12px]" | "text-[13px]" }) {
+  const watch = useAlertWatch();
+  if (!isAndroid()) return <p className={cx(size, "text-muted")}>{RUNS_WHILE_OPEN_TEXT}</p>;
+  const state: AlertWatchState = watch.data?.state ?? "off";
+  const warn = state === "stopped" || state === "no_notifications";
+  return (
+    <p className={cx(size, warn ? "text-live" : "text-muted")} data-testid="alert-watch">
+      {WATCH_TEXT[state]}
+    </p>
+  );
+}
 
 /** Android (A3-02): notifications refused or turned off for InvestPro. */
 export const NOTIFICATIONS_OFF_TEXT =
@@ -158,20 +175,7 @@ export function AlertsPage() {
         </h1>
         {alerts.isSuccess && alerts.data.length > 0 && newButton}
       </div>
-      {android ? (
-        <p
-          className={
-            watchState === "stopped" || watchState === "no_notifications"
-              ? "text-[13px] text-live"
-              : "text-[13px] text-muted"
-          }
-          data-testid="alert-watch"
-        >
-          {WATCH_TEXT[watchState]}
-        </p>
-      ) : (
-        <p className="text-[13px] text-muted">{RUNS_WHILE_OPEN_TEXT}</p>
-      )}
+      <AlertRunsNote size="text-[13px]" />
       {android && notificationsOff && (
         <div className="flex flex-col items-start gap-2" data-testid="notifications-off">
           <p className="text-[13px] text-text">{NOTIFICATIONS_OFF_TEXT}</p>

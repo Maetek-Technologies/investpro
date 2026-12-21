@@ -8,7 +8,7 @@ import { toAppError, type AlertRule } from "../../lib/types";
 import { AlertActionError, AlertButtons, AlertStatusBadge, useAlertActions } from "./AlertControls";
 import { useModeStore } from "../shell/modeStore";
 import { conditionText, isPnlKind, PNL_REAL_ACCOUNT, repeatText, subjectText } from "./alertFormat";
-import { NO_ALERTS_TEXT, RUNS_WHILE_OPEN_TEXT } from "./AlertsPage";
+import { AlertRunsNote, NO_ALERTS_TEXT } from "./AlertsPage";
 import { useAlertHighlights, useAlerts } from "./queries";
 
 export const YOUR_ALERTS = "Your alerts";
@@ -83,7 +83,7 @@ export function YourAlerts({ onDeleted }: { onDeleted: (rule: AlertRule) => void
           ))}
         </ul>
       )}
-      <p className="text-[12px] text-muted">{RUNS_WHILE_OPEN_TEXT}</p>
+      <AlertRunsNote size="text-[12px]" />
     </section>
   );
 }

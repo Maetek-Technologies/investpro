@@ -95,6 +95,18 @@ pub const PRO_MESSAGE_START: &str = "Pro mode shows every order type and turns o
 /// After the account sentence.
 pub const PRO_MESSAGE_END: &str =
     "Live trading will be turned off. You can go back to Guided mode with one click.";
+/// After the account sentence on the phone (ANDROID_PLAN A5-06): a tap, not a click.
+pub const PRO_MESSAGE_END_PHONE: &str =
+    "Live trading will be turned off. You can go back to Guided mode with one tap.";
+
+/// The dialog's last sentence for this platform.
+fn pro_message_end(phone: bool) -> &'static str {
+    if phone {
+        PRO_MESSAGE_END_PHONE
+    } else {
+        PRO_MESSAGE_END
+    }
+}
 pub const PRO_SAFE_LABEL: &str = "Stay in Guided";
 pub const PRO_CONFIRM_LABEL: &str = "Turn on Pro mode";
 
@@ -244,8 +256,9 @@ pub fn pro_dialog_copy(account: SelectedAccount) -> DialogCopy {
     DialogCopy {
         title: PRO_TITLE.to_string(),
         message: format!(
-            "{PRO_MESSAGE_START} Pro mode uses real money in account {}. {PRO_MESSAGE_END}",
-            account_label(account)
+            "{PRO_MESSAGE_START} Pro mode uses real money in account {}. {}",
+            account_label(account),
+            pro_message_end(cfg!(target_os = "android"))
         ),
         safe_label: PRO_SAFE_LABEL.to_string(),
         confirm_label: PRO_CONFIRM_LABEL.to_string(),
@@ -1019,6 +1032,16 @@ mod tests {
             .expect("submit");
         assert!(res.passed);
         assert!(h.mode.state().await.expect("state").can_turn_on_pro);
+    }
+
+    #[test]
+    fn pro_dialog_says_tap_on_the_phone_and_click_on_the_desktop() {
+        assert!(pro_message_end(true).ends_with("Guided mode with one tap."));
+        assert!(pro_message_end(false).ends_with("Guided mode with one click."));
+        assert_eq!(
+            pro_message_end(true).replace("one tap", "one click"),
+            pro_message_end(false)
+        );
     }
 
     #[tokio::test]

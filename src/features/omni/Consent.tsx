@@ -72,7 +72,7 @@ export function ConsentScreen() {
           {agreements.data.map((a) => (
             <li key={a.agreement_id} className="rounded-md border border-line bg-s1 p-3">
               <details>
-                <summary className="cursor-pointer text-[14px] font-medium text-accent-text underline-offset-2 hover:underline">
+                <summary className="cursor-pointer max-md:-my-3.5 max-md:py-3.5 text-[14px] font-medium text-accent-text underline-offset-2 hover:underline">
                   {a.title}
                   <span className="ml-2 text-[12px] font-normal text-muted">
                     Version {a.version}
