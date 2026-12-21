@@ -286,7 +286,8 @@ paths redirect to `/portfolio`.
   notification (channel "Watching price alerts"): title "Watching your price alerts", text
   "InvestPro checks prices for your alerts while it's in the background. Live trading is off
   until you're back.", action **Stop** (turns the setting off); tapping it opens the app. Off
-  screen only the alert instruments' quotes and the market clock are polled. Removing the
+  screen only the alert instruments' quotes (every 15 s while the market is open, 60 s while
+  closed) and the market clock are polled. Removing the
   app from the recent apps ends it and the service with it. The Alerts page line replaces
   the desktop tray-mode note, by `get_alert_watch` state: off "Alerts are checked only while
   InvestPro is open. To get price alerts while it's in the background, turn on “Watch price

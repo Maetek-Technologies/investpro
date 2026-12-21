@@ -87,16 +87,14 @@ impl Intervals {
 pub type PollFuture = Pin<Box<dyn Future<Output = Result<(), AppError>> + Send>>;
 pub type PollFn = Arc<dyn Fn() -> PollFuture + Send + Sync>;
 
-/// Optional per-poller cadence override, read before every sleep. `Some(d)` replaces the
-/// open/closed [`Intervals`] with `d` (backoff still applies); `None` keeps them. The
-/// orders poller uses it to run every 2 s while open orders exist (PLAN.md §11).
-pub type CadenceFn = Arc<dyn Fn() -> Option<Duration> + Send + Sync>;
+/// Optional per-poller cadence override, read before every sleep. `Some(i)` replaces the
+/// registered open/closed [`Intervals`] (backoff still applies); `None` keeps them. The
+/// orders poller uses it to run every 2 s while open orders exist (PLAN.md §11); the quote
+/// poller to slow down while Android watches alerts in the background.
+pub type CadenceFn = Arc<dyn Fn() -> Option<Intervals> + Send + Sync>;
 
 fn effective_intervals(intervals: Intervals, cadence: Option<&CadenceFn>) -> Intervals {
-    cadence
-        .and_then(|c| c())
-        .map(Intervals::fixed)
-        .unwrap_or(intervals)
+    cadence.and_then(|c| c()).unwrap_or(intervals)
 }
 
 /// Computes the sleep duration after a run: `base × 2^consecutive_errors`, capped at

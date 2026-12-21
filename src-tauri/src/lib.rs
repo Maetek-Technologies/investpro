@@ -328,6 +328,8 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     );
 
     let quotes = Arc::new(pollers::quotes::QuoteSubscriptions::new());
+    // Android: alert quotes every 15 s (not 3 s) while off screen, to save battery.
+    quotes.set_slow_in_background(cfg!(target_os = "android"));
 
     // Practice engine (N2-02): reads ClearStreet only through the read-only view (N-9).
     // Its hooks (events, the `"paper"` quote owner, plan health) are installed below.

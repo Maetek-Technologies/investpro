@@ -269,6 +269,10 @@ phone version of tray mode.
   alert asked once, a second save didn't. Tauri's permission check reports "never asked"
   after a revoke, so the plugin reads `areNotificationsEnabled()` and keeps its own "asked"
   flag.
+- Background quote rate (user decision 2026-12-20): off screen with watching on, alert
+  quotes are polled every 15 s while the market is open (60 s closed), not every 3 s. On the
+  emulator a logging proxy showed one AAPL snapshot every 15 s off screen, then a full poll
+  at once on return and every 3 s after.
 - Next: A4 (release).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).

@@ -17,7 +17,8 @@ use crate::pollers::{CadenceFn, Intervals, PollFn, PollerHub, PollerKind};
 /// Registers the Omni poller on `hub`.
 pub fn register_omni_poller(hub: &PollerHub, api: Arc<dyn ClearStreetApi>, omni: Arc<OmniPoller>) {
     let cadence_omni = omni.clone();
-    let cadence: CadenceFn = Arc::new(move || Some(cadence_omni.cadence(Instant::now())));
+    let cadence: CadenceFn =
+        Arc::new(move || Some(Intervals::fixed(cadence_omni.cadence(Instant::now()))));
     let run_once: PollFn = Arc::new(move || {
         let api = api.clone();
         let omni = omni.clone();

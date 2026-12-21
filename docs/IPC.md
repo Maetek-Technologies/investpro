@@ -609,7 +609,8 @@ type AlertRuleInput = {       // no id → create; id → edit (keeps createdAt,
 `trayMode` means "Watch price alerts in the background": while it is on, a foreground service
 (`AlertService.kt`, permanent notification with **Stop**) keeps the app running. `starting`:
 asked, not yet confirmed; `watching`: the service runs (only then do pollers run off screen,
-and then only the clock and the alert quotes); `stopped`: the setting is on but Android stopped
+and then only the clock and the alert quotes, every 15 s while the market is open and
+60 s while it is closed); `stopped`: the setting is on but Android stopped
 the service or refused to start it (the app tries again when it is next on screen); `off`: the
 setting is off. **Stop** in the notification saves `trayMode: false`. Always `off` on desktop.
 The service is reached from Rust only (`alert_watch.rs`, an app plugin with no commands); no

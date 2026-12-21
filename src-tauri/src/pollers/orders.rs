@@ -336,7 +336,7 @@ pub fn register_orders_poller(
         Box::pin(async move { poll_once(api.as_ref(), &selected, &unknown, &cadence, &emit).await })
     });
     let read_cadence = cadence.clone();
-    let cadence_fn: CadenceFn = Arc::new(move || Some(read_cadence.interval()));
+    let cadence_fn: CadenceFn = Arc::new(move || Some(Intervals::fixed(read_cadence.interval())));
     hub.register_with_cadence(
         PollerKind::Orders,
         ORDERS_INTERVALS,
