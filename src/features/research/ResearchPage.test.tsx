@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import * as ipc from "../../lib/ipc";
 import { createQueryClient } from "../../lib/queryClient";
 import type { Research, ResearchKind } from "../../lib/types";
@@ -324,5 +324,63 @@ describe("ResearchPage", () => {
     await user.keyboard("{End}");
     expect(screen.getByRole("tab", { name: "News" })).toHaveFocus();
     expect(screen.getByTestId("location")).toHaveTextContent("?tab=news");
+  });
+});
+
+describe("ResearchPage on a phone", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    getInstrument.mockReset().mockResolvedValue(instrument());
+    getResearch.mockReset();
+    getNews.mockReset().mockResolvedValue({ items: [news()] });
+    answer();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("picks the section from a dropdown instead of a row of tabs", async () => {
+    renderAt(`/research/${AAPL_ID}`);
+    const section = await screen.findByRole("combobox", { name: "Section" });
+    expect(screen.queryByRole("tablist")).not.toBeInTheDocument();
+    expect(
+      within(section)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual([
+      "Fundamentals",
+      "Income statement",
+      "Balance sheet",
+      "Cash flow",
+      "Analysts",
+      "Transcripts",
+      "Events",
+      "News",
+    ]);
+    expect(section).toHaveValue("fundamentals");
+    expect(await screen.findByRole("region", { name: "Fundamentals" })).toHaveTextContent("$2.80T");
+    await userEvent.setup().selectOptions(section, "Analysts");
+    expect(screen.getByTestId("location")).toHaveTextContent(`/research/${AAPL_ID}?tab=analysts`);
+    expect(screen.getByRole("region", { name: "Analysts" })).toBeInTheDocument();
+  });
+
+  it("shows statement lines as cards with the filing dates written out", async () => {
+    renderAt(`/research/${AAPL_ID}?tab=income`);
+    const list = await screen.findByRole("list", {
+      name: "Income statement by period, amounts in USD",
+    });
+    const revenue = within(list).getAllByRole("listitem")[0];
+    expect(revenue).toHaveTextContent("Revenue");
+    expect(revenue).toHaveTextContent("Q1 2025");
+    expect(revenue).toHaveTextContent("$94.93B");
+    // No tooltip on a phone: the dates are a line of text, and no header row of
+    // period labels is drawn above the cards.
+    expect(
+      screen.getByText("Filed: Q1 2025 on 2025-05-01, Q4 2024 on 2025-01-31"),
+    ).toBeInTheDocument();
+    expect(screen.queryByTitle(/^Filed /)).not.toBeInTheDocument();
+    expect(list.previousElementSibling).toBeNull();
   });
 });

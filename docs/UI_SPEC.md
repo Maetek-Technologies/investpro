@@ -274,6 +274,12 @@ paths redirect to `/portfolio`.
   Last, IV, Delta, OI, Contract (exact OSI; "Instruction…" on held long contracts); rows
   48 px. "IV: ClearStreet does not provide implied volatility yet." is written under the
   control. The option instruction dialog's radio rows are 48 px.
+- **Research** (A2-08): a "Section" dropdown (the native picker) replaces the eight tabs,
+  which would wrap onto three lines; the choice still goes in `?tab=`. The instrument
+  page's three tabs stay tabs. Statements are cards, one per line item, with each
+  period's value as a label + value pair. The header tooltips are written out under the
+  note instead: "Filed: Q1 2025 on 2025-05-01, Q4 2024 on 2025-01-31". The other
+  sections fit 360 px as they are.
 - **Tiles** (`components/Tile.tsx`, A2-02) are rows, one per line: label and sub-line on
   the left, the value on the right at 18 px on one line. Portfolio's 1D / 1W / 1M / YTD
   control sits right above the history chart instead of in the page header.
@@ -634,7 +640,7 @@ Not drawn on the canvas; build them from the same components:
     newest period first · from company filings", then a DataTable (caption "{Statement}
     by period, amounts in {currency}"): first column LINE ITEM, then one numeric
     (right-aligned, mono) column per period, header "Q1 2025" / "FY 2025" / "TTM 2025"
-    (tooltip "Filed {date}"). Rows in statement order (labels in `statements.ts`), totals
+    (tooltip "Filed {date}"; on a phone, a "Filed: …" line, §4.1). Rows in statement order (labels in `statements.ts`), totals
     and subtotals semibold; rows with no value in any loaded period are hidden; line
     items the app doesn't know are added at the end with a humanised label. Values:
     USD money compact from a million ("$94.93B", "−$2.60B"), below as `fmtMoney`; EPS as

@@ -247,6 +247,10 @@ phone version of tray mode.
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- A2-08: done. Research: a "Section" dropdown replaces the tab row on the phone; every
+  section checked at 360 px on the emulator (nothing scrolls sideways, tap targets
+  48 px). Statements no longer draw a stray row of period labels
+  above the cards, and the filing dates (a desktop tooltip) are written out.
 - A2-07: done. Option chain as calls or puts with the strike fixed (it scrolls sideways),
   the Options page, and an instruction end to end against the mock (radio rows now 48 px;
   the native confirm keeps the OSI spaces). Checked on the emulator at 360 px.

@@ -128,7 +128,13 @@ function ResearchTabs({ inst }: { inst: Instrument }) {
         </Link>
       </header>
       <Card>
-        <Tabs tabs={RESEARCH_TABS} value={tab} onChange={select} ariaLabel="Research">
+        <Tabs
+          tabs={RESEARCH_TABS}
+          value={tab}
+          onChange={select}
+          ariaLabel="Research"
+          phoneSelect="Section"
+        >
           {panel}
         </Tabs>
       </Card>
