@@ -243,11 +243,16 @@ paths redirect to `/portfolio`.
 - **Sheets** (`components/Sheet.tsx`): modal; closed by the button, Esc, a tap outside,
   Android Back or going to another page. Focus goes back to the button that opened them.
 - **Back** (`lib/backButton.ts`): closes the open sheet or modal (the option instruction
-  dialog not while it is sending; the safety tour is skipped) or the Replace order card
-  (back to the ticket, like Close; not while a replace is being sent), else goes back a
+  dialog not while it is sending; the safety tour is skipped), the Replace order card
+  (back to the ticket, like Close; not while a replace is being sent) or the Omni or coach
+  dock (A2-09), else goes back a
   page, else leaves the app. If the keyboard is up, Android hides it first.
-- The Omni or coach dock covers the content area but not the two bars. Choosing a page
-  closes it.
+- The Omni or coach dock covers the content area but not the two bars (it reaches the
+  bottom while the keyboard is up, so the composer sits on the keyboard). Choosing a page
+  or Back closes it, and so does an Omni card that opens a page ("Open in order ticket",
+  "Open in replace", "Open screener"), except when orders were left out ("Not added: …")
+  or the batch is full, so that can be read first. The screener chip's tooltip is written
+  out under it.
 - Touch targets are at least 48 × 48 px (`TAP_TARGET` for links and small buttons). Price
   and quantity fields open the decimal keypad (`inputmode`) and still hold strings.
 - No hover: a disabled control whose reason is a tooltip on desktop shows it as a line
@@ -258,6 +263,8 @@ paths redirect to `/portfolio`.
 - **Keyboard** (`lib/useKeyboardOpen.ts`, A2-03): while it is up (a text field has focus
   and the view is under 80% of its tallest at this width) the bottom bar is hidden, so the
   form keeps the room. The top bar stays: live trading and Cancel all are always visible.
+  A field losing focus counts only after 400 ms (or at once when the view grows back), so
+  tapping a button above the keyboard isn't moved out from under the finger (A2-09).
 - **Markets** (A2-05): the economic calendar is a list of day headings and one card per
   event (time, name, impact; then Actual / Estimate / Previous), with no inner scroll box.
   The instrument page's actions are two a row (Buy | Sell), the watchlist picker a row of

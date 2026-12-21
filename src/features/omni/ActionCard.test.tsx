@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { openOrdersKey } from "../../lib/events";
 import * as ipc from "../../lib/ipc";
 import { createQueryClient } from "../../lib/queryClient";
-import type { StructuredActionPart } from "../../lib/types";
+import type { StructuredActionPart, ValidationResult } from "../../lib/types";
 import { BatchPreview, FROM_OMNI } from "../orders/BatchPreview";
 import { useTicketStore } from "../orders/useTicketStore";
 import { useSessionStore } from "../shell/sessionStore";
@@ -673,5 +673,86 @@ describe("chips", () => {
     expect(screen.getByText(/Portfolio analysis requires/)).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Review and enable…" }));
     expect(useOmniStore.getState()).toMatchObject({ open: true, view: "consent" });
+  });
+});
+
+describe("on a phone (A2-09)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    useOmniStore.getState().setOpen(true);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const blockedShort: ValidationResult = {
+    ok: true,
+    fieldErrors: {},
+    planned: [],
+    short: {
+      heldLong: "0",
+      openSellQty: "0",
+      shortQty: "10",
+      closeQty: "0",
+      allowed: false,
+      blockReason: "hard_to_borrow",
+      shortableAttribute: "HARD_TO_BORROW",
+      rule201: false,
+    },
+  };
+
+  it("'Open in order ticket' closes the dock, which would cover the Orders page", async () => {
+    const user = userEvent.setup();
+    const d = draft();
+    vi.mocked(ipc.omniActionToDrafts).mockResolvedValue([d]);
+    vi.mocked(ipc.validateOrder).mockResolvedValue(okValidation(d));
+    renderWithProviders(<ActionCard part={NEW_PART} responseId="r-1" final />);
+    const open = screen.getByRole("button", { name: "Open in order ticket" });
+    await waitFor(() => expect(open).toBeEnabled());
+    await user.click(open);
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/orders"));
+    expect(useOmniStore.getState().open).toBe(false);
+    expectNothingSent();
+  });
+
+  it("stays open when some orders weren't added, so the reasons can be read", async () => {
+    const user = userEvent.setup();
+    const ok = draft();
+    const gme = draft({ draftId: "d-2", symbol: "GME", side: "SELL", quantity: "10" });
+    vi.mocked(ipc.omniActionToDrafts).mockResolvedValue([ok, gme]);
+    vi.mocked(ipc.validateOrder).mockImplementation((d) =>
+      Promise.resolve(d.symbol === "GME" ? blockedShort : okValidation(ok)),
+    );
+    renderWithProviders(<ActionCard part={NEW_PART} responseId="r-1" final />);
+    const open = screen.getByRole("button", { name: "Open in order ticket" });
+    await waitFor(() => expect(open).toBeEnabled());
+    await user.click(open);
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/orders"));
+    expect(screen.getByText(/Not added:/)).toBeInTheDocument();
+    expect(useOmniStore.getState().open).toBe(true);
+    expectNothingSent();
+  });
+
+  it("'Open screener' closes the dock and writes out its hint", async () => {
+    const user = userEvent.setup();
+    const action = {
+      filters: [
+        { left: { name: "sector" }, op: { name: "EQUAL" }, right: [{ value: "Technology" }] },
+      ],
+    };
+    renderWithProviders(
+      <ActionCard
+        part={{ action_id: "a-5", clicked: false, action: { open_screener: action } }}
+        responseId="r-1"
+        final
+      />,
+    );
+    expect(screen.getByText(SCREENER_HINT)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Open screener" }));
+    expect(screen.getByTestId("location")).toHaveTextContent("/screeners");
+    expect(useOmniStore.getState().open).toBe(false);
+    expectNothingSent();
   });
 });

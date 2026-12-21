@@ -1,6 +1,7 @@
 import { act, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { settledForTests } from "../../lib/backButton";
 import * as ipc from "../../lib/ipc";
 import type { OmniResponseEvent } from "../../lib/types";
 import { useSessionStore } from "../shell/sessionStore";
@@ -23,6 +24,16 @@ vi.mock("@tauri-apps/api/event", () => ({
     return Promise.resolve(() => listeners.delete(event));
   }),
 }));
+
+// Android Back (A2-09): the test presses it through the registered handler.
+const back = vi.hoisted(() => ({ android: false, pressed: null as (() => void) | null }));
+vi.mock("@tauri-apps/api/app", () => ({
+  onBackButtonPress: (handler: () => void) => {
+    back.pressed = handler;
+    return Promise.resolve({ unregister: () => Promise.resolve() });
+  },
+}));
+vi.mock("../../lib/isAndroid", () => ({ isAndroid: () => back.android }));
 
 vi.mock("../../lib/ipc", () => ({
   getSettings: vi.fn(),
@@ -633,5 +644,34 @@ describe("dock", () => {
     for (const b of screen.getAllByRole("button")) {
       expect(b).toHaveAccessibleName();
     }
+  });
+});
+
+describe("dock on a phone (A2-09)", () => {
+  beforeEach(() => {
+    vi.mocked(ipc.omniEntitlementStatus).mockResolvedValue({ enabled: true });
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    back.android = true;
+    back.pressed = null;
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    back.android = false;
+  });
+
+  it("covers the page between the two bars, with no resize handle, and Back closes it", async () => {
+    renderWithProviders(<Harness />);
+    await screen.findByRole("textbox", { name: "Message Omni" });
+    const dock = screen.getByTestId("omni-dock");
+    expect(dock.className).toContain("fixed");
+    expect(dock.className).toContain("bottom-[57px]");
+    expect(screen.queryByRole("separator")).not.toBeInTheDocument();
+    await settledForTests();
+    act(() => back.pressed?.());
+    expect(useOmniStore.getState().open).toBe(false);
   });
 });

@@ -7,6 +7,14 @@ import { useEffect, useState } from "react";
 /** Below this share of the tallest height seen, the keyboard is taken to be up. */
 export const KEYBOARD_RATIO = 0.8;
 
+/**
+ * How long a lost focus waits before it counts (A2-09). Tapping a button above the
+ * keyboard moves focus off the field before the tap's mouseup and click; reacting at once
+ * moves the layout (the bottom bar comes back) and the click lands on whatever is under
+ * the finger now. The resize when the keyboard really goes still counts at once.
+ */
+export const BLUR_DELAY_MS = 400;
+
 const NOT_TYPED = new Set([
   "button",
   "checkbox",
@@ -42,13 +50,22 @@ export function useKeyboardOpen(enabled: boolean): boolean {
       tallest = Math.max(tallest, window.innerHeight);
       setOpen(isTextField(document.activeElement) && window.innerHeight < tallest * KEYBOARD_RATIO);
     };
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const later = () => {
+      clearTimeout(timer);
+      timer = setTimeout(check, BLUR_DELAY_MS);
+    };
+    // Focus landing on a text field counts at once; on anything else (the tapped button),
+    // like focus leaving, only after the delay.
+    const focused = () => (isTextField(document.activeElement) ? check() : later());
     window.addEventListener("resize", check);
-    document.addEventListener("focusin", check);
-    document.addEventListener("focusout", check);
+    document.addEventListener("focusin", focused);
+    document.addEventListener("focusout", later);
     return () => {
+      clearTimeout(timer);
       window.removeEventListener("resize", check);
-      document.removeEventListener("focusin", check);
-      document.removeEventListener("focusout", check);
+      document.removeEventListener("focusin", focused);
+      document.removeEventListener("focusout", later);
     };
   }, [enabled]);
 

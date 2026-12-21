@@ -1,6 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
-import { isTextField, useKeyboardOpen } from "./useKeyboardOpen";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { BLUR_DELAY_MS, isTextField, useKeyboardOpen } from "./useKeyboardOpen";
 
 function Probe({ enabled = true }: { enabled?: boolean }) {
   const open = useKeyboardOpen(enabled);
@@ -9,6 +9,7 @@ function Probe({ enabled = true }: { enabled?: boolean }) {
       <p data-testid="state">{open ? "up" : "down"}</p>
       <input aria-label="Price" inputMode="decimal" />
       <input aria-label="Extended hours" type="checkbox" />
+      <button type="button">Send</button>
     </div>
   );
 }
@@ -34,9 +35,29 @@ describe("useKeyboardOpen", () => {
     expect(state()).toBe("up");
     size(360, 755); // Back hides the keyboard; focus stays
     expect(state()).toBe("down");
-    size(360, 453);
-    act(() => screen.getByLabelText("Price").blur());
-    expect(state()).toBe("down");
+  });
+
+  it("waits a moment before a lost focus counts, so a tap above the keyboard isn't moved", () => {
+    vi.useFakeTimers();
+    try {
+      size(360, 755);
+      render(<Probe />);
+      act(() => screen.getByLabelText("Price").focus());
+      size(360, 453);
+      expect(state()).toBe("up");
+      // Tapping Send: focus moves to the button before the click arrives.
+      act(() => screen.getByRole("button", { name: "Send" }).focus());
+      expect(state()).toBe("up");
+      act(() => vi.advanceTimersByTime(BLUR_DELAY_MS));
+      expect(state()).toBe("down");
+      // The keyboard going away still counts at once.
+      act(() => screen.getByLabelText("Price").focus());
+      expect(state()).toBe("up");
+      size(360, 755);
+      expect(state()).toBe("down");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("a shorter view with nothing being typed (split screen) is not the keyboard", () => {

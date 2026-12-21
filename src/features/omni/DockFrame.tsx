@@ -4,9 +4,12 @@
 
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { IconButton } from "../../components";
+import { cx } from "../../components/cx";
 import { CloseIcon } from "../../components/icons";
+import { useBackButton } from "../../lib/backButton";
 import { useSettings, useUpdateSettings } from "../../lib/settings";
 import { useIsPhone } from "../../lib/useIsPhone";
+import { useKeyboardOpen } from "../../lib/useKeyboardOpen";
 import { useOmniStore } from "./omniStore";
 
 export const DOCK_MIN = 380;
@@ -38,6 +41,10 @@ export function DockFrame({ id, title, closeLabel, resizeLabel, children }: Dock
   const [dragWidth, setDragWidth] = useState<number | null>(null);
   const drag = useRef<{ x: number; w: number } | null>(null);
   const width = dragWidth ?? saved;
+  // Android Back closes the dock (A2-09), like a sheet.
+  useBackButton(phone, () => setOpen(false));
+  // The bottom bar hides while the keyboard is up (A2-03), so the dock reaches down to it.
+  const keyboardOpen = useKeyboardOpen(phone);
 
   function persist(px: number) {
     const w = clampDockWidth(px);
@@ -86,7 +93,10 @@ export function DockFrame({ id, title, closeLabel, resizeLabel, children }: Dock
         phone
           ? // Over the page, between the top bar (64 px) and the bottom bar (57 px), so the
             // live-trading switch and Cancel all stay in reach.
-            "fixed inset-x-0 top-16 bottom-[57px] z-30 flex flex-col bg-bg-side"
+            cx(
+              "fixed inset-x-0 top-16 z-30 flex flex-col bg-bg-side",
+              keyboardOpen ? "bottom-0" : "bottom-[57px]",
+            )
           : "relative flex h-full shrink-0 flex-col border-l border-line bg-bg-side"
       }
       style={phone ? undefined : { width }}

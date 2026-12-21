@@ -247,6 +247,11 @@ phone version of tray mode.
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its
+  order card at 360 px. Back now closes the dock; with the keyboard up the composer sits
+  on it. Fixed a lost tap: Send above the keyboard moved before its click landed (the
+  keyboard check reacted to the field losing focus at once; it now waits 400 ms). A card
+  that opens a page (ticket, replace, screener) closes the dock, which would cover it.
 - A2-08: done. Research: a "Section" dropdown replaces the tab row on the phone; every
   section checked at 360 px on the emulator (nothing scrolls sideways, tap targets
   48 px). Statements no longer draw a stray row of period labels
