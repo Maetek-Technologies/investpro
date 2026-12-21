@@ -104,6 +104,13 @@ and hold it; it is never committed (`*.jks` and `keystore.properties` are gitign
 While any of the three secrets is missing, the workflow's Android job fails at its first
 step; the desktop builds are already in the draft, and only the APK is missing.
 
+5. Check the secrets without making a release: Actions → Release → Run workflow, tick
+   "Android signing check only" (or
+   `gh workflow run release.yml --ref <branch> -f android_signing_check=true`). Only the
+   Android job runs: it builds and signs the APK, and `apksigner` prints the certificate.
+   It uploads nothing and creates or changes no release. Compare the printed SHA-256 with
+   `keytool -list -v -keystore ~/investpro-release.jks -alias investpro`.
+
 ## Each release
 
 1. Bump the version in **all three** files to the same value (the workflow checks):

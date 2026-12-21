@@ -306,7 +306,7 @@ phone version of tray mode.
   the phone), with **Open release page** (opens the newest release; nothing installs,
   `install_update` refuses). Checked: unit tests (version order, `latest.json` reading,
   same URL as the desktop updater), an opt-in test that read the real published
-  `latest.json` (0.2.2), and on the emulator (mock build, with a hand-sent
+  `latest.json`, and on the emulator (mock build, with a hand-sent
   `update-available` for 0.2.4): the More dot, the sheet row, the row going to Settings →
   Updates, and Open release page opening Chrome. The Android prod build compiles. Not
   checked on the emulator: a real check against GitHub (mock builds never check; a prod

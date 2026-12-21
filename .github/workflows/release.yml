@@ -17,6 +17,11 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
+    inputs:
+      android_signing_check:
+        description: "Android signing check only: build and sign the APK, check the signature, upload nothing and touch no release"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -67,6 +72,8 @@ jobs:
   build:
     name: Build ${{ matrix.name }}
     needs: check-version
+    # Skipped for the Android signing check (it must not create or change a release).
+    if: ${{ !inputs.android_signing_check }}
     permissions:
       contents: write
     runs-on: ${{ matrix.platform }}
@@ -135,8 +142,11 @@ jobs:
     # created. Needs repo secrets ANDROID_KEY_BASE64 (the release keystore, base64),
     # ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (docs/RELEASING.md § Android). The keystore
     # only exists on the runner for this job and is deleted at the end.
+    # With android_signing_check (manual run) the desktop jobs are skipped and nothing is
+    # uploaded: the run only proves the secrets sign a release APK.
     name: Build Android (arm64)
     needs: [check-version, build]
+    if: ${{ !cancelled() && needs.check-version.result == 'success' && (inputs.android_signing_check || needs.build.result == 'success') }}
     permissions:
       contents: write
     runs-on: ubuntu-24.04
@@ -231,6 +241,7 @@ jobs:
           ls -lh dist
 
       - name: Add to the draft release
+        if: ${{ !inputs.android_signing_check }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
