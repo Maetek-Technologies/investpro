@@ -10,6 +10,7 @@ import type {
   PaperFill,
   AccountBalances,
   AlertFiredEvent,
+  AlertWatch,
   AppErrorKind,
   CoachResponseEvent,
   MarketDataSnapshot,
@@ -116,6 +117,8 @@ export type TauriEventMap = {
    * DAY expiry or a reset (main window only).
    */
   "paper-update": PaperUpdate;
+  /** A3-01 (Android): background alert watching changed (`off` = the setting is off). */
+  "alert-watch-changed": AlertWatch;
 };
 
 export function useTauriEvent<K extends keyof TauriEventMap>(

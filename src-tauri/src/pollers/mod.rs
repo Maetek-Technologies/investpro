@@ -25,7 +25,11 @@ struct HubInner {
     /// True when the main window is hidden or minimized.
     window_hidden: bool,
     /// Mirrors `settings.tray_mode`. When true, hiding the window keeps pollers running.
+    /// On Android: true only while the alert-watch service runs (`alert_watch.rs`).
     tray_mode: bool,
+    /// Android (ANDROID_PLAN §4): while hidden, only the clock and the quote poller (which
+    /// is then alerts-only) run, even with the service on.
+    hidden_quotes_only: bool,
     /// Updated by the market clock poller (P1-02).
     market_open: bool,
 }
@@ -37,6 +41,13 @@ impl HubInner {
         }
         // TASKS.md P1-01: when hidden and tray mode off -> pause all except clock.
         if self.window_hidden && !self.tray_mode && kind != PollerKind::Clock {
+            return true;
+        }
+        // Android in the background: alert quotes only (no orders, portfolio or Omni).
+        if self.window_hidden
+            && self.hidden_quotes_only
+            && !matches!(kind, PollerKind::Clock | PollerKind::Quotes)
+        {
             return true;
         }
         false
@@ -66,6 +77,7 @@ impl PollerHub {
                 paused_all: false,
                 window_hidden: false,
                 tray_mode: false,
+                hidden_quotes_only: false,
                 market_open: false,
             }),
         }
@@ -154,6 +166,16 @@ impl PollerHub {
             return;
         }
         inner.tray_mode = enabled;
+        inner.sync_all();
+    }
+
+    /// Android: while hidden, keep only the clock and the (alerts-only) quote poller.
+    pub fn set_hidden_quotes_only(&self, on: bool) {
+        let mut inner = self.lock();
+        if inner.hidden_quotes_only == on {
+            return;
+        }
+        inner.hidden_quotes_only = on;
         inner.sync_all();
     }
 
@@ -305,6 +327,49 @@ mod tests {
         tokio::task::yield_now().await;
         assert_eq!(hub.is_paused(PollerKind::Quotes), Some(false));
         assert_eq!(quotes.load(Ordering::SeqCst), 3);
+    }
+
+    /// ANDROID_PLAN A3-01: in the background the phone polls only alert quotes (and the
+    /// market clock), never orders, the portfolio or Omni.
+    #[tokio::test(start_paused = true)]
+    async fn hidden_quotes_only_keeps_just_quotes_and_clock_in_the_background() {
+        let hub = PollerHub::new(noop_emit());
+        for kind in [
+            PollerKind::Quotes,
+            PollerKind::Clock,
+            PollerKind::Orders,
+            PollerKind::Portfolio,
+            PollerKind::Omni,
+        ] {
+            hub.register(
+                kind,
+                Intervals::fixed(Duration::from_secs(60)),
+                counter_fn(Arc::new(AtomicUsize::new(0))),
+            );
+        }
+        hub.set_hidden_quotes_only(true);
+        hub.set_tray_mode(true);
+        let running = |hub: &PollerHub| {
+            [
+                PollerKind::Quotes,
+                PollerKind::Clock,
+                PollerKind::Orders,
+                PollerKind::Portfolio,
+                PollerKind::Omni,
+            ]
+            .into_iter()
+            .filter(|&k| hub.is_paused(k) == Some(false))
+            .collect::<Vec<_>>()
+        };
+        assert_eq!(running(&hub).len(), 5, "on screen everything runs");
+        hub.set_window_hidden(true);
+        assert_eq!(running(&hub), [PollerKind::Quotes, PollerKind::Clock]);
+        assert!(hub.runs_hidden());
+        // Service stopped: only the clock.
+        hub.set_tray_mode(false);
+        assert_eq!(running(&hub), [PollerKind::Clock]);
+        hub.set_window_hidden(false);
+        assert_eq!(running(&hub).len(), 5, "back on screen");
     }
 
     #[tokio::test(start_paused = true)]

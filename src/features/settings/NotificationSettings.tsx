@@ -1,5 +1,6 @@
 // Settings → Notifications (UI_SPEC §5.10): alert notifications, expiry-day reminders
-// (P6-05) and tray mode (P5-03, P5-04). Android has no tray (A3 adds a foreground service).
+// (P6-05) and tray mode (P5-03, P5-04). Android has no tray: its "Watch price alerts in the
+// background" (the same `trayMode` setting) runs a foreground service instead (A3-01).
 import { Checkbox, Skeleton } from "../../components";
 import { isAndroid } from "../../lib/isAndroid";
 import { useSettings, useUpdateSettings } from "../../lib/settings";
@@ -13,6 +14,10 @@ export const EXPIRY_HINT =
 export const TRAY_LABEL = "Keep running in the tray when the window is closed";
 export const TRAY_HINT =
   "Prices for your alerts and your positions keep updating in the background so alerts still fire. Closing the window turns live trading off. Use the tray icon to show InvestPro again or quit.";
+
+export const WATCH_LABEL = "Watch price alerts in the background";
+export const WATCH_HINT =
+  "Keeps InvestPro running while it's off screen, with a notification that stays until you stop it, so price alerts still fire. Only prices for your alerts are checked; P&L alerts and expiry reminders wait until you open the app. Closing InvestPro from your recent apps stops it. Uses more battery. Live trading turns off whenever you leave the app.";
 
 export function NotificationSettings() {
   const settings = useSettings();
@@ -51,20 +56,18 @@ export function NotificationSettings() {
           {EXPIRY_HINT}
         </p>
       </div>
-      {!android && (
-        <div className="flex flex-col gap-1">
-          <Checkbox
-            label={TRAY_LABEL}
-            checked={s.trayMode}
-            disabled={update.isPending}
-            aria-describedby="tray-mode-hint"
-            onChange={(e) => set({ trayMode: e.target.checked })}
-          />
-          <p id="tray-mode-hint" className="pl-6 text-[12px] text-muted">
-            {TRAY_HINT}
-          </p>
-        </div>
-      )}
+      <div className="flex flex-col gap-1">
+        <Checkbox
+          label={android ? WATCH_LABEL : TRAY_LABEL}
+          checked={s.trayMode}
+          disabled={update.isPending}
+          aria-describedby="tray-mode-hint"
+          onChange={(e) => set({ trayMode: e.target.checked })}
+        />
+        <p id="tray-mode-hint" className="pl-6 text-[12px] text-muted">
+          {android ? WATCH_HINT : TRAY_HINT}
+        </p>
+      </div>
       {update.isError && (
         <p role="alert" className="text-[13px] text-loss-text">
           {toAppError(update.error).message}

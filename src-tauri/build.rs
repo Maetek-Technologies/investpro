@@ -14,6 +14,7 @@ const COMMANDS: &[&str] = &[
     "get_build_info",
     "get_settings",
     "update_settings",
+    "get_alert_watch",
     "open_chart_window",
     "open_logs_folder",
     "get_poll_intervals",

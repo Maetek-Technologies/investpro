@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Watching price alerts in the background (AlertService, ANDROID_PLAN A3). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
 
     <!-- No backups or device transfer: the database holds the audit log and orders, and the
          keys are encrypted with a Keystore key that never leaves this device. -->
@@ -29,6 +32,20 @@
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|locale|smallestScreenSize|screenLayout|uiMode"
             android:name=".ChartActivity"
             android:exported="false" />
+
+        <!-- Keeps the app running off screen while "Watch price alerts in the background" is
+             on (src/alert_watch.rs). Not exported: only the app starts or stops it. Removing
+             the app from the recent apps ends the app (Tauri), so the service stops with it
+             (stopWithTask) rather than show "Watching" with nothing checking. -->
+        <service
+            android:name=".AlertService"
+            android:exported="false"
+            android:stopWithTask="true"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Checks stock prices for the user's own price alerts while the app is off screen; the broker has no push messages." />
+        </service>
 
         <provider
           android:name="androidx.core.content.FileProvider"

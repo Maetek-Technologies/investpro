@@ -1,3 +1,4 @@
+pub mod alert_watch;
 pub mod alerts;
 pub mod chart;
 pub mod checked;
@@ -83,6 +84,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // Pollers start paused until the session reaches Connected.
     let pollers = Arc::new(PollerHub::new_paused(health_emit));
     pollers.set_tray_mode(cfg!(desktop) && settings.get().tray_mode);
+    // Android: in the background only the alert quotes and the clock are polled, and only
+    // while the alert-watch service runs (`alert_watch.rs` sets tray mode then).
+    pollers.set_hidden_quotes_only(cfg!(target_os = "android"));
 
     let db = Arc::new(db::open(&app.path().app_data_dir()?.join(config::DB_FILE))?);
     // SAFETY.md §5: orders whose POST was interrupted by the app stopping are unknown;
@@ -620,6 +624,16 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         start_delay: coach::service::START_DELAY,
     });
 
+    let watch_handle = handle.clone();
+    let alert_watch = Arc::new(alert_watch::AlertWatch::new(
+        pollers.clone(),
+        Arc::new(move |status| {
+            if let Err(e) = watch_handle.emit("alert-watch-changed", status) {
+                tracing::warn!(error = %e, "couldn't emit alert-watch-changed");
+            }
+        }),
+    ));
+
     app.manage(AppState {
         session,
         api,
@@ -641,6 +655,7 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         omni,
         alerts,
         alert_pause,
+        alert_watch,
         news_links: Arc::new(research::NewsLinks::new()),
         logos: Arc::new(logos::LogoService::new(Box::new(
             logos::HttpLogoFetcher::new()?,
@@ -656,6 +671,9 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     });
     #[cfg(target_os = "android")]
     screens::attach(app.handle().clone());
+    // After the state: starts the alert-watch service if the setting is on (A3-01).
+    #[cfg(target_os = "android")]
+    alert_watch::attach(app.handle().clone());
     Ok(())
 }
 
@@ -684,6 +702,9 @@ pub fn run() {
     // biometric permission is granted to any webview.
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_biometric::init());
+    // The alert-watch foreground service (A3-01): Rust only, no commands of its own.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(alert_watch::plugin());
     builder
         // Last update `check_for_update` found (empty in mock/dev builds).
         .manage(updater::Updates::new())
@@ -749,6 +770,7 @@ pub fn run() {
             commands::app::get_build_info,
             commands::app::get_settings,
             commands::app::update_settings,
+            commands::app::get_alert_watch,
             commands::app::open_chart_window,
             commands::app::open_logs_folder,
             commands::app::get_poll_intervals,

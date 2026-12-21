@@ -7,6 +7,7 @@ import type {
   Account,
   AccountBalances,
   AlertRule,
+  AlertWatch,
   AlertRuleInput,
   CancelAllResult,
   EconomicEvent,
@@ -130,6 +131,8 @@ export type BuildInfo = {
 // commands/app.rs
 export const getBuildInfo = () => invoke<BuildInfo>("get_build_info");
 export const getSettings = () => invoke<Settings>("get_settings");
+/** A3-01: background alert watching on Android (always `off` on desktop). */
+export const getAlertWatch = () => invoke<AlertWatch>("get_alert_watch");
 export const updateSettings = (patch: SettingsPatch) =>
   invoke<Settings>("update_settings", { patch });
 /** Opens (or retargets) the isolated chart window. Options open their underlying. */

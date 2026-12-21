@@ -248,7 +248,17 @@ phone version of tray mode.
   37.0, build tools 37.0.0, NDK 30.0.16248370) that builds the mock debug APK on every push
   and PR; the APK is not uploaded (about 360 MB). A clean clone builds it locally; not
   yet seen running on GitHub.
-- Next: A3 (background alerts).
+- A3-01: done. "Watch price alerts in the background" (the `trayMode` setting) runs
+  `AlertService` (foreground service, type `specialUse`, partial wake lock). On the
+  emulator against the mock: an AAPL alert fired with the app off screen and the phone
+  locked; off screen only the alert instrument's snapshot and the clock were requested (no
+  orders, positions, balances or Omni; a logging proxy showed it); Stop in the notification
+  stopped it and saved the setting off; the webview can't call the plugin. Removing the app
+  from recents ends the app (Tauri exits the process), so the service stops with it
+  (`stopWithTask`); a service Android restarts without the app stops at once. Not seen on
+  the emulator: Android stopping the service on its own (the shell can't), so `stopped` and
+  the restart on return are covered by tests only.
+- Next: A3-02 (permission and honest status).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its

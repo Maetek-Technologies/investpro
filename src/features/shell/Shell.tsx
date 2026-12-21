@@ -7,6 +7,7 @@ import {
   usePlanHealthUpdates,
   usePositionUpdates,
 } from "../../lib/events";
+import { useAlertWatchUpdates } from "../../lib/alertWatch";
 import { modalOpen } from "../../lib/keyboard";
 import { useSettings } from "../../lib/settings";
 import { useAlertFired } from "../alerts/queries";
@@ -53,6 +54,8 @@ const currentMoney = () => useModeStore.getState().state?.money;
 export function Shell() {
   // Portfolio poller → ['balances', id] / ['positions', id] query cache.
   usePositionUpdates();
+  // A3-01 (Android): background alert watching; also keeps the cached setting in step.
+  useAlertWatchUpdates();
   // Quote poller → ['snapshot', instrumentId] query cache.
   useMarketDataUpdates();
   // `plan-health` → ['plan', 'health'] query cache (Guided Today, N1-09).

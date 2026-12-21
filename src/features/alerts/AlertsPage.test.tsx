@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAnnounceStore } from "../../lib/announce";
 import * as ipc from "../../lib/ipc";
 import { createQueryClient } from "../../lib/queryClient";
@@ -10,7 +10,7 @@ import type { AlertRule, AppError } from "../../lib/types";
 import { useSessionStore } from "../shell/sessionStore";
 import { AAPL_ID, TSLA_CALL_OSI, instrument } from "../watchlists/testData";
 import { NO_QUOTES_TEXT } from "./AlertControls";
-import { NO_ALERTS_TEXT, AlertsPage } from "./AlertsPage";
+import { NO_ALERTS_TEXT, RUNS_WHILE_OPEN_TEXT, WATCH_TEXT, AlertsPage } from "./AlertsPage";
 import { useAlertFired, useAlertHighlights } from "./queries";
 import { MSG } from "./schema";
 import { unnamedControls } from "../../test/a11y";
@@ -31,6 +31,7 @@ vi.mock("../../lib/ipc", () => ({
   deleteAlert: vi.fn(),
   getPositions: vi.fn(),
   searchInstruments: vi.fn(),
+  getAlertWatch: vi.fn(),
 }));
 
 const m = {
@@ -268,5 +269,31 @@ describe("AlertsPage", () => {
       expect(within(table).getByText("AAPL").closest("tr")).toHaveClass("bg-live-soft"),
     );
     await waitFor(() => expect(m.list).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe("AlertsPage on Android (A3-01)", () => {
+  beforeEach(() => {
+    vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    vi.mocked(ipc.listAlerts).mockReset().mockResolvedValue([]);
+    vi.mocked(ipc.getAlertWatch).mockReset();
+    listeners.clear();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("says whether price alerts are watched in the background, and follows changes", async () => {
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({ state: "watching" });
+    renderPage();
+    const line = await screen.findByTestId("alert-watch");
+    await waitFor(() => expect(line).toHaveTextContent(WATCH_TEXT.watching));
+    expect(screen.queryByText(RUNS_WHILE_OPEN_TEXT)).not.toBeInTheDocument();
+  });
+
+  it("is honest when Android stopped it", async () => {
+    vi.mocked(ipc.getAlertWatch).mockResolvedValue({ state: "stopped" });
+    renderPage();
+    const line = await screen.findByTestId("alert-watch");
+    await waitFor(() => expect(line).toHaveTextContent(WATCH_TEXT.stopped));
+    expect(line).toHaveClass("text-live");
   });
 });

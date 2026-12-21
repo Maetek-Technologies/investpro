@@ -133,6 +133,10 @@ mod android {
         if let Some(state) = APP.get().and_then(|app| app.try_state::<AppState>()) {
             apply(change, &state.live, &state.quotes, &state.pollers);
         }
+        // Back on screen: restart the alert-watch service if Android stopped it (A3-01).
+        if change == Change::Entered {
+            crate::alert_watch::on_screen();
+        }
     }
 
     // The names are fixed by JNI: package, class and method of `Screens.kt`.

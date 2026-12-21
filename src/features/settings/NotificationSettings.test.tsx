@@ -13,6 +13,8 @@ import {
   NotificationSettings,
   TRAY_HINT,
   TRAY_LABEL,
+  WATCH_HINT,
+  WATCH_LABEL,
 } from "./NotificationSettings";
 
 vi.mock("../../lib/ipc", () => ({
@@ -38,8 +40,10 @@ describe("NotificationSettings", () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it("on Android: no tray checkbox, and the alerts checkbox doesn't say desktop", async () => {
+  it("on Android: background watching instead of the tray, and no 'desktop' wording", async () => {
     vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (Linux; Android 17; Pixel) wv" });
+    const user = userEvent.setup();
+    vi.mocked(ipc.updateSettings).mockResolvedValueOnce({ ...SETTINGS, trayMode: true });
     render(
       <QueryClientProvider client={createQueryClient()}>
         <NotificationSettings />
@@ -49,7 +53,12 @@ describe("NotificationSettings", () => {
     expect(screen.getByRole("checkbox", { name: EXPIRY_LABEL })).toBeInTheDocument();
     expect(screen.queryByRole("checkbox", { name: TRAY_LABEL })).not.toBeInTheDocument();
     expect(screen.queryByText(TRAY_HINT)).not.toBeInTheDocument();
-    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    // A3-01: the same trayMode setting runs the alert-watch service.
+    const watch = screen.getByRole("checkbox", { name: WATCH_LABEL });
+    expect(watch).toHaveAccessibleDescription(WATCH_HINT);
+    await user.click(watch);
+    expect(ipc.updateSettings).toHaveBeenCalledWith({ trayMode: true });
+    expect(screen.getAllByRole("checkbox")).toHaveLength(3);
   });
 
   it("toggles tray mode and alert notifications through update_settings", async () => {

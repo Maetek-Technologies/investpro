@@ -46,6 +46,8 @@ pub struct AppState {
     pub alerts: Arc<AlertService>,
     /// One "Alerts paused" OS notification per pause episode while hidden in tray mode.
     pub alert_pause: Arc<AlertsPauseNotifier>,
+    /// Android: the background alert-watch service's state (A3); always off on desktop.
+    pub alert_watch: Arc<crate::alert_watch::AlertWatch>,
     /// News links `get_news` returned recently; `open_news_link` opens only these (P6-02).
     pub news_links: Arc<crate::research::NewsLinks>,
     /// Logo URLs screener results returned, and the fetched images (`fetch_logo`).

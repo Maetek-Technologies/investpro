@@ -281,6 +281,20 @@ paths redirect to `/portfolio`.
   Last, IV, Delta, OI, Contract (exact OSI; "Instruction…" on held long contracts); rows
   48 px. "IV: ClearStreet does not provide implied volatility yet." is written under the
   control. The option instruction dialog's radio rows are 48 px.
+- **Background alerts** (A3-01, `alert_watch.rs`, `AlertService.kt`): with "Watch price
+  alerts in the background" on, a foreground service keeps the app running. Its silent
+  notification (channel "Watching price alerts"): title "Watching your price alerts", text
+  "InvestPro checks prices for your alerts while it's in the background. Live trading is off
+  until you're back.", action **Stop** (turns the setting off); tapping it opens the app. Off
+  screen only the alert instruments' quotes and the market clock are polled. Removing the
+  app from the recent apps ends it and the service with it. The Alerts page line replaces
+  the desktop tray-mode note, by `get_alert_watch` state: off "Alerts are checked only while
+  InvestPro is open. To get price alerts while it's in the background, turn on “Watch price
+  alerts in the background” in Settings."; starting "Starting to watch price alerts in the
+  background…"; watching "Price alerts are also checked while InvestPro is in the
+  background. P&L alerts are checked only while it's open."; stopped (in `--live`) "Price
+  alerts are not being watched in the background: Android stopped it. They're checked only
+  while InvestPro is open."
 - **Research** (A2-08): a "Section" dropdown (the native picker) replaces the eight tabs,
   which would wrap onto three lines; the choice still goes in `?tab=`. The instrument
   page's three tabs stay tabs. Statements are cards, one per line item, with each
@@ -906,11 +920,19 @@ line "Cancelled. Nothing was installed."; any other error shows its message
 (`role="alert"`, loss colour).
 
 **Android (A2-01).** No Updates card (the phone app is updated by installing a new APK,
-D-A3), no tray-mode checkbox (A3 adds the phone's version, a foreground service), and no
+D-A3), no tray-mode checkbox (its place is taken by the phone's version, below), and no
 "Open logs folder" button or its hint (About shows only the version and build). Copy
 changes: the alerts checkbox reads "Show a notification when an alert fires", and the
 Account hint ends "Disconnect deletes the saved key from this phone after you confirm."
 Everything else is as on the desktop.
+
+**Android (A3-01).** Where the tray checkbox is: "Watch price alerts in the background"
+(the same `trayMode` setting) with the hint "Keeps InvestPro running while it's off screen,
+with a notification that stays until you stop it, so price alerts still fire. Only prices
+for your alerts are checked; P&L alerts and expiry reminders wait until you open the app.
+Closing InvestPro from your recent apps stops it. Uses more battery. Live trading turns off
+whenever you leave the app." See §4.1 "Background alerts" for the notification and the
+Alerts page line.
 
 **As built (P5-03, P5-04)**: Notifications card with two checkboxes: "Show a desktop
 notification when an alert fires" (`notificationsAlerts`) and "Keep running in the tray

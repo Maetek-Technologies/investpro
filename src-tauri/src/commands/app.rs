@@ -63,6 +63,9 @@ pub async fn update_settings(
     // Tray icon on/off (P5-04). Building it waits for the main thread: keep that off the
     // async runtime. A failure leaves the setting saved and is only logged.
     let tray_mode = updated.tray_mode;
+    // Android: start or stop the alert-watch service (A3-01).
+    #[cfg(target_os = "android")]
+    crate::alert_watch::apply(&app, state.alert_watch.set_wanted(tray_mode));
     let synced = tokio::task::spawn_blocking(move || crate::tray::sync(&app, tray_mode)).await;
     match synced {
         Ok(Ok(())) => {}
@@ -70,6 +73,13 @@ pub async fn update_settings(
         Err(e) => tracing::warn!(error = %e, "tray icon task failed"),
     }
     Ok(updated)
+}
+
+/// `get_alert_watch` (A3-01): whether price alerts are watched while the app is off
+/// screen (Android). Always `off` on desktop, where tray mode is shown instead.
+#[tauri::command]
+pub fn get_alert_watch(state: State<'_, AppState>) -> crate::alert_watch::AlertWatchStatus {
+    state.alert_watch.status()
 }
 
 /// `get_poll_intervals` (task P8-03): the poll intervals for Settings → Polling, read-only,

@@ -601,7 +601,18 @@ type AlertRuleInput = {       // no id → create; id → edit (keeps createdAt,
 `get_settings() → Settings`, `update_settings(patch: Partial<Settings>) → Settings`,
 `open_chart_window(symbol: string, exchange: string, interval?: string) → void`,
 `open_logs_folder() → void`, `get_build_info() → { version: string; build: 'mock'|'prod'; host: string }`,
-`get_poll_intervals() → PollInterval[]`.
+`get_poll_intervals() → PollInterval[]`, `get_alert_watch() → AlertWatch`.
+
+`get_alert_watch` (as built, A3-01; Android): `{ state: 'off' | 'starting' | 'watching' |
+'stopped' }`, whether price alerts are checked while the app is off screen. On Android
+`trayMode` means "Watch price alerts in the background": while it is on, a foreground service
+(`AlertService.kt`, permanent notification with **Stop**) keeps the app running. `starting`:
+asked, not yet confirmed; `watching`: the service runs (only then do pollers run off screen,
+and then only the clock and the alert quotes); `stopped`: the setting is on but Android stopped
+the service or refused to start it (the app tries again when it is next on screen); `off`: the
+setting is off. **Stop** in the notification saves `trayMode: false`. Always `off` on desktop.
+The service is reached from Rust only (`alert_watch.rs`, an app plugin with no commands); no
+capability grants a webview the `alert-watch` plugin.
 
 `open_logs_folder` (as built, P8-03): takes no arguments; Rust opens its own log directory
 (`app_log_dir`, where `logging.rs` writes the daily files), creating it if missing, with
@@ -752,6 +763,7 @@ Payloads use camelCase for our wrapper fields; embedded API objects keep snake_c
 | `rate-limited` | `{ until: string }` | client | Banner. |
 | `alert-fired` | `{ alertId: string; message: string; at: string }` | alerts engine (main window only; after `last_fired_at` is written) | Highlight row, live region, refetch `["alerts"]`. (OS notification is sent from Rust.) |
 | `preview-invalidated` | `{ token: string; reason: 'expired'\|'edited'\|'mode_changed' }` (`'mode_changed'` as built N1-03, § Novice redesign) | safety/ timer; `mode.rs` on a mode/money change | Disable Submit, show "Preview expired. Preview again." |
+| `alert-watch-changed` | `AlertWatch` (`{ state }`, see `get_alert_watch`) | `alert_watch.rs` on every state change (A3-01, Android) | `setQueryData(['alertWatch'])`; on `off` also mark the cached `trayMode` false (the notification's **Stop** turns the setting off). |
 | `update-available` | `UpdateCheck` (`available: true`) | launch update check (P8-04; prod build only; main window) | Set `['update','available']`; the status bar shows "Update available" (UI_SPEC §4). Never installs. |
 
 `omni-response` details (as built, Phase 4): emitted to the `main` window only.
