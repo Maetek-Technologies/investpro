@@ -93,7 +93,7 @@ pub fn apply(change: Change, live: &LiveTrading, quotes: &QuoteSubscriptions, po
             live.force_off("app left the screen");
             set_window_hidden(quotes, pollers, true);
         }
-        Change::LostFocus => live.force_off("app lost focus"),
+        Change::LostFocus => live.focus_lost(),
         Change::Entered => set_window_hidden(quotes, pollers, false),
         Change::StillVisible => {}
     }

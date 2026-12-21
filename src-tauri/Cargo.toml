@@ -74,6 +74,9 @@ android-native-keyring-store = "2"
 keyring-core = "1"
 # Mozilla's CA roots (http.rs): reqwest's platform verifier needs extra Java setup there.
 webpki-root-certs = "1"
+# Fingerprint or PIN before live trading goes on (D-A7, A0-08); called from Rust only, no
+# biometric permission for any webview. User-approved 2026-12-20.
+tauri-plugin-biometric = "2.5"
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration
 [profile.release]

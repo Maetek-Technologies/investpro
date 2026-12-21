@@ -20,6 +20,8 @@ pub struct AppState {
     pub session: Arc<Session>,
     pub api: Arc<HttpClient>,
     pub dialog: Arc<dyn ConfirmDialog>,
+    /// Fingerprint or PIN before live trading goes on (Android, D-A7); none on desktop.
+    pub user_check: Arc<dyn crate::safety::user_check::UserCheck>,
     /// Live trading switch (SAFETY.md §7): off at every start, memory only.
     pub live: Arc<LiveTrading>,
     /// Local SQLite database (docs/DB_SCHEMA.md); audit rows for now.

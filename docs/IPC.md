@@ -225,7 +225,7 @@ Grouped by file. "Gate" = goes through the `safety/` module and may raise a nati
 | Command | Args | Returns | Notes |
 |---|---|---|---|
 | `get_live_trading` | — | `boolean` | |
-| `set_live_trading` | `on: boolean` | `boolean` | `true` raises the native dialog; result also emitted as `live-trading-changed`. `false` no dialog. In-memory only (off at every launch). |
+| `set_live_trading` | `on: boolean` | `boolean` | `true` raises the native dialog, then on Android the fingerprint or PIN prompt (both from Rust); result also emitted as `live-trading-changed`. Prompt failed or cancelled → `cancelled_by_user`; no screen lock → `blocked` ("Set a screen lock…"); either way still off. `false` no dialog. In-memory only (off at every launch). |
 
 ### `commands/instructions.rs`
 | Command | Args | Returns | Notes |

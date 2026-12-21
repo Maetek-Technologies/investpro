@@ -1534,6 +1534,7 @@ mod tests {
     #[tokio::test]
     async fn n9_mode_service_drives_the_practice_gate() {
         use crate::safety::live::set_live_trading;
+        use crate::safety::user_check::NoCheck;
         // First run (Guided Practice): the safety gate refuses real previews, token use,
         // `require_on*` and turning live trading on (no dialog is even raised).
         let h = unlockable();
@@ -1542,7 +1543,9 @@ mod tests {
         practice_blocked(h.previews.begin_preview());
         practice_blocked(h.live.require_on_for(MARGIN.id));
         let d = dialog([true]);
-        practice_blocked(set_live_trading(&h.live, d.clone(), Some(MARGIN), true).await);
+        practice_blocked(
+            set_live_trading(&h.live, d.clone(), Arc::new(NoCheck), Some(MARGIN), true).await,
+        );
         assert!(shown(&d).is_empty());
         assert!(!h.live.is_on());
 

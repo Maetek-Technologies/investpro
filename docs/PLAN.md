@@ -95,6 +95,8 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
 - `rusqlite` (bundled SQLite) for local records (§5 Local persistence)
 - Android only (user-approved 2026-12-18): `android-native-keyring-store` + `keyring-core`
   (keys, instead of `keyring`), `webpki-root-certs` (CA roots). See `ANDROID_PLAN.md` §2
+- Android only (user-approved 2026-12-20): `tauri-plugin-biometric` (fingerprint or PIN
+  before live trading, D-A7), called from Rust only; no webview permission.
 - Also: `uuid` (v7 client IDs), `chrono`, `base64` (JWT `exp`), `zeroize`, `rand`,
   `async-trait`, `url`, `tracing-subscriber`, `tracing-appender`. Exact list:
   `TASKS.md` P0-01

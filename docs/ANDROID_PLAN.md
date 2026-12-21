@@ -11,7 +11,7 @@ committed). Task format and Definition of Done: as in `TASKS.md` and `CLAUDE.md`
 | D-A1 | **Pro mode first**, then Guided mode. |
 | D-A2 | **Alerts notify in the background**, through a foreground service (§4). |
 | D-A3 | Distributed as a **signed APK** on GitHub Releases, not Google Play. |
-| D-A4 | New Android-only crates approved: `android-native-keyring-store`, `keyring-core`, `webpki-root-certs`. |
+| D-A4 | New Android-only crates approved: `android-native-keyring-store`, `keyring-core`, `webpki-root-certs`; `tauri-plugin-biometric` for D-A7 (2026-12-20). |
 | D-A5 | The phone app shows the **Pro check at first run** until Guided mode is built (A5). |
 | D-A6 | Opening the **chart does not turn live trading off**. Leaving the app still does. |
 | D-A9 | The **app switcher, notification shade and split screen count as leaving** (focus leaves the app), and the switcher card is blanked (2026-12-20, SAFETY S-3). |
@@ -86,7 +86,13 @@ Order safety stays in Rust and is shared. Nothing in `SAFETY.md` is relaxed for 
 - **Depends on**: A0-05
 - **Steps**: checked from Rust, after the native "Turn on live trading?" dialog and before
   the switch goes on. The prompt is a system window, so today it would count as leaving
-  (A0-07) and cancel the turn-on: exempt it there, and only it. Failed, cancelled or unavailable = live trading stays off. A phone with
+  (A0-07) and cancel the turn-on: exempt it there, and only it.
+- **Status**: done (2026-12-20). `safety/user_check.rs` with `tauri-plugin-biometric` 2.5
+  (device credential allowed), exempted from A0-07's focus/pause rule while open; the
+  plugin's `BiometricActivity` is translucent, so our screen is paused, never stopped.
+  Tests `a0_08_*`. On the emulator: no screen lock → refused with the message; PIN 1234 →
+  on; Back, wrong PIN then Back, and Home during the prompt → still off; afterwards the
+  app switcher still turns it off. Failed, cancelled or unavailable = live trading stays off. A phone with
   no screen lock can't turn it on. The check itself must not trip A0-07 (older
   Android versions may show the PIN on a separate system screen, which stops ours). The plugin is a new
   dependency: tell the user which one.
@@ -237,7 +243,8 @@ phone version of tray mode.
   that mattered (Replace, Cancel pending, Extended hours) are written out on the phone.
   Left for A2: the bottom bar stays above the keyboard while typing; Guided screens (A5).
 - The Alerts screen still describes tray mode on the phone (A3).
-- Next: A0-08 (needs a new dependency: the user picks the plugin), then A2.
+- A0-08: done (see the task).
+- Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - The phone's safety tour still says "click" and "close the window to the tray", and the

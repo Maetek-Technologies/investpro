@@ -190,6 +190,7 @@ mod tests {
         use crate::safety::dialog::ConfirmDialog;
         use crate::safety::live::test_support::{MARGIN, connected, live};
         use crate::safety::live::{FORCED_OFF_MESSAGE, set_live_trading};
+        use crate::safety::user_check::NoCheck;
         use std::sync::Arc;
 
         struct HidesThenConfirms(Arc<LiveTrading>);
@@ -207,6 +208,7 @@ mod tests {
         let err = set_live_trading(
             &live,
             Arc::new(HidesThenConfirms(live.clone())),
+            Arc::new(NoCheck),
             Some(MARGIN),
             true,
         )

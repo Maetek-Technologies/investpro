@@ -623,7 +623,11 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     app.manage(AppState {
         session,
         api,
-        dialog: Arc::new(TauriConfirmDialog(handle)),
+        dialog: Arc::new(TauriConfirmDialog(handle.clone())),
+        #[cfg(target_os = "android")]
+        user_check: Arc::new(crate::safety::user_check::BiometricCheck(handle.clone())),
+        #[cfg(not(target_os = "android"))]
+        user_check: Arc::new(crate::safety::user_check::NoCheck),
         live,
         db,
         previews,
@@ -676,6 +680,10 @@ pub fn run() {
     // never installs by itself; it checks once quietly at launch (P8-04, in `setup`).
     #[cfg(all(feature = "prod", desktop))]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    // Fingerprint or PIN before live trading (D-A7): from Rust only (`BiometricCheck`); no
+    // biometric permission is granted to any webview.
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_biometric::init());
     builder
         // Last update `check_for_update` found (empty in mock/dev builds).
         .manage(updater::Updates::new())

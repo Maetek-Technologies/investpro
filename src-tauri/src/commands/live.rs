@@ -12,12 +12,19 @@ pub async fn get_live_trading(state: State<'_, AppState>) -> Result<bool, AppErr
     Ok(state.live.is_on())
 }
 
-/// `true` raises the native dialog (Rust-side, the webview can't skip it); `false` turns
-/// it off without one. The result is also emitted as `live-trading-changed`.
+/// `true` raises the native dialog, then on Android the fingerprint or PIN prompt (both
+/// Rust-side, the webview can't skip them); `false` turns it off without one. The result is also emitted as `live-trading-changed`.
 #[tauri::command]
 pub async fn set_live_trading(on: bool, state: State<'_, AppState>) -> Result<bool, AppError> {
     let account = selected_account(&state.session);
-    live::set_live_trading(&state.live, state.dialog.clone(), account, on).await
+    live::set_live_trading(
+        &state.live,
+        state.dialog.clone(),
+        state.user_check.clone(),
+        account,
+        on,
+    )
+    .await
 }
 
 /// The selected account and its subtype (for the dialog's "Account Margin ••••9816").

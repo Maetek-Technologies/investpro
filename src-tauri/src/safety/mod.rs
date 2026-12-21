@@ -29,6 +29,7 @@ pub mod preview;
 pub mod replace;
 pub mod submit;
 mod trading;
+pub mod user_check;
 
 use crate::error::AppError;
 

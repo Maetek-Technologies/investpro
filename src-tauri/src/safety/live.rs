@@ -2,8 +2,9 @@
 //!
 //! - Off at every start; held in memory only (an `AtomicBool`), never persisted (S-3).
 //! - Turning it on needs the native "Turn on live trading?" dialog returning the confirm
-//!   button ([`set_live_trading`]). The safe button, Escape, closing the dialog or any
-//!   failure leaves it off.
+//!   button ([`set_live_trading`]), then on Android a fingerprint or PIN ([`UserCheck`],
+//!   D-A7). The safe button, Escape, closing the dialog, a failed check or any failure
+//!   leaves it off.
 //! - It is bound to the account that was selected when the user confirmed. Any session
 //!   change away from that (401/expired, key removed, key file locked, account switch)
 //!   forces it off ([`LiveTrading::observe_session`], called from
@@ -27,6 +28,7 @@ use crate::db::{AuditAction, AuditEntry};
 use crate::error::AppError;
 use crate::safety::dialog::ConfirmDialog;
 use crate::safety::money::MoneyGate;
+use crate::safety::user_check::{CheckResult, NO_SCREEN_LOCK_MESSAGE, UserCheck};
 use crate::session::SessionState;
 
 /// Emits `live-trading-changed` with the new value. Must not call back into
@@ -118,6 +120,9 @@ struct Inner {
     session_account: Option<i64>,
     /// A turn-on dialog is open.
     asking: bool,
+    /// The fingerprint or PIN prompt is open (Android). It is a system window, so the
+    /// app losing focus to it doesn't count as leaving ([`LiveTrading::focus_lost`]).
+    verifying: bool,
     /// A pasted key is being validated ([`LiveTrading::begin_key_check`]).
     key_check: bool,
     /// Incremented by every key check, so a turn-on dialog that was open while a key was
@@ -246,6 +251,19 @@ impl LiveTrading {
         self.switch_off(&mut inner, reason, false);
     }
 
+    /// The app lost focus or was paused without being left for good (Android: app switcher,
+    /// shade, split screen; `screens.rs`). Like [`Self::force_off`], except while our own
+    /// fingerprint or PIN prompt is open: live trading is off then anyway, and the prompt
+    /// taking focus mustn't cancel the turn-on it belongs to. Leaving the app (`onStop`)
+    /// still uses `force_off` and cancels it.
+    pub fn focus_lost(&self) {
+        let mut inner = self.lock();
+        if inner.verifying {
+            return;
+        }
+        self.switch_off(&mut inner, "app lost focus", false);
+    }
+
     /// The user turned it off (`set_live_trading(false)`): no dialog. Always emits so the
     /// UI resyncs; audits `live_off` only if it was on. Returns the new value (`false`).
     pub fn turn_off(&self) -> bool {
@@ -352,6 +370,22 @@ impl Drop for KeyCheckGuard<'_> {
     }
 }
 
+/// Clears `verifying` when the fingerprint or PIN prompt closes, however it closes.
+struct VerifyingGuard<'a>(&'a LiveTrading);
+
+impl Drop for VerifyingGuard<'_> {
+    fn drop(&mut self) {
+        self.0.lock().verifying = false;
+    }
+}
+
+impl LiveTrading {
+    fn start_verifying(&self) -> VerifyingGuard<'_> {
+        self.lock().verifying = true;
+        VerifyingGuard(self)
+    }
+}
+
 /// Clears `asking` when the dialog flow ends, however it ends.
 struct AskingGuard<'a>(&'a LiveTrading);
 
@@ -380,9 +414,12 @@ fn audit_entry(action: AuditAction, account_id: Option<i64>, summary: String) ->
 ///   dialog; only the confirm button turns it on (returns `true`). The safe button,
 ///   Escape or closing the dialog → `cancelled_by_user`, still off. If the session changed
 ///   while the dialog was open → `blocked`, still off.
+/// - Then `check` (Android: fingerprint or PIN, D-A7): not passed → `cancelled_by_user`;
+///   no screen lock → `blocked`; either way still off. Leaving the app meanwhile → `blocked`.
 pub async fn set_live_trading(
     live: &LiveTrading,
     dialog: Arc<dyn ConfirmDialog>,
+    check: Arc<dyn UserCheck>,
     account: Option<SelectedAccount>,
     on: bool,
 ) -> Result<bool, AppError> {
@@ -418,7 +455,30 @@ pub async fn set_live_trading(
         );
         return Err(AppError::cancelled_by_user());
     }
-    live.turn_on(account.id, epochs)
+    let checked = {
+        let _verifying = live.start_verifying();
+        tokio::task::spawn_blocking(move || check.verify())
+            .await
+            .map_err(AppError::from)?
+    };
+    match checked {
+        CheckResult::Passed => live.turn_on(account.id, epochs),
+        CheckResult::NotPassed | CheckResult::NoScreenLock => {
+            (live.audit)(
+                audit_entry(
+                    AuditAction::DialogDeclined,
+                    Some(account.id),
+                    format!("{TURN_ON_TITLE}: fingerprint or PIN not confirmed"),
+                ),
+                "declined",
+            );
+            if checked == CheckResult::NoScreenLock {
+                Err(AppError::blocked(NO_SCREEN_LOCK_MESSAGE))
+            } else {
+                Err(AppError::cancelled_by_user())
+            }
+        }
+    }
 }
 
 #[cfg(test)]
@@ -483,9 +543,15 @@ pub(crate) mod test_support {
     pub async fn turn_on(live: &LiveTrading) {
         live.observe_session(&connected(MARGIN.id));
         let dialog = Arc::new(crate::safety::dialog::fake::FakeDialog::answers([true]));
-        let on = set_live_trading(live, dialog, Some(MARGIN), true)
-            .await
-            .expect("turned on");
+        let on = set_live_trading(
+            live,
+            dialog,
+            Arc::new(crate::safety::user_check::NoCheck),
+            Some(MARGIN),
+            true,
+        )
+        .await
+        .expect("turned on");
         assert!(on);
     }
 }
@@ -496,6 +562,8 @@ mod tests {
     use super::*;
     use crate::error::ErrorKind;
     use crate::safety::dialog::fake::FakeDialog;
+    use crate::safety::user_check::NoCheck;
+    use crate::safety::user_check::fake::FakeCheck;
 
     const MESSAGE: &str = "Orders and option instructions will go to ClearStreet and use real \
         money. Account Margin \u{2022}\u{2022}\u{2022}\u{2022}9816. Every order still needs its \
@@ -551,7 +619,7 @@ mod tests {
         let (live, rec) = live();
         live.observe_session(&connected(MARGIN.id));
         let dialog = Arc::new(FakeDialog::answers([true]));
-        let on = set_live_trading(&live, dialog.clone(), Some(MARGIN), true)
+        let on = set_live_trading(&live, dialog.clone(), Arc::new(NoCheck), Some(MARGIN), true)
             .await
             .expect("on");
         assert!(on);
@@ -579,7 +647,7 @@ mod tests {
         live.observe_session(&connected(MARGIN.id));
         live.money_gate().set(Money::Practice);
         let dialog = Arc::new(FakeDialog::answers([true]));
-        let err = set_live_trading(&live, dialog.clone(), Some(MARGIN), true)
+        let err = set_live_trading(&live, dialog.clone(), Arc::new(NoCheck), Some(MARGIN), true)
             .await
             .expect_err("practice");
         assert_eq!(err.kind, ErrorKind::Blocked);
@@ -589,7 +657,7 @@ mod tests {
         assert!(rec.emitted().is_empty());
         // Turning off still works.
         assert!(
-            !set_live_trading(&live, dialog.clone(), None, false)
+            !set_live_trading(&live, dialog.clone(), Arc::new(NoCheck), None, false)
                 .await
                 .expect("off")
         );
@@ -606,6 +674,7 @@ mod tests {
         let err = set_live_trading(
             &live,
             Arc::new(PracticeThenConfirm(live.clone())),
+            Arc::new(NoCheck),
             Some(MARGIN),
             true,
         )
@@ -634,7 +703,7 @@ mod tests {
         let (live, rec) = live();
         live.observe_session(&connected(MARGIN.id));
         let dialog = Arc::new(FakeDialog::answers([false]));
-        let err = set_live_trading(&live, dialog.clone(), Some(MARGIN), true)
+        let err = set_live_trading(&live, dialog.clone(), Arc::new(NoCheck), Some(MARGIN), true)
             .await
             .expect_err("declined");
         assert_eq!(err.kind, ErrorKind::CancelledByUser);
@@ -656,7 +725,7 @@ mod tests {
         let (live, rec) = live();
         turn_on(&live).await;
         let dialog = Arc::new(FakeDialog::answers([]));
-        let on = set_live_trading(&live, dialog.clone(), Some(MARGIN), true)
+        let on = set_live_trading(&live, dialog.clone(), Arc::new(NoCheck), Some(MARGIN), true)
             .await
             .expect("still on");
         assert!(on);
@@ -669,9 +738,15 @@ mod tests {
         let (live, rec) = live();
         turn_on(&live).await;
         let dialog = Arc::new(FakeDialog::answers([]));
-        let on = set_live_trading(&live, dialog.clone(), Some(MARGIN), false)
-            .await
-            .expect("off");
+        let on = set_live_trading(
+            &live,
+            dialog.clone(),
+            Arc::new(NoCheck),
+            Some(MARGIN),
+            false,
+        )
+        .await
+        .expect("off");
         assert!(!on);
         assert!(!live.is_on());
         assert!(dialog.shown.lock().expect("lock").is_empty());
@@ -684,7 +759,7 @@ mod tests {
         // Turning off while already off: emits (UI resync), no extra audit row.
         let dialog = Arc::new(FakeDialog::answers([]));
         assert!(
-            !set_live_trading(&live, dialog, None, false)
+            !set_live_trading(&live, dialog, Arc::new(NoCheck), None, false)
                 .await
                 .expect("off")
         );
@@ -696,14 +771,14 @@ mod tests {
     async fn s3_turn_on_needs_a_connected_account() {
         let (live, rec) = live();
         let dialog = Arc::new(FakeDialog::answers([true]));
-        let err = set_live_trading(&live, dialog.clone(), None, true)
+        let err = set_live_trading(&live, dialog.clone(), Arc::new(NoCheck), None, true)
             .await
             .expect_err("no account");
         assert_eq!(err.kind, ErrorKind::NotConnected);
         assert!(dialog.shown.lock().expect("lock").is_empty());
 
         // An account was passed but the switch never saw a connected session for it.
-        let err = set_live_trading(&live, dialog, Some(MARGIN), true)
+        let err = set_live_trading(&live, dialog, Arc::new(NoCheck), Some(MARGIN), true)
             .await
             .expect_err("no session");
         assert_eq!(err.kind, ErrorKind::Blocked);
@@ -731,7 +806,7 @@ mod tests {
             let (live, rec) = live();
             live.observe_session(&connected(MARGIN.id));
             let dialog = Arc::new(ChangesSessionThenConfirms(live.clone(), change.clone()));
-            let err = set_live_trading(&live, dialog, Some(MARGIN), true)
+            let err = set_live_trading(&live, dialog, Arc::new(NoCheck), Some(MARGIN), true)
                 .await
                 .expect_err("session changed");
             assert_eq!(err.kind, ErrorKind::Blocked, "{change:?}");
@@ -794,7 +869,7 @@ mod tests {
         let check = live.begin_key_check();
         assert!(!live.is_on(), "a key paste turns it off");
         let dialog = Arc::new(FakeDialog::answers([true]));
-        let err = set_live_trading(&live, dialog.clone(), Some(MARGIN), true)
+        let err = set_live_trading(&live, dialog.clone(), Arc::new(NoCheck), Some(MARGIN), true)
             .await
             .expect_err("key being checked");
         assert_eq!(err.kind, ErrorKind::Blocked);
@@ -827,7 +902,7 @@ mod tests {
             let (live, rec) = live();
             live.observe_session(&connected(MARGIN.id));
             let dialog = Arc::new(PastesKeyThenConfirms(live.clone(), validated));
-            let err = set_live_trading(&live, dialog, Some(MARGIN), true)
+            let err = set_live_trading(&live, dialog, Arc::new(NoCheck), Some(MARGIN), true)
                 .await
                 .expect_err("key pasted meanwhile");
             assert_eq!(err.kind, ErrorKind::Blocked, "validated={validated}");
@@ -851,7 +926,7 @@ mod tests {
         let (live, rec) = live();
         live.observe_session(&connected(MARGIN.id));
         let dialog = Arc::new(ForcedOffThenConfirms(live.clone()));
-        let err = set_live_trading(&live, dialog, Some(MARGIN), true)
+        let err = set_live_trading(&live, dialog, Arc::new(NoCheck), Some(MARGIN), true)
             .await
             .expect_err("forced off meanwhile");
         assert_eq!(err.kind, ErrorKind::Blocked);
@@ -879,7 +954,9 @@ mod tests {
         let first = {
             let live = live.clone();
             let gate: Arc<dyn ConfirmDialog> = Arc::new(Gate(Mutex::new(rx)));
-            tokio::spawn(async move { set_live_trading(&live, gate, Some(MARGIN), true).await })
+            tokio::spawn(async move {
+                set_live_trading(&live, gate, Arc::new(NoCheck), Some(MARGIN), true).await
+            })
         };
         // Wait until the first flow holds the dialog.
         while !live.lock().asking {
@@ -888,6 +965,7 @@ mod tests {
         let err = set_live_trading(
             &live,
             Arc::new(FakeDialog::answers([true])),
+            Arc::new(NoCheck),
             Some(MARGIN),
             true,
         )
@@ -899,5 +977,100 @@ mod tests {
         let res = first.await.expect("join");
         assert_eq!(res.expect_err("declined").kind, ErrorKind::CancelledByUser);
         assert!(!live.lock().asking, "guard cleared");
+    }
+
+    // --- A0-08 / D-A7: fingerprint or PIN after the dialog (Android) ---
+
+    async fn ask_with(live: &Arc<LiveTrading>, check: Arc<FakeCheck>) -> Result<bool, AppError> {
+        live.observe_session(&connected(MARGIN.id));
+        let dialog = Arc::new(FakeDialog::answers([true]));
+        set_live_trading(live, dialog, check, Some(MARGIN), true).await
+    }
+
+    #[tokio::test]
+    async fn a0_08_a_passed_check_after_the_dialog_turns_it_on() {
+        let (live, rec) = live();
+        let check = Arc::new(FakeCheck::results([CheckResult::Passed]));
+        assert!(ask_with(&live, check.clone()).await.expect("on"));
+        assert_eq!(check.calls(), 1);
+        assert!(live.is_on());
+        assert_eq!(rec.emitted(), vec![true]);
+    }
+
+    #[tokio::test]
+    async fn a0_08_a_failed_or_cancelled_check_leaves_it_off() {
+        let (live, rec) = live();
+        let check = Arc::new(FakeCheck::results([CheckResult::NotPassed]));
+        let err = ask_with(&live, check).await.expect_err("not passed");
+        assert_eq!(err.kind, ErrorKind::CancelledByUser);
+        assert!(!live.is_on());
+        assert!(rec.emitted().is_empty());
+        assert_eq!(
+            rec.audited.lock().expect("lock").clone(),
+            vec![(AuditAction::DialogDeclined, Some(MARGIN.id), "declined")]
+        );
+        assert!(!live.lock().verifying, "guard cleared");
+    }
+
+    #[tokio::test]
+    async fn a0_08_no_screen_lock_leaves_it_off_and_says_why() {
+        let (live, rec) = live();
+        let check = Arc::new(FakeCheck::results([CheckResult::NoScreenLock]));
+        let err = ask_with(&live, check).await.expect_err("no lock");
+        assert_eq!(err.kind, ErrorKind::Blocked);
+        assert_eq!(err.message, NO_SCREEN_LOCK_MESSAGE);
+        assert!(!live.is_on());
+        assert!(rec.emitted().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a0_08_the_safe_button_never_reaches_the_check() {
+        let (live, _) = live();
+        live.observe_session(&connected(MARGIN.id));
+        let check = Arc::new(FakeCheck::results([CheckResult::Passed]));
+        let dialog = Arc::new(FakeDialog::answers([false]));
+        let err = set_live_trading(&live, dialog, check.clone(), Some(MARGIN), true)
+            .await
+            .expect_err("declined");
+        assert_eq!(err.kind, ErrorKind::CancelledByUser);
+        assert_eq!(check.calls(), 0);
+        assert!(!live.is_on());
+    }
+
+    /// The prompt is a system window: the app losing focus to it is not leaving.
+    #[tokio::test]
+    async fn a0_08_the_prompt_taking_focus_doesnt_cancel_the_turn_on() {
+        let (live, _) = live();
+        let l = live.clone();
+        let check =
+            Arc::new(FakeCheck::results([CheckResult::Passed]).during(move || l.focus_lost()));
+        assert!(ask_with(&live, check).await.expect("on"));
+        assert!(live.is_on());
+    }
+
+    /// Home or the screen lock during the prompt stop the app: that still cancels it.
+    #[tokio::test]
+    async fn a0_08_leaving_the_app_during_the_prompt_leaves_it_off() {
+        let (live, rec) = live();
+        let l = live.clone();
+        let check = Arc::new(
+            FakeCheck::results([CheckResult::Passed])
+                .during(move || l.force_off("app left the screen")),
+        );
+        let err = ask_with(&live, check).await.expect_err("left");
+        assert_eq!(err.kind, ErrorKind::Blocked);
+        assert_eq!(err.message, FORCED_OFF_MESSAGE);
+        assert!(!live.is_on());
+        assert!(rec.emitted().is_empty());
+    }
+
+    /// Outside the prompt, losing focus turns it off as before (A0-07).
+    #[tokio::test]
+    async fn a0_08_focus_lost_outside_the_prompt_still_turns_it_off() {
+        let (live, rec) = live();
+        turn_on(&live).await;
+        live.focus_lost();
+        assert!(!live.is_on());
+        assert_eq!(rec.emitted(), vec![true, false]);
     }
 }
