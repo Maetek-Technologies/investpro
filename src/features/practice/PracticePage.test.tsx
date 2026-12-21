@@ -277,4 +277,21 @@ describe("PracticePage", () => {
     expect(ipc.paperResetAccount).not.toHaveBeenCalled();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
   });
+
+  it("reset: opening focuses the panel's first line and shows it; closing returns focus (A5-04)", async () => {
+    const user = userEvent.setup();
+    const scroll = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scroll;
+    try {
+      happy();
+      renderPage();
+      await user.click(await screen.findByRole("button", { name: "Reset practice account…" }));
+      expect(screen.getByText(PRACTICE_COPY.reset.lead)).toHaveFocus();
+      expect(scroll).toHaveBeenCalledWith({ block: "nearest" });
+      await user.click(screen.getByRole("button", { name: "Don't reset" }));
+      expect(screen.getByRole("button", { name: "Reset practice account…" })).toHaveFocus();
+    } finally {
+      delete (HTMLElement.prototype as { scrollIntoView?: unknown }).scrollIntoView;
+    }
+  });
 });

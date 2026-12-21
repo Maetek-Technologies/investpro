@@ -303,6 +303,13 @@ phone version of tray mode.
   "Android signing check" run (no release touched) built and signed the prod APK (21 MB,
   APK Signature Scheme v2, certificate O=Maetek Technologies, SHA-256 `d03e5dd7…32f79f`).
   Not yet run: the upload into a real draft (next version bump). Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+- A5-04: done. Practice at 360 px: tiles, the graduation checklist, an open practice order
+  (a resting limit buy) and its Cancel, recent fills, "Switch to real money…" (native "Use
+  real money?", Keep practising kept practice) and "Reset practice account…" (native
+  dialog: Keep account kept everything, Reset gave $10,000 and 0 trades). No sideways
+  scroll, every control at least 48 px. Fixed (desktop too): the reset form opened below
+  the fold with focus lost on the page; it now takes focus on its first line and scrolls
+  into view, and "Don't reset" hands focus back to the button.
 - A5-03: done. Trade at 360 px in Guided practice: buy and sell, every step, the order
   options (limit, market, until cancelled), a refusal over the plan's ceiling, Review, the
   native practice dialog and the result. Fixed: search results sat under the keyboard
