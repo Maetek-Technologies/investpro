@@ -182,7 +182,13 @@ string-based formatter, or ask before adding a library).
   bleed: Windows, Linux, tray) and `icon-macos.svg` (824 px tile with a 100 px margin,
   for `icon.icns`). To regenerate, run `pnpm tauri icon` on each source into a temporary
   folder. Copy the PNGs and `icon.ico` from the first and `icon.icns` from the second
-  into `src-tauri/icons/`.
+  into `src-tauri/icons/`. Android uses an adaptive icon: `android-bg.svg` (the navy
+  gradient, square; the launcher cuts the shape) and `android-fg.svg` (the mark alone,
+  inside the 66/108 safe circle). Run `pnpm tauri icon src-tauri/icons/source/android-icon.json
+  -o <temp folder>` and copy its `android/` folders into
+  `src-tauri/gen/android/app/src/main/res/`. The notification icon is
+  `android-notification.svg` (the mark in white on transparent): run `pnpm tauri icon` on it
+  with `-p 24,36,48,72,96` and save the PNGs as `drawable-{mdpi,hdpi,xhdpi,xxhdpi,xxxhdpi}/ic_notification.png`.
 - **Account picker**: `<select>`; hidden when there's only one account. Label "Account"
   (visually hidden). Option text `Margin · ••••9816` (type from balances `margin_type`:
   `NONE` → "Cash", otherwise "Margin").

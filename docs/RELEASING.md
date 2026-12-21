@@ -159,5 +159,9 @@ first launch:
   app that opened it (the browser or Files): **Settings** → allow from this source → back
   → **Install**. Play Protect may say it doesn't recognise the app: **More details** →
   **Install anyway**. Later versions install over it (same key) and keep its data.
+  If Android says only "App not installed", a copy signed with another key (a debug
+  build) is still on the phone, maybe in the Private space or the work profile: Android
+  allows one key per app across all of them. Uninstall that copy (it loses its data),
+  then install again.
 
 Only install builds you downloaded from this repo's Releases page.
