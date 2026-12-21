@@ -292,7 +292,15 @@ phone version of tray mode.
   screen → the watcher took over the same way. The saved key is read in `:watch` through
   the key store's own context setup (`io.crates.keyring.Keyring`); no new dependency (JNI
   types come from Tauri's `tao` re-export).
-- Next: A4 (release).
+- A4-01: prepared, waiting on the user's keystore. `app/build.gradle.kts` signs release
+  builds when the gitignored `keystore.properties` exists; `release.yml` has an `android`
+  job (after the desktop builds) that writes it from secrets `ANDROID_KEY_BASE64`,
+  `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`, builds the prod APK (arm64), checks the
+  signature and adds `InvestPro_X.Y.Z_android-arm64.apk` to the draft. Checked locally
+  with a throwaway key: signed prod release APK, 21 MB, versionCode 2003 / 0.2.3, minSdk
+  24; R8 kept every class and native method Rust calls by name. Not yet run on GitHub.
+  Steps for the user: `docs/RELEASING.md` § "One-time setup: the Android release keystore".
+- Next: A4-01 done once the release workflow has put a signed APK in a draft; then A4-02.
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its

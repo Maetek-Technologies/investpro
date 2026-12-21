@@ -6,6 +6,8 @@ hand from the Actions tab). It builds the **prod** profile (`--features prod`:
 
 - macOS Apple Silicon (`aarch64-apple-darwin`): `.dmg` and `.app.tar.gz` (+ `.sig`)
 - Windows x64: NSIS `-setup.exe` and `.msi` (+ `.sig`)
+- Android (arm64): `InvestPro_X.Y.Z_android-arm64.apk`, signed with the release keystore
+  (added to the same draft after the desktop builds)
 
 and uploads them with `latest.json` to a **draft** GitHub release named
 "InvestPro vX.Y.Z". Nothing is published until you publish the draft. The in-app updater
@@ -55,6 +57,53 @@ signing (not done yet, see below).
    `REPLACE_WITH_UPDATER_PUBKEY` is still there, and a prod build with the placeholder
    says "Updates aren't set up in this build."
 
+## One-time setup: the Android release keystore
+
+Android installs only signed APKs, and an installed copy only accepts an update signed
+with the **same** key. Lose the keystore (or its password) and every Android user must
+uninstall InvestPro, losing its data, before installing a newer version. Only you create
+and hold it; it is never committed (`*.jks` and `keystore.properties` are gitignored).
+
+1. Create it (Java's `keytool`; the JDK from the Android setup has it). Choose a strong
+   password; `keytool` asks for it, so it stays out of your shell history:
+
+   ```sh
+   keytool -genkeypair -v -keystore ~/investpro-release.jks -storetype JKS \
+     -keyalg RSA -keysize 4096 -validity 10000 -alias investpro
+   ```
+
+   Answer the name questions as you like (they show in the certificate, e.g. "Maetek
+   Technologies"). Use the same password for the key when asked (the build expects one
+   password for both).
+
+2. Back up `~/investpro-release.jks` and the password somewhere safe and separate (a
+   password manager with the file attached works). There is no way to recover them.
+
+3. Store them as repo secrets (from the repo folder):
+
+   ```sh
+   base64 -i ~/investpro-release.jks | gh secret set ANDROID_KEY_BASE64
+   gh secret set ANDROID_KEY_ALIAS --body investpro
+   gh secret set ANDROID_KEY_PASSWORD
+   ```
+
+   (The last command prompts for the password.)
+
+4. Optional, to build a signed APK on your Mac: create
+   `src-tauri/gen/android/keystore.properties` (gitignored) with
+
+   ```
+   keyAlias=investpro
+   password=<the password>
+   storeFile=/Users/<you>/investpro-release.jks
+   ```
+
+   then `pnpm tauri android build --apk --target aarch64 --features prod`. Without that
+   file the release APK is built unsigned (and can't be installed).
+
+While any of the three secrets is missing, the workflow's Android job fails at its first
+step; the desktop builds are already in the draft, and only the APK is missing.
+
 ## Each release
 
 1. Bump the version in **all three** files to the same value (the workflow checks):
@@ -69,10 +118,10 @@ signing (not done yet, see below).
    ```
 
    The tag must be `v` + the version, or the workflow stops.
-4. Wait for the "Release" workflow (both jobs). Open the draft release on GitHub and
-   check it has, for each platform, the installer(s), the updater package and its `.sig`,
-   plus `latest.json` (with `darwin-aarch64` and `windows-x86_64` entries pointing at
-   this tag).
+4. Wait for the "Release" workflow (all jobs). Open the draft release on GitHub and
+   check it has, for each desktop platform, the installer(s), the updater package and its
+   `.sig`, plus `latest.json` (with `darwin-aarch64` and `windows-x86_64` entries pointing
+   at this tag), and `InvestPro_X.Y.Z_android-arm64.apk`.
 5. Install the draft's builds on a Mac and a Windows PC. They are prod builds (they talk
    to api.clearstreet.com, not the mock), so only check that the app starts, shows the
    right version in Settings → Updates, and connects. Place no orders for this check.
@@ -98,5 +147,10 @@ first launch:
   Updates installed by the app itself don't need this again.
 - **Windows** (SmartScreen): "Windows protected your PC". Click **More info** → **Run
   anyway**. The installer may also show "Unknown publisher".
+
+- **Android**: the APK isn't from Google Play, so Android asks to allow installs from the
+  app that opened it (the browser or Files): **Settings** → allow from this source → back
+  → **Install**. Play Protect may say it doesn't recognise the app: **More details** →
+  **Install anyway**. Later versions install over it (same key) and keep its data.
 
 Only install builds you downloaded from this repo's Releases page.

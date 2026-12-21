@@ -1,12 +1,14 @@
 name: Release
 
 # Builds the prod profile for macOS (Apple Silicon) and Windows (x64) and uploads the
-# installers, the signed updater packages and latest.json to a DRAFT GitHub release.
+# installers, the signed updater packages and latest.json to a DRAFT GitHub release; then
+# adds the signed Android APK (arm64) to the same draft.
 # Nothing is published automatically: review the draft, then publish it by hand
 # (docs/RELEASING.md). The in-app updater only sees a release once it is published.
 #
 # Needs repo secrets TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD, and
-# the matching public key in src-tauri/tauri.conf.json (plugins.updater.pubkey).
+# the matching public key in src-tauri/tauri.conf.json (plugins.updater.pubkey); for
+# Android, ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD.
 # The proprietary docs/clearstreet-openapi.yaml is not needed (gen-api skips without it,
 # as in ci.yml).
 
@@ -127,3 +129,114 @@ jobs:
           # prod feature = api.clearstreet.com + single-instance + updater. The release
           # config adds createUpdaterArtifacts (signed with the secrets above).
           args: --target ${{ matrix.target }} --features prod --config src-tauri/tauri.release.conf.json
+
+  android:
+    # ANDROID_PLAN A4-01: the signed prod APK (arm64), added to the draft the desktop jobs
+    # created. Needs repo secrets ANDROID_KEY_BASE64 (the release keystore, base64),
+    # ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD (docs/RELEASING.md § Android). The keystore
+    # only exists on the runner for this job and is deleted at the end.
+    name: Build Android (arm64)
+    needs: [check-version, build]
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    env:
+      NDK_VERSION: 30.0.16248370
+      VERSION: ${{ needs.check-version.outputs.version }}
+
+    steps:
+      - name: Signing secrets are set
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -z "$ANDROID_KEY_BASE64" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
+            echo "::error::Set ANDROID_KEY_BASE64, ANDROID_KEY_ALIAS and ANDROID_KEY_PASSWORD; see docs/RELEASING.md"
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Setup Android SDK and NDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools platforms;android-37.0 build-tools;37.0.0 ndk;${{ env.NDK_VERSION }}
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 12
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Setup Rust stable (Android target)
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: android-release
+
+      - name: Install JS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up signing
+        env:
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$ANDROID_KEY_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          {
+            printf 'keyAlias=%s\n' "$ANDROID_KEY_ALIAS"
+            printf 'password=%s\n' "$ANDROID_KEY_PASSWORD"
+            printf 'storeFile=%s\n' "$RUNNER_TEMP/release.jks"
+          } > src-tauri/gen/android/keystore.properties
+
+      - name: Build signed release APK (prod)
+        shell: bash
+        run: |
+          set -euo pipefail
+          export NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
+          # prod feature = api.clearstreet.com (the desktop-only crates it adds aren't built).
+          pnpm tauri android build --apk --target aarch64 --features prod
+
+      - name: Check the signature and name the APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=src-tauri/gen/android/app/build/outputs/apk/universal/release/app-universal-release.apk
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --print-certs "$apk"
+          mkdir -p dist
+          cp "$apk" "dist/InvestPro_${VERSION}_android-arm64.apk"
+          ls -lh dist
+
+      - name: Add to the draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: gh release upload "v${VERSION}" "dist/InvestPro_${VERSION}_android-arm64.apk" --clobber
+
+      - name: Remove the keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/release.jks" src-tauri/gen/android/keystore.properties
