@@ -244,7 +244,11 @@ phone version of tray mode.
   Left for later: Guided screens (A5). (The bottom bar above the keyboard was fixed in A2-03.)
 - The Alerts screen still describes tray mode on the phone (A3).
 - A0-08: done (see the task).
-- Next: A2 (Pro screens on the phone), then A0-06 (CI).
+- A0-06: done locally. `ci.yml` has an `android` job (Ubuntu 24.04, JDK 21, SDK platform
+  37.0, build tools 37.0.0, NDK 30.0.16248370) that builds the mock debug APK on every push
+  and PR; the APK is not uploaded (about 360 MB). A clean clone builds it locally; not
+  yet seen running on GitHub.
+- Next: A3 (background alerts).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its
