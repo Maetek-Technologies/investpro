@@ -1,6 +1,6 @@
 // Phone layout (UI_SPEC §4.1, ANDROID_PLAN.md A1-01 and A1-02).
 import { QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -126,6 +126,35 @@ describe("phone shell", () => {
     renderShell();
     await user.click(await screen.findByRole("button", { name: "LIVE TRADING ON" }));
     await waitFor(() => expect(screen.getAllByText("Not now.")[0]).toBeVisible());
+  });
+
+  it("hides the bottom bar while the keyboard is up, and keeps it mounted", () => {
+    const size = (h: number) =>
+      act(() => {
+        Object.defineProperty(window, "innerWidth", { configurable: true, value: 360 });
+        Object.defineProperty(window, "innerHeight", { configurable: true, value: h });
+        window.dispatchEvent(new Event("resize"));
+      });
+    size(755);
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <MemoryRouter initialEntries={["/orders"]}>
+          <Routes>
+            <Route element={<Shell />}>
+              <Route path="*" element={<input aria-label="Quantity" inputMode="decimal" />} />
+            </Route>
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const wrap = screen.getByTestId("bottom-nav-wrap");
+    act(() => screen.getByLabelText("Quantity").focus());
+    size(453);
+    expect(wrap).toHaveClass("hidden");
+    expect(within(wrap).getByRole("navigation", { name: "Primary" })).toBeInTheDocument();
+    size(755);
+    expect(wrap).not.toHaveClass("hidden");
+    expect(nav()).toBeVisible();
   });
 
   it("desktop keeps the side nav and status bar", () => {

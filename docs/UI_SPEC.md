@@ -250,7 +250,13 @@ paths redirect to `/portfolio`.
 - Touch targets are at least 48 × 48 px (`TAP_TARGET` for links and small buttons). Price
   and quantity fields open the decimal keypad (`inputmode`) and still hold strings.
 - No hover: a disabled control whose reason is a tooltip on desktop shows it as a line
-  under the control (`components/PhoneReason.tsx`).
+  under the control (`components/PhoneReason.tsx`). A `Select` with disabled options writes
+  one line per reason under itself: "Unavailable: Stop, Stop limit. {reason}" (the
+  phone's picker shows them greyed with no reason). A full batch says so under the ticket's
+  buttons.
+- **Keyboard** (`lib/useKeyboardOpen.ts`, A2-03): while it is up (a text field has focus
+  and the view is under 80% of its tallest at this width) the bottom bar is hidden, so the
+  form keeps the room. The top bar stays: live trading and Cancel all are always visible.
 - **Tiles** (`components/Tile.tsx`, A2-02) are rows, one per line: label and sub-line on
   the left, the value on the right at 18 px on one line. Portfolio's 1D / 1W / 1M / YTD
   control sits right above the history chart instead of in the page header.

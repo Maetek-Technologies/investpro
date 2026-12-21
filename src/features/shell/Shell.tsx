@@ -23,6 +23,7 @@ import { useFirstRunRedirect } from "../welcome/firstRun";
 import { useIsPhone } from "../../lib/useIsPhone";
 import { Banners } from "./Banners";
 import { BottomNav } from "./BottomNav";
+import { useKeyboardOpen } from "../../lib/useKeyboardOpen";
 import { ContentFrame } from "./ModeChips";
 import { useMode, useModeStore } from "./modeStore";
 import { PhoneTopBar } from "./PhoneTopBar";
@@ -67,6 +68,7 @@ export function Shell() {
   const guided = useMode() === "guided";
   // Phone layout (UI_SPEC §4.1): bottom bar instead of the side nav and the status bar.
   const phone = useIsPhone();
+  const keyboardOpen = useKeyboardOpen(phone);
   const askCoachAboutTerm = useAskCoachAboutTerm();
   const navigate = useNavigate();
   // Glossary "Read more" → the linked lesson (Guided only: Pro has no `/learn`).
@@ -108,7 +110,15 @@ export function Shell() {
           {guided ? <CoachDock /> : <OmniDock />}
         </div>
 
-        {phone ? <BottomNav /> : <StatusBar notice={<UpdateNotice />} />}
+        {phone ? (
+          // Hidden, not unmounted, while the keyboard is up: it would take a fifth of what
+          // is left of the screen (UI_SPEC §4.1).
+          <div className={keyboardOpen ? "hidden" : "contents"} data-testid="bottom-nav-wrap">
+            <BottomNav />
+          </div>
+        ) : (
+          <StatusBar notice={<UpdateNotice />} />
+        )}
 
         {/* The one polite live region (UI_SPEC §9): order status changes, alert fires. */}
         <LiveRegion />

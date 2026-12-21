@@ -885,6 +885,7 @@ export function Ticket() {
               Preview batch
             </Button>
           </div>
+          <PhoneReason>{batchCount >= MAX_BATCH ? BATCH_FULL : undefined}</PhoneReason>
           <p className="text-[12px] text-muted">{PREVIEW_NOTE}</p>
         </div>
       </form>

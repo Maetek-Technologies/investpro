@@ -241,12 +241,16 @@ phone version of tray mode.
   is open). An audit of every Pro screen and sheet with DevTools finds no tap target under
   48 x 48 px. Price and quantity fields open the decimal keypad. Disabled-reason tooltips
   that mattered (Replace, Cancel pending, Extended hours) are written out on the phone.
-  Left for A2: the bottom bar stays above the keyboard while typing; Guided screens (A5).
+  Left for later: Guided screens (A5). (The bottom bar above the keyboard was fixed in A2-03.)
 - The Alerts screen still describes tray mode on the phone (A3).
 - A0-08: done (see the task).
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- A2-03: done. The ticket at 360 px: every order type (the trailing offset row), Good till
+  date, VWAP/TWAP times, DMA destination, the short callout, option contracts (OSI kept,
+  writing blocked) and field errors. Disabled options' reasons are written out under each
+  select; the bottom bar hides while the keyboard is up.
 - A2-02: done. Portfolio at 360 px: no sideways scroll, no split figures; tiles are rows
   (UI_SPEC §4.1), the range control sits above the history chart, positions are cards (A1).
 - A2-01: done. The safety tour, Connect and Settings use the phone's wording (UI_SPEC
