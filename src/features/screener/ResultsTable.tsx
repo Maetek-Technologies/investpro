@@ -4,6 +4,7 @@
 // after it and show the image (see Logo.tsx).
 import { useEffect, useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { DataTable, type DataTableColumn } from "../../components";
 import { TriangleDownIcon, TriangleUpIcon } from "../../components/icons";
 import type { ScreenerColumn, ScreenerSort } from "../../lib/types";
@@ -73,6 +74,7 @@ function SelectAll({
   disabled: boolean;
   onChange: (checked: boolean) => void;
 }) {
+  const phone = useIsPhone();
   const ref = useRef<HTMLInputElement>(null);
   useEffect(() => {
     if (ref.current) ref.current.indeterminate = indeterminate;
@@ -89,6 +91,12 @@ function SelectAll({
         disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
       />
+      {/* Phone: the sort buttons aren't beside it, so say what it does. */}
+      {phone && (
+        <span aria-hidden="true" className="ml-2">
+          Select all
+        </span>
+      )}
     </label>
   );
 }
@@ -111,6 +119,9 @@ export function ResultsTable({
   onSelectAll,
 }: ResultsTableProps) {
   const navigate = useNavigate();
+  // Phone (A2-06): the filter sheet's "Sort by" sorts; header sort buttons would wrap
+  // into three rows above the cards, so only "select all" stays there.
+  const phone = useIsPhone();
   const cells = rows[0]?.cells ?? [];
   // Logo columns first (after the checkboxes), the rest in response order.
   const header = [...cells.filter(isLogoColumn), ...cells.filter((c) => !isLogoColumn(c))];
@@ -177,7 +188,9 @@ export function ResultsTable({
       label: h.name,
       phone: isSymbol ? "title" : i < 8 ? "value" : "more",
       sort: dir === "ASC" ? "ascending" : dir === "DESC" ? "descending" : "none",
-      header: (
+      header: phone ? (
+        h.name
+      ) : (
         <button
           type="button"
           disabled={sortDisabled}

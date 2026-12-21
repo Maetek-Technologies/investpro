@@ -48,7 +48,7 @@ export function SortPicker({ info, sorts, onChange, disabled }: SortPickerProps)
 
   return (
     <div className="flex flex-wrap items-end gap-3" role="group" aria-label="Sort">
-      <Field label="Sort by" id={fieldId} className="w-56">
+      <Field label="Sort by" id={fieldId} className="w-56 max-md:w-full">
         <Select
           value={name}
           disabled={disabled}
@@ -60,7 +60,7 @@ export function SortPicker({ info, sorts, onChange, disabled }: SortPickerProps)
           }}
         />
       </Field>
-      <Field label="Order" id={dirId} className="w-56">
+      <Field label="Order" id={dirId} className="w-56 max-md:w-full">
         <Select
           value={direction}
           disabled={disabled || name === NO_SORT}

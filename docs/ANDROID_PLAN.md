@@ -247,6 +247,9 @@ phone version of tray mode.
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- A2-06: done. Screeners: filters in a bottom sheet (summary card with Edit filters and
+  Run; errors open the sheet, results close it), full-width filter fields, results as cards
+  with Select all only, Send to watchlist. Checked on the emulator at 360 px.
 - A2-05: done. Markets (calendar as cards instead of a sideways table), the instrument page
   (actions two a row; News and Events tabs) and watchlists at 360 px. Fixed on desktop too:
   the watchlist "Trade" button was still a disabled Phase 2 placeholder; it now opens the

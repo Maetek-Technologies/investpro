@@ -262,6 +262,13 @@ paths redirect to `/portfolio`.
   event (time, name, impact; then Actual / Estimate / Previous), with no inner scroll box.
   The instrument page's actions are two a row (Buy | Sell), the watchlist picker a row of
   its own.
+- **Screeners** (A2-06): the filters card is a summary ("1 filter · Sorted by Market Cap,
+  descending", "Unsaved changes") with "Edit filters" and "Run". "Edit filters" opens the
+  builder in a bottom sheet (title: the screener's name or "Filters") with the save
+  actions, filter rows (field and Remove on one line, the rest full width), Sort by and
+  Order, "Add filter" and "Run". A run with results closes the sheet; a filter that needs
+  fixing (before or after the run) opens it. Results are cards; sorting is the sheet's
+  "Sort by", so only "Select all" sits above them.
 - **Tiles** (`components/Tile.tsx`, A2-02) are rows, one per line: label and sub-line on
   the left, the value on the right at 18 px on one line. Portfolio's 1D / 1W / 1M / YTD
   control sits right above the history chart instead of in the page header.
