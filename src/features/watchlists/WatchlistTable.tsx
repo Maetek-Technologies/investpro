@@ -1,21 +1,30 @@
 // Watchlist table (UI_SPEC §5.6): SYMBOL, LAST, CHG, CHG %, BID, ASK, VOLUME, row actions
-// "Trade" and "Remove". Live prices come from the quote poller via useQuotes.
-import { Link } from "react-router-dom";
+// "Trade" and "Remove". Live prices come from the quote poller via useQuotes. Trade opens
+// the order ticket with the symbol, side Buy (Pro), or the Guided trade (Guided), the same
+// way as the instrument page's Buy; it never sends anything.
+import { Link, useNavigate } from "react-router-dom";
 import {
   Button,
   Change,
   DataTable,
   decimalSign,
+  PhoneReason,
   Price,
   TAP_TARGET,
   type DataTableColumn,
 } from "../../components";
 import { cx } from "../../components/cx";
 import { fmtPctRaw, fmtQty } from "../../lib/format";
-import type { MarketDataSnapshot, WatchlistItemEntry } from "../../lib/types";
+import type { Instrument, MarketDataSnapshot, WatchlistItemEntry } from "../../lib/types";
 import { useQuotes } from "../../lib/useQuotes";
 import { instrumentPath } from "../market/instrument";
+import { useTicketStore } from "../orders/useTicketStore";
+import { useMode } from "../shell/modeStore";
+import { guidedUnavailable } from "../trade/availability";
 import { itemInstrumentIds } from "./queries";
+
+/** Trade can't open anything without the instrument's details. */
+export const TRADE_NO_INSTRUMENT = "This symbol's details didn't load.";
 
 const DASH = "—";
 
@@ -84,6 +93,19 @@ export type WatchlistTableProps = {
 };
 
 export function WatchlistTable({ watchlistName, rows, onRemove, removingId }: WatchlistTableProps) {
+  const guided = useMode() === "guided";
+  const openTicket = useTicketStore((s) => s.openTicket);
+  const navigate = useNavigate();
+  const tradeReason = (inst: Instrument | null | undefined): string | null =>
+    !inst ? TRADE_NO_INSTRUMENT : guided ? guidedUnavailable(inst) : null;
+  const trade = (inst: Instrument) => {
+    if (guided) {
+      navigate(`/trade/${encodeURIComponent(inst.id)}?side=buy`);
+      return;
+    }
+    openTicket({ symbol: inst.symbol, instrumentId: inst.id, instrument: inst, side: "BUY" });
+    navigate("/orders");
+  };
   const columns: DataTableColumn<WatchlistRow>[] = [
     { key: "symbol", header: "Symbol", cell: (r) => <SymbolCell item={r.item} /> },
     {
@@ -129,13 +151,16 @@ export function WatchlistTable({ watchlistName, rows, onRemove, removingId }: Wa
       width: "170px",
       cell: (r) => {
         const symbol = rowSymbol(r.item);
+        const inst = r.item.instrument;
+        const reason = tradeReason(inst);
         return (
-          <div className="flex justify-end gap-2">
+          <div className="flex flex-wrap justify-end gap-2">
             <Button
               size="sm"
-              disabled
-              title="Order ticket arrives in Phase 3"
+              disabled={reason !== null}
+              title={reason ?? undefined}
               aria-label={`Trade ${symbol}`}
+              onClick={() => inst && reason === null && trade(inst)}
             >
               Trade
             </Button>
@@ -148,6 +173,11 @@ export function WatchlistTable({ watchlistName, rows, onRemove, removingId }: Wa
             >
               Remove
             </Button>
+            {reason && (
+              <div className="hidden basis-full text-right max-md:block">
+                <PhoneReason>{reason}</PhoneReason>
+              </div>
+            )}
           </div>
         );
       },

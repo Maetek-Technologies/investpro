@@ -258,6 +258,10 @@ paths redirect to `/portfolio`.
 - **Keyboard** (`lib/useKeyboardOpen.ts`, A2-03): while it is up (a text field has focus
   and the view is under 80% of its tallest at this width) the bottom bar is hidden, so the
   form keeps the room. The top bar stays: live trading and Cancel all are always visible.
+- **Markets** (A2-05): the economic calendar is a list of day headings and one card per
+  event (time, name, impact; then Actual / Estimate / Previous), with no inner scroll box.
+  The instrument page's actions are two a row (Buy | Sell), the watchlist picker a row of
+  its own.
 - **Tiles** (`components/Tile.tsx`, A2-02) are rows, one per line: label and sub-line on
   the left, the value on the right at 18 px on one line. Portfolio's 1D / 1W / 1M / YTD
   control sits right above the history chart instead of in the page header.
@@ -501,6 +505,10 @@ show in a loss callout under the button with a "Dismiss" button.
 Not drawn on the canvas; build them from the same components:
 - **Watchlists**: left list of watchlists (create / delete; the API has no rename), right table: SYMBOL,
   LAST, CHG, CHG %, BID, ASK, VOLUME; row actions "Trade", "Remove". "Add symbol" search.
+  **As built (A2-05):** "Trade" opens the order ticket with the symbol and side Buy and goes
+  to `/orders` (Guided: `/trade/:id?side=buy`, disabled with the reason for options, OSI
+  symbols and OTC stocks), like the instrument page's Buy; it sends nothing. Disabled with
+  "This symbol's details didn't load." when the item has no instrument.
 - **Screeners**: filter builder generated from `/screener/catalog` (one row per filter:
   field select → operator select → value input; "Add filter"), "Run", results table with
   columns from the response, "Save screener", "Send to watchlist…".

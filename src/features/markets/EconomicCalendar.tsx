@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Badge, Card, EmptyState, ErrorState } from "../../components";
 import { getEconomicEvents } from "../../lib/ipc";
 import { toAppError, type EconomicEvent } from "../../lib/types";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { PanelSkeleton } from "../research/PanelStates";
 import { fmtEtTime, fmtFigure, groupByDay, impactLabel } from "./marketsFormat";
 
@@ -39,7 +40,44 @@ function EventRow({ e }: { e: EconomicEvent }) {
   );
 }
 
+/** Phone (UI_SPEC §7.1): one card per event, no sideways scroll. */
+function EventCard({ e }: { e: EconomicEvent }) {
+  const impact = impactLabel(e.impact);
+  const figures = [
+    ["Actual", e.actual, "text-text"],
+    ["Estimate", e.estimate, "text-text-2"],
+    ["Previous", e.previous, "text-text-2"],
+  ] as const;
+  return (
+    <li className="flex flex-col gap-2 border-t border-line-soft px-3 py-2.5">
+      <div className="flex items-baseline gap-2">
+        <time
+          dateTime={e.timestamp}
+          className="font-num text-[13px] whitespace-nowrap text-text-2 tabular-nums"
+        >
+          {fmtEtTime(e.timestamp)}
+        </time>
+        <span className="min-w-0 flex-1 text-[14px] text-text">{e.name}</span>
+        {impact && <Badge tone={e.impact === "HIGH" ? "info" : "outline"}>{impact}</Badge>}
+      </div>
+      <dl className="grid grid-cols-3 gap-2">
+        {figures.map(([label, value, tone]) => (
+          <div key={label} className="flex flex-col gap-0.5">
+            <dt className="text-[11px] font-semibold tracking-[0.06em] text-muted uppercase">
+              {label}
+            </dt>
+            <dd className={`font-num text-[13px] whitespace-nowrap tabular-nums ${tone}`}>
+              {fmtFigure(value, e.unit)}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </li>
+  );
+}
+
 export function EconomicCalendar() {
+  const phone = useIsPhone();
   const q = useQuery({
     queryKey: economicEventsKey,
     queryFn: () => getEconomicEvents(),
@@ -53,6 +91,23 @@ export function EconomicCalendar() {
     body = <ErrorState error={toAppError(q.error)} onRetry={() => void q.refetch()} />;
   } else if (q.data.length === 0) {
     body = <EmptyState text="No US economic events in the next 7 days." />;
+  } else if (phone) {
+    body = (
+      <div aria-label="US economic events, New York time" role="region">
+        {groupByDay(q.data).map((day) => (
+          <section key={day.key} aria-label={day.label}>
+            <h3 className="border-t border-line bg-s2 px-3 py-1.5 text-[12px] font-semibold text-text-2">
+              {day.label}
+            </h3>
+            <ul>
+              {day.events.map((e, i) => (
+                <EventCard key={`${e.timestamp}-${e.name}-${i}`} e={e} />
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
+    );
   } else {
     body = (
       <div className="max-h-[420px] overflow-auto">

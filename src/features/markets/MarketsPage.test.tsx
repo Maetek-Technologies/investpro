@@ -221,6 +221,35 @@ describe("MarketsPage", () => {
     expect(within(uom).getByText("52.1")).toBeInTheDocument();
   });
 
+  it("on a phone the calendar is cards per day, never a sideways table (A2-05)", async () => {
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    try {
+      renderPage();
+      const cal = card("Economic calendar");
+      const list = await within(cal).findByRole("region", {
+        name: "US economic events, New York time",
+      });
+      expect(within(cal).queryByRole("table")).not.toBeInTheDocument();
+      const day = within(list).getByRole("region", { name: "Thu, Dec 10" });
+      const [cpi] = within(day).getAllByRole("listitem");
+      expect(cpi).toHaveTextContent("CPI m/m");
+      expect(within(cpi).getByText("08:30")).toBeInTheDocument();
+      expect(within(cpi).getByText("High")).toBeInTheDocument();
+      for (const label of ["Actual", "Estimate", "Previous"]) {
+        expect(within(cpi).getByText(label).tagName).toBe("DT");
+      }
+      expect(within(cpi).getAllByText("0.30%")).toHaveLength(2);
+      expect(within(cpi).getByText("0.20%").className).toContain("whitespace-nowrap");
+      expect(list.className).not.toContain("overflow");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("shows the calendar's empty and error states", async () => {
     getEconomicEvents.mockResolvedValueOnce([]);
     const { unmount } = renderPage();

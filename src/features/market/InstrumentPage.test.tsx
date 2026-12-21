@@ -410,6 +410,10 @@ describe("instrumentBadges", () => {
     renderAt("/instrument/AAPL");
     const button = await screen.findByRole("button", { name: "Add to watchlist" });
     expect(button).toBeDisabled();
+    // A phone can't show the tooltip, so the reason is written out there (A2-05).
+    const reason = await screen.findByText("Create a watchlist first");
+    expect(reason.tagName).toBe("P");
+    expect(reason.className).toContain("max-md:block");
   });
 
   it("adds the instrument by UUID to the chosen watchlist", async () => {

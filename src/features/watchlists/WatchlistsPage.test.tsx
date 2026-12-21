@@ -20,6 +20,9 @@ import {
 } from "./testData";
 import { NO_SYMBOLS_TEXT, NO_WATCHLISTS_TEXT, WatchlistsPage } from "./WatchlistsPage";
 import { unnamedControls } from "../../test/a11y";
+import { useTicketStore } from "../orders/useTicketStore";
+import { useModeStore } from "../shell/modeStore";
+import { TRADE_NO_INSTRUMENT } from "./WatchlistTable";
 
 vi.mock("../../lib/ipc", () => ({
   listWatchlists: vi.fn(),
@@ -44,7 +47,7 @@ const m = {
 
 function Location() {
   const loc = useLocation();
-  return <p data-testid="location">{loc.pathname}</p>;
+  return <p data-testid="location">{`${loc.pathname}${loc.search}`}</p>;
 }
 
 function renderAt(path: string) {
@@ -57,6 +60,8 @@ function renderAt(path: string) {
           <Route path="/watchlists" element={<WatchlistsPage />} />
           <Route path="/watchlists/:id" element={<WatchlistsPage />} />
           <Route path="/instrument/:id" element={<p>Instrument page</p>} />
+          <Route path="/orders" element={<p>Orders page</p>} />
+          <Route path="/trade/:id" element={<p>Guided trade</p>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -71,6 +76,8 @@ describe("WatchlistsPage", () => {
     for (const fn of Object.values(m)) fn.mockReset();
     vi.mocked(ipc.setQuoteSubscriptions).mockClear();
     m.list.mockResolvedValue(ENTRIES);
+    useTicketStore.getState().reset();
+    useModeStore.setState({ state: null });
     m.get.mockImplementation((id: string) =>
       Promise.resolve(detail({ id, name: ENTRIES.find((e) => e.id === id)?.name ?? "Tech" })),
     );
@@ -133,7 +140,7 @@ describe("WatchlistsPage", () => {
     expect(osi.textContent).toBe(TSLA_CALL_OSI);
     expect(osi.className).toContain("whitespace-pre");
     expect(osi.className).toContain("font-num");
-    expect(within(rows[0]).getByRole("button", { name: "Trade AAPL" })).toBeDisabled();
+    expect(within(rows[0]).getByRole("button", { name: "Trade AAPL" })).toBeEnabled();
 
     await act(async () => {
       await flushQuoteSubscriptions();
@@ -153,12 +160,54 @@ describe("WatchlistsPage", () => {
     expect(unnamedControls()).toEqual([]);
   });
 
+  it("Trade opens the order ticket with the symbol, side Buy, and sends nothing", async () => {
+    const user = userEvent.setup();
+    useModeStore.getState().setState({
+      mode: "pro",
+      money: "real",
+      canTurnOnPro: true,
+      proBlockers: [],
+      epoch: 1,
+    });
+    useTicketStore.getState().openTicket({ symbol: "XLE", side: "SELL" });
+    useTicketStore.getState().consumePrefill();
+    renderAt("/watchlists");
+    await user.click(await screen.findByRole("button", { name: "Trade AAPL" }));
+    expect(location()).toBe("/orders");
+    const prefill = useTicketStore.getState().prefill;
+    expect(prefill).toMatchObject({ symbol: "AAPL", instrumentId: AAPL_ID, side: "BUY" });
+  });
+
+  it("in Guided mode Trade opens the Guided trade, and options say why they can't", async () => {
+    const user = userEvent.setup();
+    useModeStore.getState().setState({
+      mode: "guided",
+      money: "practice",
+      canTurnOnPro: false,
+      proBlockers: [],
+      epoch: 0,
+    });
+    renderAt("/watchlists");
+    // Accessible names collapse spaces; the OSI symbol itself is shown exactly (rule 6).
+    const option = await screen.findByRole("button", { name: /^Trade TSLA\s+270115C/ });
+    expect(option).toBeDisabled();
+    expect(option.getAttribute("title")).toBeTruthy();
+    expect(screen.getByText(option.getAttribute("title") ?? "").className).toContain(
+      "max-md:block",
+    );
+    await user.click(screen.getByRole("button", { name: "Trade AAPL" }));
+    expect(location()).toBe(`/trade/${AAPL_ID}?side=buy`);
+    expect(useTicketStore.getState().prefill).toBeNull();
+  });
+
   it("shows a dash for an item without instrument detail", async () => {
     m.get.mockResolvedValue(detail({ items: [item("i9", null)] }));
     renderAt("/watchlists/w1");
     const table = await screen.findByRole("table", { name: "Watchlist Tech" });
     const row = within(table).getAllByRole("row")[1];
     expect(within(row).getAllByRole("cell")[0]).toHaveTextContent("—");
+    expect(within(row).getByRole("button", { name: "Trade —" })).toBeDisabled();
+    expect(within(row).getByText(TRADE_NO_INSTRUMENT)).toBeInTheDocument();
   });
 
   it("shows the empty state for a watchlist with no symbols", async () => {

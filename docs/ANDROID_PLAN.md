@@ -247,6 +247,10 @@ phone version of tray mode.
 - Next: A2 (Pro screens on the phone), then A0-06 (CI).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- A2-05: done. Markets (calendar as cards instead of a sideways table), the instrument page
+  (actions two a row; News and Events tabs) and watchlists at 360 px. Fixed on desktop too:
+  the watchlist "Trade" button was still a disabled Phase 2 placeholder; it now opens the
+  ticket (side Buy) or the Guided trade. "Create a watchlist first" is written out.
 - A2-04: done. On the emulator against the mock: batch of two, preview (and its 60 s
   expiry), PIN, native "Send 2 live orders?", results; Replace (Before/After, native
   confirm), Cancel, the three order tabs, and a timed-out submit (callout, then the lookup

@@ -188,8 +188,9 @@ function Actions({ inst }: { inst: Instrument }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [trade]);
+  // Phone (UI_SPEC §4.1): two buttons a row; the watchlist picker takes a row of its own.
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-2 max-md:[&>button]:flex-[1_1_40%]">
       {viewOnly === null ? (
         <>
           <Button aria-keyshortcuts="B" onClick={() => trade("BUY")}>
