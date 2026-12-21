@@ -99,6 +99,14 @@ describe("InstructionDialog (UI_SPEC §5.7)", () => {
     expect(screen.getByRole("textbox", { name: "Quantity (contracts)" })).toHaveValue("2");
   });
 
+  it("gives each instruction a 48 px row on a phone (A2-07)", () => {
+    renderDialog();
+    for (const name of ["Exercise", "Do not exercise", "Contrary exercise"]) {
+      const label = screen.getByRole("radio", { name }).closest("label");
+      expect(label?.className).toContain("max-md:min-h-12");
+    }
+  });
+
   it("refuses a quantity above the held amount without calling Rust", async () => {
     const user = userEvent.setup();
     renderDialog();

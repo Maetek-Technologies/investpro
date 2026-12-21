@@ -269,6 +269,11 @@ paths redirect to `/portfolio`.
   Order, "Add filter" and "Run". A run with results closes the sheet; a filter that needs
   fixing (before or after the run) opens it. Results are cards; sorting is the sheet's
   "Sort by", so only "Select all" sits above them.
+- **Option chain** (A2-07): one side at a time, chosen with a Calls / Puts control (Calls
+  first); columns Strike (fixed on the left while the rest scrolls sideways), Bid, Ask,
+  Last, IV, Delta, OI, Contract (exact OSI; "Instruction…" on held long contracts); rows
+  48 px. "IV: ClearStreet does not provide implied volatility yet." is written under the
+  control. The option instruction dialog's radio rows are 48 px.
 - **Tiles** (`components/Tile.tsx`, A2-02) are rows, one per line: label and sub-line on
   the left, the value on the right at 18 px on one line. Portfolio's 1D / 1W / 1M / YTD
   control sits right above the history chart instead of in the page header.

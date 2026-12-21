@@ -12,7 +12,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { skipToken, useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router-dom";
-import { Button, EmptyState, ErrorState, Price, Segmented, Skeleton } from "../../components";
+import {
+  Button,
+  EmptyState,
+  ErrorState,
+  PhoneReason,
+  Price,
+  Segmented,
+  Skeleton,
+} from "../../components";
 import { cx } from "../../components/cx";
 import { compareDecimal } from "../../lib/decimal";
 import { fmtFixed, fmtPrice, fmtQty } from "../../lib/format";
@@ -25,6 +33,7 @@ import {
   type Position,
 } from "../../lib/types";
 import { useQuotes } from "../../lib/useQuotes";
+import { useIsPhone } from "../../lib/useIsPhone";
 import { useSelectedAccountId } from "../orders/useOrderData";
 import { useTicketStore } from "../orders/useTicketStore";
 import { InstructionButton, useInstructionDialog } from "./InstructionButton";
@@ -262,7 +271,7 @@ function SideCells({
           type="button"
           aria-label={`${side === "BUY" ? "Buy" : "Sell"} ${contract.symbol} at ${field} ${fmtPrice(price)}`}
           onClick={() => onPick({ contract, side, field, price })}
-          className="rounded-[4px] px-1 text-text hover:bg-s3 hover:text-accent-text"
+          className="rounded-[4px] px-1 text-text hover:bg-s3 hover:text-accent-text max-md:min-h-12 max-md:min-w-12"
         >
           <Price value={price} />
         </button>
@@ -303,14 +312,21 @@ function SideCells({
 
 const SIDE_HEADERS = ["Bid", "Ask", "Last", "IV", "Delta", "OI"] as const;
 
-function headerCell(label: string, key: string, align: "left" | "right" | "center" = "right") {
+function headerCell(
+  label: string,
+  key: string,
+  align: "left" | "right" | "center" = "right",
+  /** Desktop has a Calls / Puts row above (top-8); the phone table has one header row. */
+  top: "top-0" | "top-8" = "top-8",
+) {
   return (
     <th
       key={key}
       scope="col"
       title={label === "IV" ? IV_WITHHELD_TEXT : undefined}
       className={cx(
-        "sticky top-8 z-10 h-8 border-b border-line bg-s1 px-3 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-muted uppercase",
+        "sticky z-10 h-8 border-b border-line bg-s1 px-3 text-[11px] font-semibold tracking-[0.06em] whitespace-nowrap text-muted uppercase",
+        top,
         align === "right" ? "text-right" : align === "left" ? "text-left" : "text-center",
       )}
     >
@@ -331,7 +347,92 @@ type ChainTableProps = {
   onInstruct: (position: Position) => void;
 };
 
-function ChainTable({
+/** Phone (UI_SPEC §5.12, A2-07): one side at a time, strike fixed on the left. */
+function PhoneChainTable({
+  expiry,
+  rows,
+  snapshotFor,
+  underlyingLast,
+  onPick,
+  observeRow,
+  heldFor,
+  onInstruct,
+}: ChainTableProps) {
+  const [side, setSide] = useState<"CALL" | "PUT">("CALL");
+  const sideLabel = side === "CALL" ? "Calls" : "Puts";
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1 px-3 pt-3">
+        <Segmented<"CALL" | "PUT">
+          ariaLabel="Calls or puts"
+          size="md"
+          value={side}
+          onChange={setSide}
+          className="w-full [&>button]:flex-1"
+          options={[
+            { value: "CALL", label: "Calls" },
+            { value: "PUT", label: "Puts" },
+          ]}
+        />
+        <PhoneReason>{`IV: ${IV_WITHHELD_TEXT}`}</PhoneReason>
+      </div>
+      <div className="w-full overflow-x-auto" data-testid="phone-chain">
+        <table className="w-full border-collapse text-[13px]">
+          <caption className="sr-only">{`Option chain, ${fmtExpiry(expiry)}, ${sideLabel.toLowerCase()}`}</caption>
+          <thead>
+            <tr>
+              <th
+                scope="col"
+                className="sticky top-0 left-0 z-20 h-8 border-r border-b border-line bg-s3 px-3 text-center text-[11px] font-semibold tracking-[0.06em] text-muted uppercase"
+              >
+                Strike
+              </th>
+              {SIDE_HEADERS.map((h) => headerCell(h, h, "right", "top-0"))}
+              {headerCell("Contract", "osi", "left", "top-0")}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((row) => {
+              const contract = side === "CALL" ? row.call : row.put;
+              return (
+                <tr
+                  key={row.strike}
+                  ref={observeRow}
+                  data-strike={row.strike}
+                  data-testid="chain-row"
+                  className="h-12 border-b border-line-soft odd:bg-s1 even:bg-row-alt"
+                >
+                  <th
+                    scope="row"
+                    className="sticky left-0 z-10 border-r border-line bg-s3 px-3 text-center font-num font-semibold tabular-nums text-text"
+                  >
+                    {fmtPrice(row.strike)}
+                  </th>
+                  <SideCells
+                    contract={contract}
+                    snapshot={contract ? snapshotFor(contract.id) : undefined}
+                    itm={isItm(side, row.strike, underlyingLast)}
+                    osiFirst={false}
+                    onPick={onPick}
+                    held={contract ? heldFor(contract.id) : undefined}
+                    onInstruct={onInstruct}
+                  />
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+function ChainTable(props: ChainTableProps) {
+  const phone = useIsPhone();
+  return phone ? <PhoneChainTable {...props} /> : <DesktopChainTable {...props} />;
+}
+
+function DesktopChainTable({
   expiry,
   rows,
   snapshotFor,

@@ -2,7 +2,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMarketDataUpdates } from "../../lib/events";
 import { createQueryClient } from "../../lib/queryClient";
 import type { MarketDataSnapshot, OptionChain, OptionsContract } from "../../lib/types";
@@ -482,6 +482,46 @@ describe("ChainPage", () => {
       }
     } finally {
       useSessionStore.getState().setSession(null);
+    }
+  });
+});
+
+describe("ChainPage on a phone (A2-07)", () => {
+  beforeEach(() => {
+    invoke.mockClear();
+    listeners.clear();
+    standardHandlers();
+    vi.stubGlobal("matchMedia", () => ({
+      matches: true,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("shows calls or puts, strike first and fixed, OSI exact, IV reason written out", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    expect(await screen.findByRole("rowheader", { name: "250.00" })).toBeInTheDocument();
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(headers).toEqual(["Strike", "Bid", "Ask", "Last", "IV", "Delta", "OI", "Contract"]);
+    const strike = screen.getByRole("rowheader", { name: "250.00" });
+    expect(strike.className).toContain("sticky");
+    expect(strike.className).toContain("left-0");
+    expect(screen.getByText(`IV: ${IV_WITHHELD_TEXT}`)).toBeInTheDocument();
+
+    const cells = () =>
+      Array.from(rowFor("250.00").querySelectorAll("td")).map((c) => c.textContent);
+    expect(cells()).toEqual(["3.95", "4.05", "4.00", "—", "0.48", "1,850", OSI_250C]);
+
+    await user.click(screen.getByRole("button", { name: "Puts" }));
+    expect(cells()).toEqual(["6.40", "6.60", "—", "—", "−0.52", "900", "TSLA  270115P00250000"]);
+    expect(screen.getByRole("table")).toHaveAccessibleName(/puts$/);
+    // A strike with no put: dashes, nothing to tap.
+    expect(within(rowFor("260.00")).queryAllByRole("button")).toHaveLength(0);
+    expect(unnamedControls()).toEqual([]);
+    for (const [cmd] of invoke.mock.calls) {
+      expect(READ_ONLY_COMMANDS.has(cmd)).toBe(true);
     }
   });
 });
