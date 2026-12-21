@@ -237,16 +237,54 @@ mod android {
     }
 
     /// Call once [`AppState`] is managed: reads the notification permission (never asks),
-    /// then starts the service if the setting is on.
+    /// then starts the service if the setting is on (unless "Stop" was tapped while the app
+    /// was closed: then the setting is saved off).
     pub fn attach(app: AppHandle) {
         let _ = APP.set(app.clone());
         tauri::async_runtime::spawn_blocking(move || {
             if let Some(state) = app.try_state::<AppState>() {
+                if stop_tapped_while_closed(&app) {
+                    save_off(&state);
+                }
                 apply(&app, state.alert_watch.set_notifications(read(&app)));
                 let on = state.settings.get().tray_mode;
                 apply(&app, state.alert_watch.set_wanted(on));
             }
         });
+    }
+
+    #[derive(serde::Deserialize)]
+    struct StopTapped {
+        tapped: bool,
+    }
+
+    /// `AlertWatchPlugin.takeStopTapped`: true once after "Stop" was tapped with the app
+    /// closed. Blocking.
+    fn stop_tapped_while_closed(app: &AppHandle) -> bool {
+        let answer = app.try_state::<Service>().map(|service| {
+            service
+                .0
+                .run_mobile_plugin::<StopTapped>("takeStopTapped", ())
+        });
+        match answer {
+            Some(Ok(a)) => a.tapped,
+            Some(Err(e)) => {
+                tracing::warn!(error = %e, "couldn't read whether Stop was tapped");
+                false
+            }
+            None => false,
+        }
+    }
+
+    /// Saves "Watch price alerts in the background" as off (blocking: writes settings.json).
+    fn save_off(state: &AppState) {
+        let patch = SettingsPatch {
+            tray_mode: Some(false),
+            ..SettingsPatch::default()
+        };
+        if let Err(e) = state.settings.update(&patch) {
+            tracing::warn!(error = %e.message, "couldn't save watching alerts as off");
+        }
     }
 
     /// An InvestPro screen became visible (`screens.rs`, on the main thread: the plugin
@@ -411,17 +449,33 @@ mod android {
         _env: *mut c_void,
         _class: *mut c_void,
     ) {
-        with_state(|_, state| {
+        with_state(|app, state| {
             state.alert_watch.stop_tapped();
-            let settings = state.settings.clone();
             // Saving writes settings.json: off the async runtime.
+            let app = app.clone();
             tauri::async_runtime::spawn_blocking(move || {
-                let patch = SettingsPatch {
-                    tray_mode: Some(false),
-                    ..SettingsPatch::default()
-                };
-                if let Err(e) = settings.update(&patch) {
-                    tracing::warn!(error = %e.message, "couldn't save watching alerts as off");
+                if let Some(state) = app.try_state::<AppState>() {
+                    save_off(&state);
+                }
+            });
+        });
+    }
+
+    /// The app bound to the service, which stopped the closed-app watcher first
+    /// (`background_watch.rs`): read the alert rules again, as it may have fired some.
+    #[unsafe(no_mangle)]
+    extern "system" fn Java_com_investpro_app_AlertWatch_tookOver(
+        _env: *mut c_void,
+        _class: *mut c_void,
+    ) {
+        with_state(|app, _| {
+            let app = app.clone();
+            // A database read: off the main thread.
+            tauri::async_runtime::spawn_blocking(move || {
+                if let Some(state) = app.try_state::<AppState>()
+                    && let Err(e) = state.alerts.reload()
+                {
+                    tracing::warn!(error = %e.message, "couldn't read the alert rules again");
                 }
             });
         });
@@ -529,57 +583,73 @@ mod tests {
     fn a3_the_android_service_is_declared_and_reports_to_rust() {
         macro_rules! android {
             ($path:literal) => {
-                include_str!(concat!("../gen/android/app/src/main/", $path))
+                include_str!(concat!("../gen/android/app/src/main/", $path)).replace("\r\n", "\n")
             };
         }
-        let manifest = android!("AndroidManifest.xml").replace("\r\n", "\n");
+        let manifest = android!("AndroidManifest.xml");
         for permission in ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_SPECIAL_USE"] {
             assert!(manifest.contains(&format!(
                 "<uses-permission android:name=\"android.permission.{permission}\" />"
             )));
         }
+        // A3-03: its own process, so it outlives the app's (closed from the recent apps).
         assert!(manifest.contains(
-            "android:name=\".AlertService\"\n            android:exported=\"false\"\n            android:stopWithTask=\"true\"\n            android:foregroundServiceType=\"specialUse\">"
+            "android:name=\".AlertService\"\n            android:exported=\"false\"\n            android:process=\":watch\"\n            android:foregroundServiceType=\"specialUse\">"
         ));
+        assert!(!manifest.contains("stopWithTask"));
         assert!(manifest.contains("android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"));
 
         let jni = android!("java/com/investpro/app/AlertWatch.kt");
         assert!(jni.contains("package com.investpro.app"));
         assert!(jni.contains("object AlertWatch"));
-        for method in ["serviceStarted", "serviceStopped", "stopTapped"] {
+        for method in ["serviceStarted", "serviceStopped", "stopTapped", "tookOver"] {
             assert!(jni.contains(&format!("@JvmStatic external fun {method}()")));
         }
 
-        let plugin = android!("java/com/investpro/app/AlertWatchPlugin.kt").replace("\r\n", "\n");
+        let plugin = android!("java/com/investpro/app/AlertWatchPlugin.kt");
         assert!(plugin.contains("@TauriPlugin\nclass AlertWatchPlugin(private val activity: Activity) : Plugin(activity)"));
         for command in [
             "start",
             "stop",
+            "takeStopTapped",
             "notifications",
             "markAsked",
             "openNotificationSettings",
         ] {
             assert!(plugin.contains(&format!("@Command\n  fun {command}(invoke: Invoke)")));
         }
+        // Reports arrive from the service's process by broadcast, to this app only.
+        assert!(plugin.contains("ContextCompat.RECEIVER_NOT_EXPORTED"));
+        assert!(plugin.contains("AlertService.ACTION_STARTED -> AlertWatch.serviceStarted()"));
+        assert!(plugin.contains("AlertService.ACTION_STOPPED -> AlertWatch.serviceStopped()"));
+        assert!(plugin.contains("AlertService.ACTION_STOP_TAPPED -> AlertWatch.stopTapped()"));
+        assert!(plugin.contains("AlertWatch.tookOver()"));
+        // Binding never keeps the service alive by itself: Stop must stop it.
+        assert!(plugin.contains("context.bindService(intent(), connection, 0)"));
 
         let service = android!("java/com/investpro/app/AlertService.kt");
         assert!(service.contains("class AlertService : Service()"));
-        assert!(service.contains("AlertWatch.stopTapped()"));
-        assert!(service.contains("AlertWatch.serviceStarted()"));
-        assert!(service.contains("AlertWatch.serviceStopped()"));
+        assert!(service.contains("setPackage(packageName)"));
         assert!(service.contains("FOREGROUND_SERVICE_TYPE_SPECIAL_USE"));
-        // Restarted by Android in a process without the app: stop, never call Rust.
-        let service = service.replace("\r\n", "\n");
+        // The app bound: the closed-app watcher stops before the app checks prices.
         assert!(service.contains(
-            "if (!AlertWatch.appStarted) {\n      stopSelf()\n      return START_NOT_STICKY"
+            "override fun onBind(intent: Intent?): IBinder {\n    appBound = true\n    stopWatching()"
         ));
-        assert!(
-            service.contains("if (AlertWatch.appStarted) {\n      AlertWatch.serviceStopped()")
-        );
-        assert!(plugin.contains("fun start(invoke: Invoke) {\n    AlertWatch.appStarted = true"));
-        assert!(jni.contains("@Volatile var appStarted = false"));
-        // Never restarted without the app: Rust wouldn't be there to check prices.
-        assert!(!service.contains("START_STICKY"));
+        assert!(service.contains("if (!destroyed && foreground && !appBound) startWatching()"));
+        // Never restarted by Android with nothing set up to watch.
+        assert!(!service.contains("START_STICKY\n") && !service.contains("return START_STICKY"));
+
+        let watcher = android!("java/com/investpro/app/BackgroundWatch.kt");
+        for method in [
+            "start(dataDir: String): Boolean",
+            "stop()",
+            "nextNote(): String?",
+        ] {
+            assert!(watcher.contains(&format!("@JvmStatic external fun {method}")));
+        }
+        let keyring = include_str!("../gen/android/app/src/main/java/io/crates/keyring/Keyring.kt");
+        assert!(keyring.contains("package io.crates.keyring"));
+        assert!(keyring.contains("external fun initializeNdkContext(context: Context)"));
     }
 
     #[test]

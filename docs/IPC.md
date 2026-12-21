@@ -615,6 +615,15 @@ the service or refused to start it (the app tries again when it is next on scree
 setting is off. **Stop** in the notification saves `trayMode: false`. Always `off` on desktop.
 The service is reached from Rust only (`alert_watch.rs`, an app plugin with no commands); no
 capability grants a webview the `alert-watch` plugin.
+A3-03: the service runs in its own process (`:watch`) and outlives the app's. The app binds
+to it while watching is on; once the app's process is gone (closed from the recent apps,
+Back on the first screen) the service watches the price alerts itself
+(`background_watch.rs`: the saved key, the rules in the database, the clock and alert
+quote pollers; no session, no account, and every guarded request refused before sending).
+When the app starts again it binds, the service stops that watcher first, and the app
+reads the rules again. The service reports to the app by broadcasts to the app's package
+(started, stopped, Stop tapped); a Stop tapped while the app was closed is saved as
+`trayMode: false` when the app next starts. None of this reaches the webview.
 A3-02: `notifications` is Android's notification permission, read at start and each time the
 app comes back on screen (so a change in Android settings shows up). It is asked for, never
 at launch, when `update_settings` turns `trayMode` on (before the service starts; asked

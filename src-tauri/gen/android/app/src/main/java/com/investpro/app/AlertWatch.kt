@@ -1,15 +1,13 @@
 package com.investpro.app
 
-// Tells Rust about the alert-watch service (src-tauri/src/alert_watch.rs). The native library
-// is loaded by the generated `Rust` object, before any screen starts the service.
+// Tells Rust in the app's process about the alert-watch service
+// (src-tauri/src/alert_watch.rs). Called only from AlertWatchPlugin, in the app's process;
+// the service runs in its own process and reports by broadcast.
 object AlertWatch {
-  // True once the app (Rust) asked for the service in this process. Android can restart the
-  // service on its own in a new process without the app; it must then stop at once, never
-  // call into Rust, and never show "Watching" when nothing is checking prices.
-  @Volatile var appStarted = false
-
   @JvmStatic external fun serviceStarted()
   @JvmStatic external fun serviceStopped()
   // "Stop" in the notification: watching goes off and the setting is saved as off.
   @JvmStatic external fun stopTapped()
+  // The app is bound: the closed-app watcher has stopped; read the alert rules again.
+  @JvmStatic external fun tookOver()
 }

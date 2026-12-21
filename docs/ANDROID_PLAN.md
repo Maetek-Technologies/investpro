@@ -158,6 +158,13 @@ Each task: usable at 360 px, existing tests pass, new layout tests, checked on a
   not at launch; if it is refused or Android stops the service, the Alerts screen says
   alerts are not being watched.
 
+#### A3-03 Watching after the app is closed (user decision 2026-12-20)
+- **Files**: `background_watch.rs`, `AlertService.kt` (own `:watch` process),
+  `BackgroundWatch.kt`, `AlertWatchPlugin.kt`
+- **Done when**: with watching on, closing InvestPro (recent apps, or Back on the first
+  screen) keeps price alerts watched and firing; Stop works with the app closed; opening the
+  app takes over with no double checking. The closed-app watcher can't trade.
+
 ### A4: Release
 
 #### A4-01 Signing
@@ -254,8 +261,8 @@ phone version of tray mode.
   locked; off screen only the alert instrument's snapshot and the clock were requested (no
   orders, positions, balances or Omni; a logging proxy showed it); Stop in the notification
   stopped it and saved the setting off; the webview can't call the plugin. Removing the app
-  from recents ends the app (Tauri exits the process), so the service stops with it
-  (`stopWithTask`); a service Android restarts without the app stops at once. Not seen on
+  from recents ends the app (Tauri exits the process); since A3-03 the service lives in its
+  own process and keeps watching (see A3-03). Not seen on
   the emulator: Android stopping the service on its own (the shell can't), so `stopped` and
   the restart on return are covered by tests only.
 - A3-02: done. Notification permission is asked for when "Watch price alerts in the
@@ -273,6 +280,18 @@ phone version of tray mode.
   quotes are polled every 15 s while the market is open (60 s closed), not every 3 s. On the
   emulator a logging proxy showed one AAPL snapshot every 15 s off screen, then a full poll
   at once on return and every 3 s after.
+- A3-03: done (user decision 2026-12-20: swipe-away must not stop watching). The service
+  runs in its own `:watch` process; when the app's process ends it runs an alerts-only
+  watcher there (`background_watch.rs`; no session, every order request refused) until the
+  app binds again. On the emulator against the mock (a logging proxy): swiped away from
+  recents → the app's process died, `:watch` kept polling market hours once a minute and
+  the AAPL quote every 15 s; AAPL to 410.00 → "InvestPro alert: AAPL is at 410.00, above
+  400.00." posted with the app closed; reopened → the watcher's polls stopped, the app's
+  resumed. Stop tapped with the app closed → service and notification gone, setting off at
+  the next start; Stop with the app in the background → off at once. Back on the first
+  screen → the watcher took over the same way. The saved key is read in `:watch` through
+  the key store's own context setup (`io.crates.keyring.Keyring`); no new dependency (JNI
+  types come from Tauri's `tao` re-export).
 - Next: A4 (release).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).

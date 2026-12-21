@@ -1,5 +1,6 @@
 pub mod alert_watch;
 pub mod alerts;
+pub mod background_watch;
 pub mod chart;
 pub mod checked;
 pub mod clearstreet;

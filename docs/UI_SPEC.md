@@ -281,14 +281,18 @@ paths redirect to `/portfolio`.
   Last, IV, Delta, OI, Contract (exact OSI; "Instruction…" on held long contracts); rows
   48 px. "IV: ClearStreet does not provide implied volatility yet." is written under the
   control. The option instruction dialog's radio rows are 48 px.
-- **Background alerts** (A3-01, `alert_watch.rs`, `AlertService.kt`): with "Watch price
-  alerts in the background" on, a foreground service keeps the app running. Its silent
-  notification (channel "Watching price alerts"): title "Watching your price alerts", text
-  "InvestPro checks prices for your alerts while it's in the background. Live trading is off
-  until you're back.", action **Stop** (turns the setting off); tapping it opens the app. Off
-  screen only the alert instruments' quotes (every 15 s while the market is open, 60 s while
-  closed) and the market clock are polled. Removing the
-  app from the recent apps ends it and the service with it. The Alerts page line replaces
+- **Background alerts** (A3-01, A3-03, `alert_watch.rs`, `background_watch.rs`,
+  `AlertService.kt`): with "Watch price alerts in the background" on, a foreground service
+  (in its own process) keeps watching. Its silent notification (channel "Watching price
+  alerts"): title "Watching your price alerts", text "InvestPro checks prices for your
+  alerts while it's in the background or closed. Live trading is off until you're back.",
+  action **Stop** (turns the setting off, also when the app is closed: saved the next time
+  it starts); tapping it opens the app. Off screen only the alert instruments' quotes (every
+  15 s while the market is open, 60 s while closed) and the market clock are polled. Closed
+  (removed from the recent apps, or Back on the first screen), the service watches the
+  price alerts by itself, the same way; a fire posts "InvestPro alert" with the alert
+  message (channel "Price alerts", tapping opens the app), a refused key posts "Alerts
+  paused: reconnect InvestPro" and stops watching. The Alerts page line replaces
   the desktop tray-mode note, by `get_alert_watch` state: off "Alerts are checked only while
   InvestPro is open. To get price alerts while it's in the background, turn on “Watch price
   alerts in the background” in Settings."; starting "Starting to watch price alerts in the
@@ -938,10 +942,10 @@ Account hint ends "Disconnect deletes the saved key from this phone after you co
 Everything else is as on the desktop.
 
 **Android (A3-01).** Where the tray checkbox is: "Watch price alerts in the background"
-(the same `trayMode` setting) with the hint "Keeps InvestPro running while it's off screen,
-with a notification that stays until you stop it, so price alerts still fire. Only prices
-for your alerts are checked; P&L alerts and expiry reminders wait until you open the app.
-Closing InvestPro from your recent apps stops it. Uses more battery. Live trading turns off
+(the same `trayMode` setting) with the hint "Keeps checking prices for your alerts while
+InvestPro is off screen or closed, with a notification that stays until you stop it, so
+price alerts still fire. Only prices for your alerts are checked; P&L alerts and expiry
+reminders wait until you open the app. Uses more battery. Live trading turns off
 whenever you leave the app. Turning it on asks to allow notifications." (A3-02) See §4.1 "Background alerts" for the notification and the
 Alerts page line.
 
