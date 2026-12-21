@@ -258,7 +258,18 @@ phone version of tray mode.
   (`stopWithTask`); a service Android restarts without the app stops at once. Not seen on
   the emulator: Android stopping the service on its own (the shell can't), so `stopped` and
   the restart on return are covered by tests only.
-- Next: A3-02 (permission and honest status).
+- A3-02: done. Notification permission is asked for when "Watch price alerts in the
+  background" is turned on and when an alert is saved while never asked; never at launch.
+  Without it the service isn't run and the Alerts screen says price alerts are not being
+  watched, with an "Open notification settings" button; the permission is re-read each time
+  the app comes back. On the emulator: no question at launch; turning watching on asked;
+  Don't allow → `no_notifications`, no service; on again → asked again → Allow → watching;
+  notifications turned off in Android settings (Android kills the app) → on return `denied`,
+  no service; turned back on from the button → on return watching again; the first saved
+  alert asked once, a second save didn't. Tauri's permission check reports "never asked"
+  after a revoke, so the plugin reads `areNotificationsEnabled()` and keeps its own "asked"
+  flag.
+- Next: A4 (release).
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its

@@ -52,6 +52,11 @@ pub async fn update_settings(
     app: AppHandle,
     state: State<'_, AppState>,
 ) -> Result<Settings, AppError> {
+    // Android: turning watching on asks for notification permission first (A3-02).
+    #[cfg(target_os = "android")]
+    if patch.tray_mode == Some(true) {
+        crate::alert_watch::ask_before_watching(&app).await;
+    }
     let settings = state.settings.clone();
     // Saving writes settings.json: keep the file IO off the async runtime.
     let updated = tokio::task::spawn_blocking(move || settings.update(&patch))
@@ -81,6 +86,25 @@ pub async fn update_settings(
 pub fn get_alert_watch(state: State<'_, AppState>) -> crate::alert_watch::AlertWatchStatus {
     state.alert_watch.status()
 }
+
+/// `open_notification_settings` (A3-02): InvestPro's page in Android's notification
+/// settings, where a refused permission can be turned back on. Not on desktop.
+#[tauri::command]
+pub async fn open_notification_settings(app: AppHandle) -> Result<(), AppError> {
+    #[cfg(target_os = "android")]
+    {
+        crate::alert_watch::open_settings(&app).await
+    }
+    #[cfg(not(target_os = "android"))]
+    {
+        let _ = app;
+        Err(AppError::internal(MSG_NO_NOTIFICATION_SETTINGS))
+    }
+}
+
+/// `open_notification_settings` on desktop, where there is no such page to open.
+#[cfg(not(target_os = "android"))]
+pub const MSG_NO_NOTIFICATION_SETTINGS: &str = "Notification settings open only on Android.";
 
 /// `get_poll_intervals` (task P8-03): the poll intervals for Settings → Polling, read-only,
 /// from the constants the pollers run on.

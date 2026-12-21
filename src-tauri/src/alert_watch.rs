@@ -13,12 +13,15 @@
 //!
 //! The state the Alerts screen shows (`get_alert_watch`, `alert-watch-changed`) is honest:
 //! `watching` only once the service has really started, `stopped` when Android stopped it
-//! (or refused to start it) while the setting is still on. Only `watching` keeps the
-//! pollers going in the background.
+//! (or refused to start it) while the setting is still on, `no_notifications` while
+//! InvestPro may not post notifications (A3-02: the service isn't started then, since an
+//! alert it finds couldn't reach anyone). Only `watching` keeps the pollers going in the
+//! background. Permission is asked for when the setting goes on and when the first alert is
+//! saved, never at launch; it is read again each time the app comes back on screen.
 
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::pollers::PollerHub;
 
@@ -34,6 +37,19 @@ pub enum WatchState {
     Watching,
     /// The setting is on, but Android stopped the service or refused to start it.
     Stopped,
+    /// The setting is on, but InvestPro may not post notifications, so nothing is watched.
+    NoNotifications,
+}
+
+/// Whether InvestPro may post notifications (Android 13+ asks; always allowed on desktop).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Notifications {
+    Allowed,
+    /// Refused (once or for good), or turned off in Android settings.
+    Denied,
+    /// Never asked yet.
+    NotAsked,
 }
 
 /// `get_alert_watch` and the `alert-watch-changed` payload.
@@ -41,6 +57,7 @@ pub enum WatchState {
 #[serde(rename_all = "camelCase")]
 pub struct AlertWatchStatus {
     pub state: WatchState,
+    pub notifications: Notifications,
 }
 
 /// What to ask the service after a change.
@@ -54,55 +71,89 @@ pub enum Action {
 pub type WatchEmitter = Arc<dyn Fn(AlertWatchStatus) + Send + Sync>;
 
 pub struct AlertWatch {
-    state: Mutex<WatchState>,
+    inner: Mutex<AlertWatchStatus>,
     hub: Arc<PollerHub>,
     emit: WatchEmitter,
 }
 
 impl AlertWatch {
-    pub fn new(hub: Arc<PollerHub>, emit: WatchEmitter) -> Self {
+    /// `notifications`: `Allowed` on desktop; on Android `NotAsked` until it is read.
+    pub fn new(hub: Arc<PollerHub>, notifications: Notifications, emit: WatchEmitter) -> Self {
         Self {
-            state: Mutex::new(WatchState::Off),
+            inner: Mutex::new(AlertWatchStatus {
+                state: WatchState::Off,
+                notifications,
+            }),
             hub,
             emit,
         }
     }
 
-    fn lock(&self) -> MutexGuard<'_, WatchState> {
+    fn lock(&self) -> MutexGuard<'_, AlertWatchStatus> {
         // A poisoned lock still holds a whole state.
-        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     pub fn status(&self) -> AlertWatchStatus {
-        AlertWatchStatus {
-            state: *self.lock(),
-        }
+        *self.lock()
     }
 
-    fn set(&self, st: &mut WatchState, next: WatchState) {
-        if *st == next {
+    fn set(&self, st: &mut AlertWatchStatus, state: WatchState) {
+        if st.state == state {
             return;
         }
-        *st = next;
+        st.state = state;
         // Only a running service keeps the pollers going off screen.
-        self.hub.set_tray_mode(next == WatchState::Watching);
-        (self.emit)(AlertWatchStatus { state: next });
+        self.hub.set_tray_mode(state == WatchState::Watching);
+        (self.emit)(*st);
     }
 
     /// The setting is `on` (at launch, or after a settings change). A stopped service is
-    /// started again; one that is starting or running is left alone.
+    /// started again; one that is starting or running is left alone. Without notification
+    /// permission nothing starts.
     pub fn set_wanted(&self, on: bool) -> Action {
         let mut st = self.lock();
-        match (on, *st) {
+        match (on, st.state) {
             (false, WatchState::Off) => Action::Nothing,
             (false, _) => {
                 self.set(&mut st, WatchState::Off);
                 Action::Stop
             }
+            (true, _) if st.notifications != Notifications::Allowed => {
+                self.set(&mut st, WatchState::NoNotifications);
+                Action::Nothing
+            }
             (true, WatchState::Starting | WatchState::Watching) => Action::Nothing,
-            (true, WatchState::Off | WatchState::Stopped) => {
+            (true, WatchState::Off | WatchState::Stopped | WatchState::NoNotifications) => {
                 self.set(&mut st, WatchState::Starting);
                 Action::Start
+            }
+        }
+    }
+
+    /// The notification permission was read or answered. Losing it stops the service;
+    /// getting it starts one the setting asked for.
+    pub fn set_notifications(&self, notifications: Notifications) -> Action {
+        let mut st = self.lock();
+        if st.notifications == notifications {
+            return Action::Nothing;
+        }
+        st.notifications = notifications;
+        match (notifications, st.state) {
+            (
+                Notifications::Denied | Notifications::NotAsked,
+                WatchState::Starting | WatchState::Watching | WatchState::Stopped,
+            ) => {
+                self.set(&mut st, WatchState::NoNotifications);
+                Action::Stop
+            }
+            (Notifications::Allowed, WatchState::NoNotifications) => {
+                self.set(&mut st, WatchState::Starting);
+                Action::Start
+            }
+            _ => {
+                (self.emit)(*st);
+                Action::Nothing
             }
         }
     }
@@ -111,7 +162,7 @@ impl AlertWatch {
     /// be started while a screen is visible).
     pub fn on_screen(&self) -> Action {
         let mut st = self.lock();
-        if *st == WatchState::Stopped {
+        if st.state == WatchState::Stopped {
             self.set(&mut st, WatchState::Starting);
             Action::Start
         } else {
@@ -119,10 +170,11 @@ impl AlertWatch {
         }
     }
 
-    /// The service says it runs. If the setting went off meanwhile, it must stop.
+    /// The service says it runs. If the setting went off (or the permission went away)
+    /// meanwhile, it must stop.
     pub fn service_started(&self) -> Action {
         let mut st = self.lock();
-        if *st == WatchState::Off {
+        if matches!(st.state, WatchState::Off | WatchState::NoNotifications) {
             return Action::Stop;
         }
         self.set(&mut st, WatchState::Watching);
@@ -133,7 +185,7 @@ impl AlertWatch {
     /// `Stopped`: alerts are not being watched off screen, and the app says so.
     pub fn service_stopped(&self) {
         let mut st = self.lock();
-        if *st != WatchState::Off {
+        if matches!(st.state, WatchState::Starting | WatchState::Watching) {
             self.set(&mut st, WatchState::Stopped);
         }
     }
@@ -147,7 +199,9 @@ impl AlertWatch {
 }
 
 #[cfg(target_os = "android")]
-pub use android::{apply, attach, on_screen, plugin};
+pub use android::{
+    apply, ask_before_watching, ask_for_first_alert, attach, on_screen, open_settings, plugin,
+};
 
 #[cfg(target_os = "android")]
 mod android {
@@ -157,7 +211,10 @@ mod android {
     use tauri::plugin::{PluginHandle, TauriPlugin};
     use tauri::{AppHandle, Manager as _, Wry};
 
-    use super::Action;
+    use tauri_plugin_notification::NotificationExt as _;
+
+    use super::{Action, Notifications};
+    use crate::error::AppError;
     use crate::settings::SettingsPatch;
     use crate::state::AppState;
 
@@ -179,23 +236,122 @@ mod android {
             .build()
     }
 
-    /// Call once [`AppState`] is managed: starts the service if the setting is on.
+    /// Call once [`AppState`] is managed: reads the notification permission (never asks),
+    /// then starts the service if the setting is on.
     pub fn attach(app: AppHandle) {
         let _ = APP.set(app.clone());
-        if let Some(state) = app.try_state::<AppState>() {
-            let on = state.settings.get().tray_mode;
-            apply(&app, state.alert_watch.set_wanted(on));
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Some(state) = app.try_state::<AppState>() {
+                apply(&app, state.alert_watch.set_notifications(read(&app)));
+                let on = state.settings.get().tray_mode;
+                apply(&app, state.alert_watch.set_wanted(on));
+            }
+        });
+    }
+
+    /// An InvestPro screen became visible (`screens.rs`, on the main thread: the plugin
+    /// calls wait for it, so they run elsewhere). The permission may have changed in
+    /// Android settings meanwhile.
+    pub fn on_screen() {
+        let Some(app) = APP.get().cloned() else {
+            return;
+        };
+        tauri::async_runtime::spawn_blocking(move || {
+            if let Some(state) = app.try_state::<AppState>() {
+                apply(&app, state.alert_watch.set_notifications(read(&app)));
+                apply(&app, state.alert_watch.on_screen());
+            }
+        });
+    }
+
+    #[derive(serde::Deserialize)]
+    struct NotificationsAnswer {
+        notifications: Notifications,
+    }
+
+    /// The permission as it is now, without asking (`AlertWatchPlugin.notifications`:
+    /// Android's answer, `denied` once Rust has asked). Blocking.
+    fn read(app: &AppHandle) -> Notifications {
+        let answer = app.try_state::<Service>().map(|service| {
+            service
+                .0
+                .run_mobile_plugin::<NotificationsAnswer>("notifications", ())
+        });
+        match answer {
+            Some(Ok(a)) => a.notifications,
+            Some(Err(e)) => {
+                tracing::warn!(error = %e, "couldn't read the notification permission");
+                Notifications::NotAsked
+            }
+            None => Notifications::NotAsked,
         }
     }
 
-    /// An InvestPro screen became visible (`screens.rs`).
-    pub fn on_screen() {
-        if let Some(app) = APP.get()
-            && let Some(state) = app.try_state::<AppState>()
-        {
-            apply(app, state.alert_watch.on_screen());
+    /// Asks for the permission unless it is allowed already. `always`: ask even after a
+    /// refusal (the user just turned watching on; Android itself stops showing the
+    /// question after a second refusal). Otherwise only if never asked. Blocking.
+    fn ask(app: &AppHandle, always: bool) -> Notifications {
+        let ask = match read(app) {
+            Notifications::Allowed => false,
+            Notifications::Denied => always,
+            Notifications::NotAsked => true,
+        };
+        if ask {
+            if let Some(service) = app.try_state::<Service>()
+                && let Err(e) = service.0.run_mobile_plugin::<()>("markAsked", ())
+            {
+                tracing::warn!(error = %e, "couldn't note the notification question");
+            }
+            // The notification plugin shows Android's question; its answer is read below.
+            if let Err(e) = app.notification().request_permission() {
+                tracing::warn!(error = %e, "couldn't ask for the notification permission");
+            }
+        }
+        read(app)
+    }
+
+    /// Watching is being turned on (`update_settings`): ask first, so the service only
+    /// starts with a way to reach the user.
+    pub async fn ask_before_watching(app: &AppHandle) {
+        let asker = app.clone();
+        match tauri::async_runtime::spawn_blocking(move || ask(&asker, true)).await {
+            Ok(n) => {
+                if let Some(state) = app.try_state::<AppState>() {
+                    apply(app, state.alert_watch.set_notifications(n));
+                }
+            }
+            Err(e) => tracing::warn!(error = %e, "notification permission task failed"),
         }
     }
+
+    /// An alert was saved: the first one asks for the permission (never asked before).
+    pub fn ask_for_first_alert(app: &AppHandle) {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let n = ask(&app, false);
+            if let Some(state) = app.try_state::<AppState>() {
+                apply(&app, state.alert_watch.set_notifications(n));
+            }
+        });
+    }
+
+    /// `open_notification_settings`: InvestPro's page in Android's notification settings.
+    pub async fn open_settings(app: &AppHandle) -> Result<(), AppError> {
+        let app = app.clone();
+        tauri::async_runtime::spawn_blocking(move || {
+            let service = app
+                .try_state::<Service>()
+                .ok_or_else(|| AppError::internal(MSG_OPEN_SETTINGS))?;
+            service
+                .0
+                .run_mobile_plugin::<()>("openNotificationSettings", ())
+                .map_err(|e| AppError::internal_with_cause(MSG_OPEN_SETTINGS, e))
+        })
+        .await
+        .map_err(|e| AppError::internal_with_cause(MSG_OPEN_SETTINGS, e))?
+    }
+
+    const MSG_OPEN_SETTINGS: &str = "Couldn't open notification settings.";
 
     /// Asks the service to start or stop. The plugin call waits for the Kotlin side, so it
     /// runs off the async runtime. A refused start counts as stopped (honest status).
@@ -284,6 +440,7 @@ mod tests {
         let rec = seen.clone();
         let w = AlertWatch::new(
             hub.clone(),
+            Notifications::Allowed,
             Arc::new(move |s| rec.lock().unwrap().push(s.state)),
         );
         (w, hub, seen)
@@ -395,7 +552,13 @@ mod tests {
 
         let plugin = android!("java/com/investpro/app/AlertWatchPlugin.kt").replace("\r\n", "\n");
         assert!(plugin.contains("@TauriPlugin\nclass AlertWatchPlugin(private val activity: Activity) : Plugin(activity)"));
-        for command in ["start", "stop"] {
+        for command in [
+            "start",
+            "stop",
+            "notifications",
+            "markAsked",
+            "openNotificationSettings",
+        ] {
             assert!(plugin.contains(&format!("@Command\n  fun {command}(invoke: Invoke)")));
         }
 
@@ -420,11 +583,87 @@ mod tests {
     }
 
     #[test]
+    fn a3_02_without_notifications_nothing_is_watched() {
+        let (w, hub, _) = watch();
+        assert_eq!(
+            w.set_notifications(Notifications::NotAsked),
+            Action::Nothing
+        );
+        assert_eq!(w.status().state, WatchState::Off, "off stays off");
+        assert_eq!(w.set_wanted(true), Action::Nothing, "no service to start");
+        assert_eq!(w.status().state, WatchState::NoNotifications);
+        assert!(!hub.runs_hidden());
+        // Allowed (asked, or turned on in Android settings): now it starts.
+        assert_eq!(w.set_notifications(Notifications::Allowed), Action::Start);
+        assert_eq!(w.status().state, WatchState::Starting);
+        w.service_started();
+        assert_eq!(w.status().state, WatchState::Watching);
+    }
+
+    #[test]
+    fn a3_02_losing_notifications_stops_the_service() {
+        let (w, hub, seen) = watch();
+        w.set_wanted(true);
+        w.service_started();
+        assert_eq!(w.set_notifications(Notifications::Denied), Action::Stop);
+        assert_eq!(w.status().state, WatchState::NoNotifications);
+        assert!(!hub.runs_hidden());
+        // Its stop report doesn't turn that into "stopped", and coming back doesn't restart.
+        w.service_stopped();
+        assert_eq!(w.on_screen(), Action::Nothing);
+        assert_eq!(w.status().state, WatchState::NoNotifications);
+        assert_eq!(
+            seen.lock().unwrap().last(),
+            Some(&WatchState::NoNotifications)
+        );
+        // Turning the setting off from there is plain off.
+        assert_eq!(w.set_wanted(false), Action::Stop);
+        assert_eq!(w.status().state, WatchState::Off);
+    }
+
+    #[test]
+    fn a3_02_a_service_starting_after_notifications_went_off_is_stopped() {
+        let (w, _, _) = watch();
+        w.set_wanted(true);
+        w.set_notifications(Notifications::Denied);
+        assert_eq!(w.service_started(), Action::Stop);
+        assert_eq!(w.status().state, WatchState::NoNotifications);
+    }
+
+    #[test]
+    fn a3_02_a_permission_change_alone_is_still_reported() {
+        let hub = Arc::new(PollerHub::new(Arc::new(|_| {})));
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let rec = seen.clone();
+        let w = AlertWatch::new(
+            hub,
+            Notifications::NotAsked,
+            Arc::new(move |s| rec.lock().unwrap().push(s)),
+        );
+        assert_eq!(w.set_notifications(Notifications::Denied), Action::Nothing);
+        assert_eq!(w.set_notifications(Notifications::Denied), Action::Nothing);
+        assert_eq!(
+            *seen.lock().unwrap(),
+            [AlertWatchStatus {
+                state: WatchState::Off,
+                notifications: Notifications::Denied
+            }]
+        );
+    }
+
+    #[test]
     fn status_serialises_as_ipc_md_says() {
         let v = serde_json::to_value(AlertWatchStatus {
-            state: WatchState::Watching,
+            state: WatchState::NoNotifications,
+            notifications: Notifications::NotAsked,
         })
         .unwrap();
-        assert_eq!(v, serde_json::json!({ "state": "watching" }));
+        assert_eq!(
+            v,
+            serde_json::json!({ "state": "no_notifications", "notifications": "not_asked" })
+        );
+        // The Kotlin plugin answers in the same words.
+        let a: Notifications = serde_json::from_value(serde_json::json!("denied")).unwrap();
+        assert_eq!(a, Notifications::Denied);
     }
 }

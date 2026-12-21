@@ -17,7 +17,7 @@ export const TRAY_HINT =
 
 export const WATCH_LABEL = "Watch price alerts in the background";
 export const WATCH_HINT =
-  "Keeps InvestPro running while it's off screen, with a notification that stays until you stop it, so price alerts still fire. Only prices for your alerts are checked; P&L alerts and expiry reminders wait until you open the app. Closing InvestPro from your recent apps stops it. Uses more battery. Live trading turns off whenever you leave the app.";
+  "Keeps InvestPro running while it's off screen, with a notification that stays until you stop it, so price alerts still fire. Only prices for your alerts are checked; P&L alerts and expiry reminders wait until you open the app. Closing InvestPro from your recent apps stops it. Uses more battery. Live trading turns off whenever you leave the app. Turning it on asks to allow notifications.";
 
 export function NotificationSettings() {
   const settings = useSettings();

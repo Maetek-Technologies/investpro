@@ -294,7 +294,17 @@ paths redirect to `/portfolio`.
   background…"; watching "Price alerts are also checked while InvestPro is in the
   background. P&L alerts are checked only while it's open."; stopped (in `--live`) "Price
   alerts are not being watched in the background: Android stopped it. They're checked only
-  while InvestPro is open."
+  while InvestPro is open."; no_notifications (in `--live`, A3-02) "Price alerts are not
+  being watched in the background: notifications are off for InvestPro, so an alert
+  couldn't reach you."
+- **Notification permission** (A3-02): asked for (Android's own dialog) when "Watch price
+  alerts in the background" is turned on, and when the first alert is saved; never at
+  launch. While notifications are refused or turned off, the Alerts page shows under the
+  line above: "Notifications are off for InvestPro. Alerts still show on this screen while
+  the app is open, but can't reach you as notifications. Turn them on in Android settings."
+  and a secondary button **Open notification settings** (InvestPro's page in Android
+  settings; an error shows below it in `--loss-text`, `role="alert"`). Coming back to the
+  app re-reads the permission. Not shown while it was simply never asked.
 - **Research** (A2-08): a "Section" dropdown (the native picker) replaces the eight tabs,
   which would wrap onto three lines; the choice still goes in `?tab=`. The instrument
   page's three tabs stay tabs. Statements are cards, one per line item, with each
@@ -931,7 +941,7 @@ Everything else is as on the desktop.
 with a notification that stays until you stop it, so price alerts still fire. Only prices
 for your alerts are checked; P&L alerts and expiry reminders wait until you open the app.
 Closing InvestPro from your recent apps stops it. Uses more battery. Live trading turns off
-whenever you leave the app." See §4.1 "Background alerts" for the notification and the
+whenever you leave the app. Turning it on asks to allow notifications." (A3-02) See §4.1 "Background alerts" for the notification and the
 Alerts page line.
 
 **As built (P5-03, P5-04)**: Notifications card with two checkboxes: "Show a desktop

@@ -23,6 +23,7 @@
     "allow-get-settings",
     "allow-update-settings",
     "allow-get-alert-watch",
+    "allow-open-notification-settings",
     "allow-open-chart-window",
     "allow-open-logs-folder",
     "allow-get-poll-intervals",

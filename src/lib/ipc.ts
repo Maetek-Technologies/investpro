@@ -133,6 +133,7 @@ export const getBuildInfo = () => invoke<BuildInfo>("get_build_info");
 export const getSettings = () => invoke<Settings>("get_settings");
 /** A3-01: background alert watching on Android (always `off` on desktop). */
 export const getAlertWatch = () => invoke<AlertWatch>("get_alert_watch");
+export const openNotificationSettings = () => invoke<void>("open_notification_settings");
 export const updateSettings = (patch: SettingsPatch) =>
   invoke<Settings>("update_settings", { patch });
 /** Opens (or retargets) the isolated chart window. Options open their underlying. */

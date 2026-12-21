@@ -13,6 +13,7 @@ import {
   type DataTableColumn,
 } from "../../components";
 import { useAlertWatch } from "../../lib/alertWatch";
+import { openNotificationSettings } from "../../lib/ipc";
 import { isAndroid } from "../../lib/isAndroid";
 import { toAppError, type AlertRule, type AlertWatchState } from "../../lib/types";
 import { AlertForm } from "./AlertForm";
@@ -32,7 +33,14 @@ export const WATCH_TEXT: Record<AlertWatchState, string> = {
     "Price alerts are also checked while InvestPro is in the background. P&L alerts are checked only while it's open.",
   stopped:
     "Price alerts are not being watched in the background: Android stopped it. They're checked only while InvestPro is open.",
+  no_notifications:
+    "Price alerts are not being watched in the background: notifications are off for InvestPro, so an alert couldn't reach you.",
 };
+
+/** Android (A3-02): notifications refused or turned off for InvestPro. */
+export const NOTIFICATIONS_OFF_TEXT =
+  "Notifications are off for InvestPro. Alerts still show on this screen while the app is open, but can't reach you as notifications. Turn them on in Android settings.";
+export const OPEN_NOTIFICATION_SETTINGS = "Open notification settings";
 
 type FormState = { mode: "closed" } | { mode: "new" } | { mode: "edit"; rule: AlertRule };
 
@@ -42,6 +50,19 @@ export function AlertsPage() {
   const android = isAndroid();
   const watch = useAlertWatch();
   const watchState: AlertWatchState = watch.data?.state ?? "off";
+  const notificationsOff =
+    watch.data !== undefined &&
+    (watch.data.notifications === "denied" || watchState === "no_notifications");
+  const [settingsError, setSettingsError] = useState<string | null>(null);
+
+  async function openSettings() {
+    setSettingsError(null);
+    try {
+      await openNotificationSettings();
+    } catch (e) {
+      setSettingsError(toAppError(e).message);
+    }
+  }
   const [form, setForm] = useState<FormState>({ mode: "closed" });
   const actions = useAlertActions((rule) => {
     if (form.mode === "edit" && form.rule.id === rule.id) setForm({ mode: "closed" });
@@ -139,13 +160,28 @@ export function AlertsPage() {
       </div>
       {android ? (
         <p
-          className={watchState === "stopped" ? "text-[13px] text-live" : "text-[13px] text-muted"}
+          className={
+            watchState === "stopped" || watchState === "no_notifications"
+              ? "text-[13px] text-live"
+              : "text-[13px] text-muted"
+          }
           data-testid="alert-watch"
         >
           {WATCH_TEXT[watchState]}
         </p>
       ) : (
         <p className="text-[13px] text-muted">{RUNS_WHILE_OPEN_TEXT}</p>
+      )}
+      {android && notificationsOff && (
+        <div className="flex flex-col items-start gap-2" data-testid="notifications-off">
+          <p className="text-[13px] text-text">{NOTIFICATIONS_OFF_TEXT}</p>
+          <Button onClick={() => void openSettings()}>{OPEN_NOTIFICATION_SETTINGS}</Button>
+          {settingsError && (
+            <p role="alert" className="text-[13px] text-loss-text">
+              {settingsError}
+            </p>
+          )}
+        </div>
       )}
 
       {form.mode !== "closed" && (

@@ -42,14 +42,19 @@ describe("useAlertWatchUpdates (A3-01)", () => {
     );
     await waitFor(() => expect(listeners.get("alert-watch-changed")).toBeDefined());
     const emit = (state: AlertWatch["state"]) =>
-      act(() => listeners.get("alert-watch-changed")?.({ payload: { state } }));
+      act(() =>
+        listeners.get("alert-watch-changed")?.({ payload: { state, notifications: "allowed" } }),
+      );
 
     emit("stopped");
-    expect(client.getQueryData(alertWatchKey)).toEqual({ state: "stopped" });
+    expect(client.getQueryData(alertWatchKey)).toEqual({
+      state: "stopped",
+      notifications: "allowed",
+    });
     expect(client.getQueryData<Settings>(settingsKey)?.trayMode).toBe(true);
 
     emit("off");
-    expect(client.getQueryData(alertWatchKey)).toEqual({ state: "off" });
+    expect(client.getQueryData(alertWatchKey)).toEqual({ state: "off", notifications: "allowed" });
     expect(client.getQueryData<Settings>(settingsKey)?.trayMode).toBe(false);
   });
 });

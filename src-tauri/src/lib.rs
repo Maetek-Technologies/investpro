@@ -627,6 +627,12 @@ fn setup(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     let watch_handle = handle.clone();
     let alert_watch = Arc::new(alert_watch::AlertWatch::new(
         pollers.clone(),
+        // Android reads the permission at start (`alert_watch::attach`); desktop never asks.
+        if cfg!(target_os = "android") {
+            alert_watch::Notifications::NotAsked
+        } else {
+            alert_watch::Notifications::Allowed
+        },
         Arc::new(move |status| {
             if let Err(e) = watch_handle.emit("alert-watch-changed", status) {
                 tracing::warn!(error = %e, "couldn't emit alert-watch-changed");
@@ -771,6 +777,7 @@ pub fn run() {
             commands::app::get_settings,
             commands::app::update_settings,
             commands::app::get_alert_watch,
+            commands::app::open_notification_settings,
             commands::app::open_chart_window,
             commands::app::open_logs_folder,
             commands::app::get_poll_intervals,
