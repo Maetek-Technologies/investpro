@@ -14,6 +14,8 @@ committed). Task format and Definition of Done: as in `TASKS.md` and `CLAUDE.md`
 | D-A4 | New Android-only crates approved: `android-native-keyring-store`, `keyring-core`, `webpki-root-certs`. |
 | D-A5 | The phone app shows the **Pro check at first run** until Guided mode is built (A5). |
 | D-A6 | Opening the **chart does not turn live trading off**. Leaving the app still does. |
+| D-A9 | The **app switcher, notification shade and split screen count as leaving** (focus leaves the app), and the switcher card is blanked (2026-12-20, SAFETY S-3). |
+| D-A10 | **All testing is on the emulator until release** (2026-12-20). Every "checked on a device" below means the emulator until then; the real-phone pass happens once, at release (A4-03). |
 | D-A7 | Turning on live trading needs a **fingerprint or PIN**. |
 | D-A8 | Turning on Pro mode needs **no accepted plan** on Android; the Pro check and the dialog stay (2026-12-18, SAFETY N-8). |
 
@@ -26,7 +28,7 @@ Open questions are in §6.
 | API keys | OS keychain | Same entries, encrypted with a key held by the Android Keystore (`keystore/keychain.rs`) |
 | HTTPS certificates | The OS verifier | Mozilla's CA roots built into the app (`http.rs`). Certificates the user installs on the phone are not trusted. New roots arrive with app updates |
 | Confirm dialog | Safe button first (Windows, macOS) | Safe button **second**: Back or a tap outside reports the second button (`safety/dialog.rs`) |
-| Leaving the app | Tray mode, or the window closes | When no InvestPro screen is visible any more, live trading goes off and the pollers pause (`screens.rs`) |
+| Leaving the app | Tray mode, or the window closes | Live trading goes off when the app is paused or focus leaves it (switcher, shade, split screen); the pollers also pause once no InvestPro screen is visible (`screens.rs`, `AppActivity.kt`) |
 | Tray, single instance, updater | Yes | None. New versions are installed from the APK |
 | Chart | Second window | Second screen, `ChartActivity`, with no permissions |
 | Backups | n/a | Turned off: no cloud backup or device transfer of the database or keys |
@@ -67,21 +69,24 @@ Order safety stays in Rust and is shared. Nothing in `SAFETY.md` is relaxed for 
   rotation all send nothing, and the app can still be used afterwards. Killing the app while
   a request is in flight leaves the order **unknown** and it is reconciled at next start.
 
-#### A0-07 Chart keeps live trading on (D-A6)
-- **Status**: built and unit-tested; not yet checked on a device. Tauri doesn't forward
-  `onStart`/`onStop`, so `AppActivity` reports them to `screens.rs`. **Every new
-  activity must extend it.** Android may send `onStop` a moment after the user leaves.
+#### A0-07 Chart keeps live trading on (D-A6, D-A9)
+- **Status**: built, unit-tested, and checked on the emulator (2026-12-20); a check on the
+  Pixel is still open. Tauri doesn't forward `onStart`/`onStop` or say which screen paused,
+  so `AppActivity` reports them to `screens.rs`. **Every new activity must extend it.**
 - **Files**: `screens.rs`, `lib.rs`, `Screens.kt`, `AppActivity.kt`, `SAFETY.md` S-3
-- **Steps**: treat "the app left the screen" as *no* InvestPro screen being visible. Moving
-  main → chart or chart → main (Back) changes nothing. Home, app switch or screen lock from
-  **either** screen turns live trading off. A flag that only skips the next main-screen
-  pause is not enough: leaving the app from the chart must count too. If it can't tell, off.
+- **Rule**: live trading goes off when a screen pauses, stops being the top screen, or its
+  focus goes to no window of the app (checked twice, 250 ms apart), or when no screen is
+  started any more. Exempt: a screen opening one of ours (2 s grace after
+  `startActivity`) or closing on top of one (`isFinishing && !isTaskRoot`), and focus
+  moving to a window of ours (dialogs, select/date pickers, the chart). On Android 10+
+  the app switcher and the shade neither pause nor stop the app; only focus shows it.
 - **Done when**: a test covers each of those moves, and they are checked on a device.
 
 #### A0-08 Fingerprint or PIN for live trading (D-A7)
 - **Depends on**: A0-05
 - **Steps**: checked from Rust, after the native "Turn on live trading?" dialog and before
-  the switch goes on. Failed, cancelled or unavailable = live trading stays off. A phone with
+  the switch goes on. The prompt is a system window, so today it would count as leaving
+  (A0-07) and cancel the turn-on: exempt it there, and only it. Failed, cancelled or unavailable = live trading stays off. A phone with
   no screen lock can't turn it on. The check itself must not trip A0-07 (older
   Android versions may show the PIN on a separate system screen, which stops ours). The plugin is a new
   dependency: tell the user which one.
@@ -158,6 +163,8 @@ Each task: usable at 360 px, existing tests pass, new layout tests, checked on a
 - **Done when**: the app says a newer release exists and opens its page; it installs nothing.
 
 #### A4-03 Live checklist
+- **Includes** the real-phone pass deferred by D-A10: A0-04, A0-05, A0-07 and A0-08 on a
+  phone, before the user's live checklist.
 - **Read**: `docs/notes/phase3-live-checklist.md`
 - **Done when**: A0-05 passes on the release build and the **user** has run the checklist by
   hand with small orders.
@@ -205,12 +212,19 @@ phone version of tray mode.
 |---|---|---|
 | Q-A4 | Lowest Android version? | Decided by A0-04 |
 
-## 7. Status (2026-12-18, branch `feat/android`, uncommitted)
+## 7. Status (2026-12-20, branch `feat/android`)
 
 - A0-01, A0-02: done in code; type-check, clippy and tests pass.
 - A0-03: the first APK packaged, but without `assets/tauri.conf.json`, which the notification
   plugin reads when it loads. Don't install it; the rebuilt one has the file.
-- A0-07: built and unit-tested; device check open.
+- A0-07: built and unit-tested. On the emulator (Pixel 8, Android 37, mock), live trading
+  went **off** for: Home, screen lock, app switcher, notification shade (from the main
+  screen or the chart), and the app switcher opened over the "Send 1 order" dialog (Send
+  was then refused, nothing sent). It **stayed on** for: opening the chart and Back (3× in
+  a row), 8 select picks, the date-and-time picker, and a submit through the confirm dialog
+  (accepted by the mock). After Home the switcher card is blank. Real-phone check at release (D-A10).
+  The phone report "live still on after Home" was most likely the switcher card, which
+  showed a stale LIVE ON; Rust had turned it off.
 - A1-01, A1-02: built, with tests (`PhoneShell.test.tsx`), and looked at in Chrome at 360 px
   with fake data. Open: device check; small buttons inside pages (A1-04).
 - A1-03: built. Tables are cards (UI_SPEC §7.1); order lines wrap (`OrderLine`) so the price
@@ -222,6 +236,11 @@ phone version of tray mode.
 - Next: the rest of A1-04, then A0-08 and A2.
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
+- The phone's safety tour still says "click" and "close the window to the tray", and the
+  Connect screen says the key is in the "system keychain" (A2-01).
+- **Emulator on the Mac**: SDK in `~/Library/Android/sdk`, AVD `InvestPro_Pixel`; run the
+  mock with `adb reverse tcp:4011 tcp:4011`. Pressing Back on the first screen closes the
+  app and ends its process (not a crash).
 - **Building on Windows**: `tauri android build` needs symbolic links, so Developer Mode has
   to be on. Without it the build stops after the Rust library; copying the library to
   `jniLibs/arm64-v8a` and `tauri.conf.json` to `assets`, then running

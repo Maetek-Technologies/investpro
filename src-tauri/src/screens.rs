@@ -5,9 +5,17 @@
 //! one, so the app was left exactly when a stop leaves **no** screen started. This holds for
 //! main → chart, Back, Home, an app switch and the screen lock, from either screen.
 //!
-//! Tauri forwards only `onPause`/`onResume`, which can't tell opening the chart from going
-//! Home, so the activities report `onStart`/`onStop` here themselves (gen/android
-//! `Screens.kt`).
+//! Some ways of leaving only **pause** the app and never stop it: the other half of a split
+//! screen, a system prompt. The app switcher and the notification shade don't even pause it
+//! (Android 10 and later); the screen only loses focus to a window outside the app. So a
+//! pause, losing the top spot or focus leaving the app turns live trading off too,
+//! unless the screen knew it was coming: it was opening one of our own screens (the chart),
+//! or it was closing on top of another of ours (Back from the chart). The screen decides
+//! that (`AppActivity.kt`), because only it knows; anything else counts as leaving.
+//!
+//! Tauri forwards only `onPause`/`onResume`, without saying which screen or why, so the
+//! activities report `onStart`/`onStop`, and the pause and focus cases through `paused`,
+//! here themselves (gen/android `Screens.kt`).
 
 use std::collections::BTreeSet;
 
@@ -24,6 +32,19 @@ pub enum Change {
     Left,
     /// The app was visible before and still is.
     StillVisible,
+    /// The app is still visible but the user may have left it (app switcher, split screen,
+    /// a system prompt). Live trading goes off; quotes keep coming, the screen still shows.
+    LostFocus,
+}
+
+/// A screen paused. `expected` is true only when the screen itself is moving to another of
+/// our screens (opening the chart, Back from it).
+pub const fn paused(expected: bool) -> Change {
+    if expected {
+        Change::StillVisible
+    } else {
+        Change::LostFocus
+    }
 }
 
 /// The ids of the started screens.
@@ -72,6 +93,7 @@ pub fn apply(change: Change, live: &LiveTrading, quotes: &QuoteSubscriptions, po
             live.force_off("app left the screen");
             set_window_hidden(quotes, pollers, true);
         }
+        Change::LostFocus => live.force_off("app lost focus"),
         Change::Entered => set_window_hidden(quotes, pollers, false),
         Change::StillVisible => {}
     }
@@ -87,7 +109,7 @@ mod android {
 
     use tauri::{AppHandle, Manager as _};
 
-    use super::{Change, Screens, apply};
+    use super::{Change, Screens, apply, paused};
     use crate::state::AppState;
 
     static SCREENS: Mutex<Screens> = Mutex::new(Screens::new());
@@ -135,6 +157,17 @@ mod android {
         let change = screens().stopped(screen);
         notify(change);
     }
+
+    /// `expected` is a JNI `jboolean`: anything but 1 counts as not expected.
+    #[unsafe(no_mangle)]
+    extern "system" fn Java_com_investpro_app_Screens_paused(
+        _env: *mut c_void,
+        _class: *mut c_void,
+        _screen: i32,
+        expected: u8,
+    ) {
+        notify(paused(expected == 1));
+    }
 }
 
 #[cfg(test)]
@@ -181,9 +214,27 @@ mod tests {
             apply(change, &self.live, &self.quotes, &self.hub);
         }
 
+        fn pause(&mut self, expected: bool) {
+            apply(paused(expected), &self.live, &self.quotes, &self.hub);
+        }
+
+        /// The order Android uses: pause the old screen, start the new one, stop the old.
         fn open_chart(&mut self) {
+            self.pause(true);
             self.start(CHART);
             self.stop(MAIN);
+        }
+
+        fn back_from_chart(&mut self) {
+            self.pause(true);
+            self.start(MAIN);
+            self.stop(CHART);
+        }
+
+        /// Home, an app switch and the screen lock pause the screen, then stop it.
+        fn leave(&mut self, screen: i32) {
+            self.pause(false);
+            self.stop(screen);
         }
 
         fn assert_on(&self) {
@@ -203,17 +254,15 @@ mod tests {
         let mut phone = Phone::live_on_main().await;
         phone.open_chart();
         phone.assert_on();
-        phone.start(MAIN);
-        phone.stop(CHART);
+        phone.back_from_chart();
         phone.assert_on();
         assert_eq!(phone.rec.emitted(), [true], "never went off in between");
     }
 
-    /// Home, an app switch and the screen lock all stop the visible screen.
     #[tokio::test]
     async fn s3_leaving_the_app_from_the_main_screen_turns_live_off() {
         let mut phone = Phone::live_on_main().await;
-        phone.stop(MAIN);
+        phone.leave(MAIN);
         phone.assert_off();
         phone.start(MAIN);
         assert!(!phone.live.is_on(), "coming back doesn't turn it on");
@@ -224,7 +273,7 @@ mod tests {
     async fn s3_leaving_the_app_from_the_chart_turns_live_off() {
         let mut phone = Phone::live_on_main().await;
         phone.open_chart();
-        phone.stop(CHART);
+        phone.leave(CHART);
         phone.assert_off();
         phone.start(CHART);
         assert!(!phone.live.is_on(), "coming back doesn't turn it on");
@@ -234,10 +283,46 @@ mod tests {
     async fn s3_leaving_after_a_visit_to_the_chart_turns_live_off() {
         let mut phone = Phone::live_on_main().await;
         phone.open_chart();
-        phone.start(MAIN);
-        phone.stop(CHART);
+        phone.back_from_chart();
+        phone.leave(MAIN);
+        phone.assert_off();
+    }
+
+    /// A stop without the pause before it (if Android ever skips it) still counts.
+    #[tokio::test]
+    async fn s3_a_stop_alone_turns_live_off() {
+        let mut phone = Phone::live_on_main().await;
         phone.stop(MAIN);
         phone.assert_off();
+    }
+
+    /// The app switcher, split screen and system prompts pause the screen and never stop
+    /// it. Live trading goes off; the screen is still shown, so quotes keep coming.
+    #[tokio::test]
+    async fn s3_an_unexpected_pause_turns_live_off_from_either_screen() {
+        let mut phone = Phone::live_on_main().await;
+        phone.pause(false);
+        assert!(!phone.live.is_on());
+        assert_eq!(
+            phone.rec.emitted().last(),
+            Some(&false),
+            "UI told it is off"
+        );
+        assert!(!phone.quotes.is_alerts_only(), "quotes keep coming");
+
+        let mut phone = Phone::live_on_main().await;
+        phone.open_chart();
+        phone.pause(false);
+        assert!(!phone.live.is_on());
+    }
+
+    #[tokio::test]
+    async fn s3_coming_back_after_a_pause_keeps_live_off() {
+        let mut phone = Phone::live_on_main().await;
+        phone.pause(false);
+        // Back from the app switcher: the screen resumes, nothing is reported.
+        phone.start(MAIN);
+        assert!(!phone.live.is_on());
     }
 
     #[tokio::test]
@@ -277,11 +362,23 @@ mod tests {
         let base = android!("java/com/investpro/app/AppActivity.kt").replace("\r\n", "\n");
         assert!(base.contains("super.onStart()\n    Screens.started(id)"));
         assert!(base.contains("super.onStop()\n    Screens.stopped(id)"));
+        assert!(base.contains("super.onPause()\n    Screens.paused(id, expected)"));
+        assert!(base.contains(
+            "if (!isTopResumedActivity) {\n      Screens.paused(id, movingToOwnScreen())"
+        ));
+        assert!(base.contains("setRecentsScreenshotEnabled(false)"));
+        assert!(
+            base.contains("WindowInspector.getGlobalWindowViews().any { it.hasWindowFocus() }")
+        );
+        assert!(base.contains("} else {\n        Screens.paused(id, false)"));
+        assert!(base.contains("const val FOCUS_MISSES = 2"));
+        assert!(base.contains("decor.postDelayed(focusCheck, FOCUS_CHECK_MS)"));
         let kotlin = android!("java/com/investpro/app/Screens.kt");
         assert!(kotlin.contains("package com.investpro.app"));
         assert!(kotlin.contains("object Screens"));
         for method in ["started", "stopped"] {
             assert!(kotlin.contains(&format!("@JvmStatic external fun {method}(screen: Int)")));
         }
+        assert!(kotlin.contains("@JvmStatic external fun paused(screen: Int, expected: Boolean)"));
     }
 }
