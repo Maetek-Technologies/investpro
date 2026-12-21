@@ -13,6 +13,7 @@ import { Controller, useForm } from "react-hook-form";
 import { Button, Callout, Field, NumberInput } from "../../components";
 import { announce } from "../../lib/announce";
 import { errorTone } from "../../lib/errors";
+import { useBackButton } from "../../lib/backButton";
 import { trapTab } from "../../lib/keyboard";
 import { submitOptionInstruction } from "../../lib/ipc";
 import { toAppError, type AppError, type InstructionResult, type Position } from "../../lib/types";
@@ -74,6 +75,11 @@ export function InstructionDialog({ position, onClose }: InstructionDialogProps)
     panel.current?.querySelector<HTMLElement>("input:checked, input, button")?.focus();
     return () => opener?.focus();
   }, []);
+
+  // Android Back closes it like Esc, and likewise does nothing while sending.
+  useBackButton(true, () => {
+    if (!isSubmitting) onClose();
+  });
 
   function onKeyDown(e: KeyboardEvent<HTMLDivElement>) {
     if (e.key === "Escape" && !isSubmitting) {

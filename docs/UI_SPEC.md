@@ -240,11 +240,17 @@ paths redirect to `/portfolio`.
 - **Search** opens a full-screen panel.
 - **Bottom bar**: the first four side-nav items and **More** (the other items, then Omni AI;
   in Guided, the coach). More is highlighted while one of its pages is open.
-- **Sheets** (`components/Sheet.tsx`): modal; closed by the button, Esc, a tap outside or
-  going to another page. Focus goes back to the button that opened them.
+- **Sheets** (`components/Sheet.tsx`): modal; closed by the button, Esc, a tap outside,
+  Android Back or going to another page. Focus goes back to the button that opened them.
+- **Back** (`lib/backButton.ts`): closes the open sheet or modal (the option instruction
+  dialog not while it is sending; the safety tour is skipped), else goes back a page, else
+  leaves the app. If the keyboard is up, Android hides it first.
 - The Omni or coach dock covers the content area but not the two bars. Choosing a page
   closes it.
-- Touch targets are at least 48 px high.
+- Touch targets are at least 48 × 48 px (`TAP_TARGET` for links and small buttons). Price
+  and quantity fields open the decimal keypad (`inputmode`) and still hold strings.
+- No hover: a disabled control whose reason is a tooltip on desktop shows it as a line
+  under the control (`components/PhoneReason.tsx`).
 
 ---
 

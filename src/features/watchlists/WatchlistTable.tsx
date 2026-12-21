@@ -7,6 +7,7 @@ import {
   DataTable,
   decimalSign,
   Price,
+  TAP_TARGET,
   type DataTableColumn,
 } from "../../components";
 import { cx } from "../../components/cx";
@@ -43,7 +44,10 @@ export function SymbolCell({ item }: { item: WatchlistItemEntry }) {
   const cls = "font-num font-semibold whitespace-pre text-text tabular-nums";
   if (!item.instrument) return <span className={cls}>{symbol}</span>;
   return (
-    <Link to={instrumentPath(item.instrument.id)} className={cx(cls, "hover:underline")}>
+    <Link
+      to={instrumentPath(item.instrument.id)}
+      className={cx(cls, "hover:underline", TAP_TARGET)}
+    >
       {symbol}
     </Link>
   );

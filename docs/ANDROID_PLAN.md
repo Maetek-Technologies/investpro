@@ -230,10 +230,14 @@ phone version of tray mode.
 - A1-03: built. Tables are cards (UI_SPEC §7.1); order lines wrap (`OrderLine`) so the price
   is never cut off. Looked at in Chrome with sample positions and orders. Not looked at with
   data: batch preview, Replace, option chain, instrument page, screener results, watchlists.
-- A1-04: shared buttons, inputs and tabs are 48 px. Open: the Back button (sheet, then back,
-  then leave), small links and list rows, hover-only hints.
+- A1-04: done, checked on the emulator. Back closes the open sheet or modal, then goes back
+  a page, then leaves the app (Tauri's `onBackButtonPress` is registered only while a modal
+  is open). An audit of every Pro screen and sheet with DevTools finds no tap target under
+  48 x 48 px. Price and quantity fields open the decimal keypad. Disabled-reason tooltips
+  that mattered (Replace, Cancel pending, Extended hours) are written out on the phone.
+  Left for A2: the bottom bar stays above the keyboard while typing; Guided screens (A5).
 - The Alerts screen still describes tray mode on the phone (A3).
-- Next: the rest of A1-04, then A0-08 and A2.
+- Next: A0-08 (needs a new dependency: the user picks the plugin), then A2.
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - The phone's safety tour still says "click" and "close the window to the tray", and the

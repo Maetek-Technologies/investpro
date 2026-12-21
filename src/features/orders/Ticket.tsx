@@ -28,6 +28,7 @@ import {
   LastUpdated,
   Money,
   NumberInput,
+  PhoneReason,
   Price,
   Segmented,
   Select,
@@ -809,6 +810,7 @@ export function Ticket() {
             title={extReason ?? undefined}
             onChange={(e) => edit("extendedHours", e.target.checked)}
           />
+          {!values.extendedHours && <PhoneReason>{extReason}</PhoneReason>}
           {shown("extendedHours") && (
             <p className="text-[12px] font-medium text-loss-text">{shown("extendedHours")}</p>
           )}

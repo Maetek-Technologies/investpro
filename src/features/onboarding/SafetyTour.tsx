@@ -25,6 +25,7 @@ import {
   type TourVisual,
 } from "./safetyTourCopy";
 import { useSafetyTourStore } from "./safetyTourStore";
+import { useBackButton } from "../../lib/backButton";
 
 const FOCUSABLE = 'button:not([disabled]), [href], [tabindex]:not([tabindex="-1"])';
 /** ⌘/Ctrl + K (search), J (Omni), 1…8 (side nav): UI_SPEC §8. */
@@ -86,6 +87,8 @@ export function SafetyTourDialog({ onClose }: SafetyTourDialogProps) {
   useEffect(() => {
     onCloseRef.current = onClose;
   }, [onClose]);
+  // Android Back skips the tour, like Esc.
+  useBackButton(true, onClose);
   useEffect(() => {
     function onKey(e: globalThis.KeyboardEvent) {
       const root = panel.current;

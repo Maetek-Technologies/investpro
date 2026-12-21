@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type ReactNode } from "react";
+import { useBackButton } from "../lib/backButton";
 import { trapTab } from "../lib/keyboard";
 import { cx } from "./cx";
 import { IconButton } from "./IconButton";
@@ -16,11 +17,12 @@ export type SheetProps = {
 /**
  * Phone panel (UI_SPEC §4.1): a modal over the screen. The content stays mounted while
  * closed, so what it shows keeps following events. Closed by the button, Esc or a tap
- * outside; focus goes back to the button that opened it.
+ * outside, or Android Back; focus goes back to the button that opened it.
  */
 export function Sheet({ open, title, onClose, full = false, children }: SheetProps) {
   const titleId = useId();
   const panel = useRef<HTMLDivElement>(null);
+  useBackButton(open, onClose);
 
   useEffect(() => {
     if (!open) return;

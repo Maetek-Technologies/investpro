@@ -167,6 +167,15 @@ describe("Cancel (single)", () => {
     expect(screen.getByRole("button", { name: /^Cancel BUY 200 XLE/ })).toBeEnabled();
     expect(screen.getByRole("button", { name: /^Replace BUY 200 XLE/ })).toBeDisabled();
   });
+
+  it("writes out why for the phone, which can't show the tooltip (A1-04)", async () => {
+    await setup([order({ id: "o-1", status: "PENDING_CANCEL" })]);
+    const cancel = screen.getByRole("button", { name: /^Cancel BUY 200 AAPL/ });
+    expect(cancel).toHaveAttribute("title", "A cancel is pending for this order");
+    // Shown only below 768 px (`hidden max-md:block`).
+    const note = screen.getAllByText("A cancel is pending for this order");
+    expect(note.some((n) => n.tagName === "P" && n.className.includes("max-md:block"))).toBe(true);
+  });
 });
 
 describe("Replace", () => {

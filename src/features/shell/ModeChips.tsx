@@ -24,7 +24,7 @@ export function ModeChip() {
       type="button"
       aria-label={modeChipLabel(mode)}
       onClick={() => navigate(`/settings#${MODE_ANCHOR}`)}
-      className="inline-flex h-8 shrink-0 items-center rounded-sm px-2.5 text-[12px] max-md:h-12 font-semibold text-text-2 transition-colors hover:bg-s2 hover:text-text"
+      className="inline-flex h-8 shrink-0 items-center rounded-sm px-2.5 text-[12px] max-md:h-12 max-md:min-w-12 font-semibold text-text-2 transition-colors hover:bg-s2 hover:text-text"
     >
       {MODE_LABEL[mode]}
     </button>

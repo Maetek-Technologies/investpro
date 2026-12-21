@@ -78,15 +78,18 @@ function SelectAll({
     if (ref.current) ref.current.indeterminate = indeterminate;
   }, [indeterminate]);
   return (
-    <input
-      ref={ref}
-      type="checkbox"
-      className={CHECKBOX}
-      aria-label="Select all loaded results"
-      checked={checked}
-      disabled={disabled}
-      onChange={(e) => onChange(e.target.checked)}
-    />
+    // Phone: the label makes the touch target 48 px.
+    <label className="inline-flex items-center max-md:min-h-12 max-md:min-w-12">
+      <input
+        ref={ref}
+        type="checkbox"
+        className={CHECKBOX}
+        aria-label="Select all loaded results"
+        checked={checked}
+        disabled={disabled}
+        onChange={(e) => onChange(e.target.checked)}
+      />
+    </label>
   );
 }
 
@@ -132,7 +135,10 @@ export function ResultsTable({
       const id = row.instrumentId;
       return (
         // The label fills the cell so a near miss doesn't open the instrument.
-        <label className="-mx-3 flex h-9 items-center px-3 max-md:h-12" onClick={stopClick}>
+        <label
+          className="-mx-3 flex h-9 items-center px-3 max-md:h-12 max-md:min-w-12"
+          onClick={stopClick}
+        >
           <input
             type="checkbox"
             className={CHECKBOX}
@@ -175,7 +181,7 @@ export function ResultsTable({
         <button
           type="button"
           disabled={sortDisabled}
-          className="inline-flex items-center gap-1 uppercase hover:text-text disabled:cursor-not-allowed"
+          className="inline-flex items-center gap-1 uppercase hover:text-text disabled:cursor-not-allowed max-md:min-h-12 max-md:min-w-12"
           aria-label={`${h.name}: sort ${next === "ASC" ? "ascending" : "descending"}${
             dir ? ` (now ${dir === "ASC" ? "ascending" : "descending"})` : ""
           }`}

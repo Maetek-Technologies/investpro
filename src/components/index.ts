@@ -61,3 +61,5 @@ export {
 } from "./Term";
 export { TextInput, type TextInputProps } from "./TextInput";
 export { Tile, type TileProps, type TileTone } from "./Tile";
+export { TAP_TARGET } from "./inputStyles";
+export { PhoneReason } from "./PhoneReason";

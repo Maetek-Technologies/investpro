@@ -60,7 +60,7 @@ export function Card({
                     aria-expanded={!isCollapsed}
                     aria-controls={bodyId}
                     onClick={onToggleCollapsed}
-                    className="inline-flex items-center gap-2 rounded-sm text-left hover:text-text-2"
+                    className="inline-flex items-center gap-2 rounded-sm text-left hover:text-text-2 max-md:min-h-12"
                   >
                     <TriangleDownIcon
                       size={10}

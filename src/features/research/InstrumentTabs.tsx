@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Card } from "../../components";
+import { Card, TAP_TARGET } from "../../components";
+import { cx } from "../../components/cx";
 import { EventsPanel } from "./EventsPanel";
 import { FundamentalsPanel } from "./FundamentalsPanel";
 import { NewsList } from "./NewsList";
@@ -32,7 +33,7 @@ export function InstrumentTabs({ instrumentId }: { instrumentId: string }) {
             {!guided && (
               <Link
                 to={researchPath(instrumentId)}
-                className="self-start text-[13px] text-accent-text underline"
+                className={cx("self-start text-[13px] text-accent-text underline", TAP_TARGET)}
               >
                 All research: statements, analysts, transcripts
               </Link>

@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { Card, ErrorState, Skeleton } from "../../components";
+import { Card, ErrorState, Skeleton, TAP_TARGET } from "../../components";
+import { cx } from "../../components/cx";
 import { getInstrument } from "../../lib/ipc";
 import { toAppError, type Instrument } from "../../lib/types";
 import { instrumentKey } from "../market/InstrumentPage";
@@ -119,7 +120,10 @@ function ResearchTabs({ inst }: { inst: Instrument }) {
           research
         </h1>
         {inst.name && <span className="text-[14px] text-text-2">{inst.name}</span>}
-        <Link to={instrumentPath(inst.id)} className="text-[13px] text-accent-text underline">
+        <Link
+          to={instrumentPath(inst.id)}
+          className={cx("text-[13px] text-accent-text underline", TAP_TARGET)}
+        >
           Instrument page
         </Link>
       </header>
