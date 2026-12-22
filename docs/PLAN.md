@@ -533,17 +533,27 @@ redesign. Each phase ships on its own; N1–N3 need no AI at all. Focused days, 
 | **N5 Coach everywhere (4–6 d)** | Pre-trade review + 40-scenario golden set, daily brief, NL screener, NL alerts, rebalance assistant | Golden set passes on the fake; rebalance proposal → batch preview → one native confirm |
 | **N6 Learn + review (3–4 d)** | Lessons (AI-drafted, user-reviewed, static), lesson links, monthly review, thesis revisit, graduation checklist, pre-share advice-language review | First run → practice → first real trade works end to end; the pre-share checklist (UI_SPEC §10.14) is done before any build is shared |
 
-### Pro coach roadmap (planned 2026-12-20; planning only, no go-ahead)
+### Pro coach roadmap (planned 2026-12-20; approved 2026-12-21)
 
 Design: `PRO_COACH_SKILLS.md`. Brings the Claude coach to Pro mode and ports what the
-MIT `trader-skill` pack covers (risk checks, budget sizing, rebalancing, tax lots, public
-filings) into Rust facts, read-only tools and prompts. Its order-placing skill is not
-ported. PC-D1 decided 2026-12-20: the coach will be available in Pro mode (amends D-N4
-when built). **Not started:** waits for the user's go-ahead and PC-D2…PC-D8
-(`PRO_COACH_SKILLS.md` §8). Tasks: `TASKS.md` § Pro coach. Focused days, as above.
+MIT `trader-skill` pack covers (risk checks, budget sizing, rebalancing, wash sales, public
+filings) into Rust facts, rule cards the coach cites, read-only tools and prompts. Its
+order-placing skill is not ported. A soundness eval (an LLM judge on Claude Fable 5.2, checked
+against the user's own grades) and the pre-share review run first, on 0.3.0, and again
+before 0.4.0. Decisions: `PRO_COACH_SKILLS.md` §8 (PC-D5, a PDF crate for House trades, is
+still open). Tasks: `TASKS.md` § Pro coach. Focused days:
 
-| Phase | Scope | Done when |
+| Step | Scope | Done when |
 |---|---|---|
+| **PC0 Spec (1 d)** | Decisions recorded; D-N4 amended; IPC/SAFETY/UI_SPEC/TESTING/DB_SCHEMA updated; rule-card format; judge rubric | Docs merged |
+| **PE1 Eval + 0.3.0 review (2–3 d)** | Judge, ~60 scenarios, calibration sheet; pre-share items for 0.3.0 | Judge fails its known negatives; 0.3.0 record written |
+| **PE2 Baseline (user, 1 h)** | Live eval on today's coach; calibration; OQ-1 | Baseline recorded |
+| **PC1 Coach in Pro (3–4 d)** | Pro dock (coach first); Pro prompt; advisory Pro pre-trade review; Pro rebalance → batch preview | Coach answers in Pro on the mock; Omni reachable; every coach and safety test passes |
+| **PC2 Rule library + ported logic (4–6 d)** | Rule cards (user-approved); Pro risk facts (advisory, off by default); budget sizing; wash-sale guidance | Every fact and sizing case tested; facts show with the coach off |
+| **PC3 Public filings (3–5 d)** | `get_13f_holdings`; `get_congress_trades` if PC-D5 approves a PDF crate | Works on fixtures; no test calls a live host; registry test passes |
+| **PE3 Final eval + 0.4.0 (1–2 d)** | Live eval meets or beats the baseline; pre-share record; release | 0.4.0 published |
+
+---|---|---|
 | **PC0 Spec (1 d)** | PC-D1…PC-D8 recorded; D-N4 amended; IPC/SAFETY/UI_SPEC/TESTING/DB_SCHEMA updated; spec checked for lot data | Docs merged; PC-tasks unblocked |
 | **PC1 Coach in Pro (3–4 d)** | Pro dock (coach + "Ask ClearStreet Omni"); Pro prompt variant; advisory Pro pre-trade review; Pro rebalance → batch preview | Coach answers in Pro on the mock; Omni still reachable; every existing coach and safety test passes |
 | **PC2 Ported logic (3–5 d)** | Pro risk facts (advisory); budget sizing in rebalance; Pro risk settings; tax lots if the spec has them | Every new fact and sizing case is tested; facts show with the coach off |
@@ -604,6 +614,5 @@ alerts → expiry reminders → research statements beyond fundamentals → save
 Open questions for the novice redesign (with recommended defaults): `NOVICE_REDESIGN.md`
 §9.1 (OQ-1…OQ-12).
 
-Pro coach (planning only, no go-ahead): PC-D1 decided 2026-12-20, the coach will be
-available in Pro mode (amends D-N4 once built). Pending: PC-D2…PC-D8
-(`PRO_COACH_SKILLS.md` §8).
+Pro coach: approved 2026-12-21 (PC1, PC2, PC3 with the soundness eval first). Decisions in
+`PRO_COACH_SKILLS.md` §8; PC-D5 (a PDF crate for House trades) is still open.

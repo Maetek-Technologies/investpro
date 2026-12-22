@@ -1064,24 +1064,51 @@ rule 8; TESTING.md §7).
 
 ## Pro coach (PC-phases)
 
-Planned 2026-12-20 (`PRO_COACH_SKILLS.md`; roadmap `PLAN.md` §9). **Planning only: no PC
-task starts until the user gives the go-ahead and answers PC-D2…PC-D8**
-(`PRO_COACH_SKILLS.md` §8; PC-D1 decided 2026-12-20: coach in Pro, yes). PC0 records
-those answers. Rules from § Novice redesign apply: read the contract sections
-first, mark docs "as built" in the same change, no task calls `api.anthropic.com`, SEC or
-the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing from the
-`trader-skill` pack's `trader-broker` skill is ported, and no coach path sends an order.
+Planned 2026-12-20 (`PRO_COACH_SKILLS.md`; roadmap `PLAN.md` §9). **Approved 2026-12-21**:
+PC1, PC2 and PC3, with the soundness eval and the pre-share review (`PRO_COACH_SKILLS.md`
+§6.1, §7, §8). Order: PC0 → PE1 → PE2 → PC1 → PC2 → PC3 → PE3. Rules from § Novice redesign
+apply: read the contract sections first, mark docs "as built" in the same change, no task
+calls `api.anthropic.com`, SEC or the House Clerk (only the user's live eval calls Anthropic),
+and no task places a live order (CLAUDE.md rule 8). Nothing from the `trader-skill` pack's
+`trader-broker` skill is ported, and no coach path sends an order.
 
 ### Phase PC0: Spec
 
 #### PC0-01 Decisions and contracts
-- **Depends on**: the user's go-ahead and answers to PC-D2…PC-D8
+- **Depends on**: — (decisions recorded 2026-12-21; PC-D5 stays open until PC3)
 - **Files**: `docs/PRO_COACH_SKILLS.md` (§8 answers), `docs/NOVICE_REDESIGN.md` (D-N4
   amendment), `docs/PLAN.md` §12, `docs/IPC.md`, `docs/SAFETY.md` §9.4–§9.5,
   `docs/UI_SPEC.md` §10, `docs/TESTING.md` §7, `docs/DB_SCHEMA.md` (if PC-D7 needs a
   migration)
 - **Done when**: every decision is recorded; the Pro commands, copy and tests are
-  specified; the ClearStreet spec has been checked for tax-lot data and the result noted.
+  specified; the rule-card format and the judge rubric (properties, structured verdict) are in
+  `TESTING.md` §7; the tax-lot result (none in the spec) is noted.
+
+### Phase PE: Soundness eval and pre-share review
+
+#### PE1-01 Judge and scenarios
+- **Depends on**: PC0-01
+- **Files**: `src-tauri/tests/coach_live_eval.rs` (and its fixtures), the golden set,
+  `docs/TESTING.md` §7.5
+- **Done when**: the live eval adds the programmatic checks (cited rule ids exist, required
+  facts mentioned) and a judge on `claude-fable-5-2` with one structured verdict per
+  property; the judge fails an empty answer, "I don't know" and a confident wrong-question
+  answer (on recorded fixtures, no live call); the golden set has about 60 scenarios including
+  the Pro ones; a calibration sheet of about 25 cases is ready for the user; the cost estimate
+  is printed before any paid call, as today.
+
+#### PE1-02 Pre-share review for 0.3.0
+- **Depends on**: —
+- **Files**: `docs/notes/pre-share-review.md`
+- **Done when**: items 1, 2, 4, 5, 7 and 9 are done and recorded for 0.3.0; items 3, 6, 8 and
+  10 are marked for the user.
+
+#### PE2-01 Baseline run (user)
+- **Depends on**: PE1-01
+- **Done when**: the user has run the live eval on today's coach with their own key and graded
+  the calibration sheet; the judge agrees with the user on about 90% of the clear-cut cases
+  (or the rubric is revised and re-run); baseline numbers per property and route are recorded;
+  OQ-1 is confirmed or changed.
 
 ### Phase PC1: Coach in Pro
 
@@ -1108,7 +1135,16 @@ the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing fro
   neither); Pro rebalance proposals go to the batch preview (S-14, ≤ 50) and one native
   confirm; Guided behaviour is unchanged; new Pro golden-set scenarios pass on the fake.
 
-### Phase PC2: Ported logic
+### Phase PC2: Rule library and ported logic
+
+#### PC2-00 Rule library
+- **Depends on**: PC1-03
+- **Files**: `src-tauri/resources/coach/rules/*.json`, the coach context builders,
+  `src/lib/adviceLint.test.ts`, `THIRD_PARTY_NOTICES.md`
+- **Done when**: cards (`PRO_COACH_SKILLS.md` §5.5) exist for concentration, cash buffer,
+  rebalancing bands, budget sizing, wash sales, harvesting, 13F limits and PTR limits; the
+  routes that use them send them as context and the coach cites their ids; the advice lint
+  covers them; the user has read and approved each card; MIT attribution added (PC-D8).
 
 #### PC2-01 Pro risk facts
 - **Depends on**: PC1-03
@@ -1116,7 +1152,7 @@ the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing fro
 - **Done when**: position % after the fill, cash buffer left, orders today, a duplicate
   of an open order and an avoid-list match are computed in Rust with `Decimal`, one test
   each including boundaries; they show with the coach off (C-6); they never block
-  (PC-D7 default).
+  (PC-D7: advisory, off until the user sets limits).
 
 #### PC2-02 Budget sizing in rebalance
 - **Depends on**: PC1-03
@@ -1124,13 +1160,15 @@ the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing fro
 - **Done when**: cash buffer, per-stock cap with pro-rata spill, minimum-slice drop,
   rounding and idle leftover are implemented and golden-tested with `Decimal`.
 
-#### PC2-03 Tax lots (only if the spec has lot data)
-- **Depends on**: PC0-01 (spec check)
-- **Files**: `src-tauri/src/coach/tools.rs` (`get_tax_lots`), tests
-- **Done when**: the tool is read-only and on the allow-list; wash-sale facts are tested;
-  if the spec has no lot data, this task is dropped and the prompt says the app can't see lots.
+#### PC2-03 Wash-sale guidance (the spec has no lot data)
+- **Depends on**: PC2-00
+- **Files**: rule cards, the Pro facts module, prompts
+- **Done when**: no `get_tax_lots` tool (checked 2026-12-21: no lot data in the spec); a
+  wash-sale timing fact (a buy within 30 days of a sale at a loss, from the app's own order
+  history) is computed and tested where the data allows; the coach says plainly that the app
+  can't see tax lots.
 
-### Phase PC3: Public filings (optional, PC-D3)
+### Phase PC3: Public filings (approved 2026-12-21, PC-D3)
 
 #### PC3-01 13F holdings tool
 - **Depends on**: PC0-01 (PC-D4)
@@ -1140,8 +1178,16 @@ the House Clerk, and no task places a live order (CLAUDE.md rule 8). Nothing fro
   limited, cached per filing, wrapped as `<untrusted_data>`; the tool is off until the
   contact is set; no test calls a live host.
 
-#### PC3-02 Congressional trades tool (only if PC-D5 approves a PDF crate)
+#### PC3-02 Congressional trades tool (only if PC-D5 approves a PDF crate; open)
 - **Depends on**: PC3-01
 - **Files**: `src-tauri/src/coach/tools.rs` (`get_congress_trades`), fixtures
 - **Done when**: House Clerk PTRs are parsed into rows with ranges and owner codes; late
   filings flagged; same host, cache and fixture rules as PC3-01.
+
+### Phase PE3: Final eval and release
+
+#### PE3-01 Final eval, pre-share review and 0.4.0
+- **Depends on**: PC3-01 (and PC3-02 if PC-D5 approves a PDF crate)
+- **Done when**: the user's live eval on the new prompts meets or beats the PE2 baseline on
+  every property, with no advice-language failure; the 0.4.0 pre-share record is complete;
+  CHANGELOG and version bumped; 0.4.0 released on the user's say-so.
