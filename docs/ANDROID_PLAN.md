@@ -182,6 +182,8 @@ Each task: usable at 360 px, existing tests pass, new layout tests, checked on a
 - **Read**: `docs/notes/phase3-live-checklist.md`
 - **Done when**: A0-05 passes on the release build and the **user** has run the checklist by
   hand with small orders.
+- **Status**: done (2026-12-21). The user installed the published 0.3.0 release APK on
+  their Pixel (Android 17) and reported that everything works.
 
 ### A5: Guided mode
 
@@ -226,7 +228,7 @@ phone version of tray mode.
 |---|---|---|
 | Q-A4 | Lowest Android version? | Decided by A0-04 |
 
-## 7. Status (2026-12-20, branch `feat/android`)
+## 7. Status (2026-12-21, merged to `main` in #32; released in 0.3.0)
 
 - A0-01, A0-02: done in code; type-check, clippy and tests pass.
 - A0-03: the first APK packaged, but without `assets/tauri.conf.json`, which the notification
@@ -373,8 +375,12 @@ phone version of tray mode.
   Updates, and Open release page opening Chrome. The Android prod build compiles. Not
   checked on the emulator: a real check against GitHub (mock builds never check; a prod
   build talks to the real API).
-- Next: A4-01's upload step runs with the next release (a new version); then
-  A4-03 (the live checklist, by the user).
+- A4-01 upload and A4-03: done with 0.3.0 (2026-12-21). The Release workflow added the
+  signed `InvestPro_0.3.0_android-arm64.apk` to the draft; the user installed it on a phone
+  and published the release. The first try showed "App not installed": an old debug build
+  (debug key) was still in the phone's Private space (see `docs/RELEASING.md`). The first
+  draft still had Tauri's launcher icon; fixed in #33 and the draft rebuilt before publishing.
+  The Android plan is complete.
 - Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
   (for `pnpm mock`).
 - A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its
