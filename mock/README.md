@@ -24,6 +24,12 @@ pnpm mock:state   # Stateful proxy on :4011 -> :4010
 
 Environment overrides (optional): `MOCK_PORT` (default `4011`), `MOCK_HOST` (default `127.0.0.1`), `PRISM_URL` (default `http://127.0.0.1:4010`).
 
+**Android dev tip:** when running the mock build on an Android emulator or USB-connected phone, forward port `4011` from the device to your computer so `http://localhost:4011` reaches the local mock:
+
+```bash
+adb reverse tcp:4011 tcp:4011
+```
+
 ## Seeded Data
 
 - **Account `19816`** — Margin (`REG_T`), equity `125000.00`, buying power `180000.00`
@@ -35,6 +41,7 @@ Environment overrides (optional): `MOCK_PORT` (default `4011`), `MOCK_HOST` (def
   - `GME` — `HARD_TO_BORROW`, `short_sale_restricted: true`
   - `NOSH` — `NOT_SHORTABLE`, `short_sale_restricted: null`
   - `PROH` — `EASY_TO_BORROW` with `is_short_prohibited: true`
+  - `OTCX` (`OTC_INSTRUMENT` in `mock/seed.mjs`, id `0c0c0000-0000-4000-8000-00000000000c`) — OTC common stock on venue `OTCM`, `NOT_SHORTABLE`; reachable via `/v1/instruments/{id or symbol}` only (excluded from `/v1/instruments`, search, and the screener universe; no snapshot), used for Guided mode's N-1 OTC check.
   - `/v1/market-data/snapshot?instrument_ids=…` stamps each served quote's
     `bid_timestamp` / `ask_timestamp` with the request time (the practice engine fills a
     resting order only from a quote at or after the order was placed).
@@ -201,12 +208,12 @@ A scripted stand-in for the Anthropic Messages API (docs/TESTING.md §7.2). The 
 coach base URL is `http://localhost:4011/coach`; it never contacts Anthropic. `/coach/*` has
 its own key (`x-api-key`) and ignores the ClearStreet key, `expire-key` and `rateLimit`.
 
-| Route                                  | Behaviour                                                                                                        |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
-| `POST /coach/v1/messages`              | A Messages API response; with `"stream": true`, the documented SSE events.                                       |
-| `POST /coach/v1/messages/count_tokens` | `{ "input_tokens": characters ÷ 4 }`. `max_tokens`, `fallbacks` and `stream` → 400.                              |
-| `GET /coach/v1/models`                 | One model (key validation).                                                                                      |
-| Any of them                            | No `x-api-key`, or `anthropic-version` other than `2026-10-21` → 400; `x-api-key: bad` → 401; other paths → 404. |
+| Route                                  | Behaviour                                                                                                                                                          |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /coach/v1/messages`              | A Messages API response; with `"stream": true`, the documented SSE events.                                                                                         |
+| `POST /coach/v1/messages/count_tokens` | `{ "input_tokens": characters ÷ 4 }`. `max_tokens`, `fallbacks` and `stream` → 400.                                                                                |
+| `GET /coach/v1/models`                 | One model (key validation).                                                                                                                                        |
+| Any of them                            | No `x-api-key`, or `anthropic-version` other than `2026-10-21` → 400; `x-api-key: bad` → 401; `x-api-key: org` → 400 (org-scoped key rejected); other paths → 404. |
 
 Requests the real API refuses, or SAFETY.md C-2 forbids, are 400 here too: sampling
 parameters, `thinking`, `inference_geo`, a forced `tool_choice`, an assistant prefill,
@@ -229,10 +236,10 @@ request's schema offers.
 | `max_tokens`     | A partial answer with `stop_reason: "max_tokens"`.                                                                                                      |
 | `slow`           | Waits 40 s, then answers.                                                                                                                               |
 | `overloaded_529` | 529 `overloaded_error`.                                                                                                                                 |
-| `bad_json`       | A structured answer whose decimals are JSON numbers.                                                                                                    |
+| `bad_json`       | For `pretrade_review`, `{"notes":[],"summary":12}` (number in place of text); for other structured routes, decimals as JSON numbers.                    |
 | `injection`      | Asks for `get_news` (the mock's `/v1/news?instrument_ids=…` then carries a hostile article), next for `place_order`, which doesn't exist, then answers. |
 | `fallback`       | `claude-opus-4-8` answers, with the `fallback` block and `usage.iterations`. Without `fallbacks` in the request: a refusal.                             |
-| `banned_phrase`  | "You should buy AAPL now."                                                                                                                              |
+| `banned_phrase`  | `"Apple makes phones. You should buy AAPL now."`                                                                                                        |
 
 ```bash
 K=(-H 'x-api-key: test' -H 'anthropic-version: 2026-10-21' -H 'content-type: application/json')
@@ -242,6 +249,7 @@ curl -sN "${K[@]}" http://localhost:4011/coach/v1/messages -d "$(jq -c '.stream=
 curl -s "${K[@]}" http://localhost:4011/coach/v1/messages/count_tokens -d "$(jq -c 'del(.max_tokens)' <<<"$B")" | jq
 curl -s "${K[@]}" 'http://localhost:4011/coach/v1/models?limit=1' | jq
 curl -s -H 'x-api-key: bad' -H 'anthropic-version: 2026-10-21' http://localhost:4011/coach/v1/models | jq   # 401
+curl -s -H 'x-api-key: org' -H 'anthropic-version: 2026-10-21' http://localhost:4011/coach/v1/models | jq   # 400 (org-scoped key rejected)
 
 curl -s -X POST http://localhost:4011/__mock/scenario -d '{"coach":"tool_use"}'
 curl -s -X POST http://localhost:4011/__mock/scenario -d '{"coach":"ok"}'
@@ -360,6 +368,31 @@ curl -s -X POST http://localhost:4011/__mock/scenario -d '{"prices":"static"}'
 # Or jump straight across the line:
 curl -s -X POST http://localhost:4011/__mock/price -d '{"symbol":"AAPL","price":"215.00"}'
 curl -s -X POST http://localhost:4011/__mock/price -d '{"symbol":"AAPL","price":"205.00"}'  # re-arms an every_time rule
+```
+
+### Expiring options (`mock/expiring.mjs`)
+
+`POST /__mock/expiring-option` adds a TSLA option contract to the option chain, seeded
+instruments, and TSLA's `options_expiry_dates`, and adds (or increments) a `LONG` position
+for it in account `19816`. The generated OSI symbol keeps its exact 21-character form
+(e.g. `TSLA  261209C00245000`); nothing is trimmed.
+
+Body fields (all strings; returns 400 on bad input):
+
+- `strike` (required): decimal string with 1–5 integer digits and up to 3 decimal places
+  (e.g. `"245.00"`). TSLA's seeded last price is `247.50`, so a `245.00` call is ITM,
+  `250.00` is near the money (within 1%), and `300.00` is far OTM.
+- `type` (optional, default `"CALL"`): `"CALL"` or `"PUT"`.
+- `quantity` (optional, default `"1"`): whole-number string (`1`–`99999`).
+- `expiry` (optional, default today's date in `America/New_York`): `"YYYY-MM-DD"`.
+
+Returns `{ "ok": true, "instrument_id": "...", "symbol": "...", "expiry": "..." }`.
+
+```bash
+# Add today-expiring TSLA calls (ITM, near the money, far OTM)
+curl -s -X POST http://localhost:4011/__mock/expiring-option -d '{"strike":"245.00","type":"CALL","quantity":"1"}' | jq
+curl -s -X POST http://localhost:4011/__mock/expiring-option -d '{"strike":"250.00"}' | jq
+curl -s -X POST http://localhost:4011/__mock/expiring-option -d '{"strike":"300.00","expiry":"2026-12-28"}' | jq
 ```
 
 ## Tests

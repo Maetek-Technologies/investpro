@@ -9,7 +9,7 @@ build docs win: `NOVICE_REDESIGN.md` D-N4 (Pro mode unchanged), `SAFETY.md` §9.
 contract changes go into those docs first (as N0 did), and this file stays as the
 rationale.
 
-Written 2026-12-20, against release 0.2.3.
+Written 2026-12-20; baseline updated for release 0.3.0 (desktop + Android).
 
 ---
 
@@ -35,13 +35,13 @@ client for the Anthropic Messages API with a fixed list of read-only tools
 - their **orders** stay out: the one skill that places orders (`trader-broker`) is not
   ported (§4).
 
-## 2. Where things stand (0.2.3)
+## 2. Where things stand (0.3.0)
 
 | Area | Today | Where |
 |---|---|---|
-| Coach dock in Pro | Not shown. Pro shows the Omni dock only. A test checks "no coach anywhere" in Pro and that `coach_status` is never called. | `src/features/coach/CoachDock.test.tsx` ("Pro: today's Omni dock…") |
+| Coach dock in Pro | Not shown. Pro shows the Omni dock only. A test checks "no coach anywhere" in Pro and that `coach_status` is never called. On Android phones, `BottomNav.tsx` switches the More-sheet label between Coach & Omni, and `CoachDock` renders full-screen. | `src/features/coach/CoachDock.test.tsx` ("Pro: today's Omni dock…"), `src/features/shell/BottomNav.tsx` |
 | Coach commands in Rust | Do not check the mode, except the Guided flows they hang off. | `src-tauri/src/commands/coach.rs` |
-| Pre-trade review | Guided only (`GUIDED_ONLY_MESSAGE`), part of the Guided trade flow. | `commands/guided/`, `coach/routes/pretrade.rs` |
+| Pre-trade review | Guided only (`GUIDED_ONLY_MESSAGE`), part of the Guided trade flow. | `commands/guided.rs`, `coach/routes/pretrade.rs` |
 | Rebalance assistant | Guided only (`GUIDED_ONLY_MESSAGE`). Proposals go to the batch preview (S-14). | `commands/rebalance.rs`, `coach/routes/rebalance.rs` |
 | Tools | 20 read-only tools on a fixed allow-list; a test proves there's no write path. | `coach/tools.rs` |
 | Prompts | Written for a novice in Guided mode. `PROMPT_VERSION` "6". | `coach/prompts.rs` |
@@ -54,7 +54,7 @@ client for the Anthropic Messages API with a fixed list of read-only tools
 | `trader-risk` (checks an order against limits, PASS/BLOCK) | Ported as **Pro pre-trade facts** computed in Rust: position % after the fill, cash buffer left, orders today, a duplicate of an open order, a ticker on the user's own "avoid" list. **Advisory in Pro**: shown and explained, never blocking. The S-rules gate stays the only gate. | PC2 |
 | `trader-budget` (sizes a target mix to a budget) | Its method goes into the rebalance proposal builder: cash buffer off the top, weights renormalised, a per-stock cap with the excess shared pro rata, slices under a minimum dropped, leftover cash shown as "left idle". `Decimal` throughout, unit-tested. | PC2 |
 | `trader-rebalance` (rebalances when drift exceeds a band) | Already covered by the `Rebalance` route. A Pro version produces batch drafts for the existing batch preview (≤ 50 orders, S-14) and one native confirm. | PC1 |
-| `trader-tax` (cost-basis lots, harvesting, wash sales) | Only if the ClearStreet spec has lot data (unchecked: the spec isn't in this checkout). If it does: a `get_tax_lots` read tool and wash-sale facts. If it doesn't: wording for the prompt only, with "the app can't see your lots" said plainly. | PC2 |
+| `trader-tax` (cost-basis lots, harvesting, wash sales) | `docs/NOVICE_REDESIGN.md` §8 verified that ClearStreet's `2025-10-31` spec has **no lot-level data** (`Position` has only `avg_price`/`cost_basis`). Only re-check if ClearStreet ships a newer spec: if a newer spec adds lots, add a `get_tax_lots` read tool and wash-sale facts; otherwise wording for the prompt only, with "the app can't see your lots" said plainly. | PC2 |
 | `trader-screener` | Covered by `nl_screener` and `run_screener`. Prompt wording only. | PC1 |
 | `trader-news` | Covered by `get_news` (ClearStreet). Prompt wording only. | PC1 |
 | `trader-alerts` | Covered by `nl_alert` and `alerts.rs`. Its Yahoo Finance price source is **not** used; quotes stay ClearStreet's. | PC1 |
@@ -83,6 +83,9 @@ client for the Anthropic Messages API with a fixed list of read-only tools
 - **Dock.** In Pro, the dock shows the coach, with "Ask ClearStreet Omni" kept as a second
   source (`NOVICE_REDESIGN.md` §4.1 already planned this split). Which opens by default is
   PC-D2. With the coach off or not consented, Pro shows today's Omni dock unchanged.
+  On Android phones (shipped in 0.3.0), `src/features/shell/BottomNav.tsx` switches the
+  More-sheet entry between Coach and Omni, and `CoachDock` renders full-screen over the
+  content area; PC0 will cover phone Pro dock navigation and Settings → Coach as well.
 - **Consent and spend.** The same consent screen, key (C-1) and monthly cap (OQ-3); one
   meter across both modes (PC-D6).
 - **Prompts.** A Pro variant of the system prompt: no Guided limits to point at, the
@@ -164,5 +167,6 @@ Total: about 10–15 focused days with PC3, 7–10 without.
 | PC-D7 | Pro risk limits: advisory or blocking, and their defaults? | Advisory only; off until the user sets them. |
 | PC-D8 | Attribution for adapted MIT material? | A new `THIRD_PARTY_NOTICES.md` at the repo root. |
 
-Also unchecked: whether the ClearStreet spec offers tax-lot or cost-basis data. That
-decides whether PC2 includes `get_tax_lots`.
+Note on tax lots: `docs/NOVICE_REDESIGN.md` §8 verified that ClearStreet's `2025-10-31`
+spec has no lot-level cost-basis data (`Position` exposes only `avg_price` and
+`cost_basis`). Only re-check if ClearStreet ships a newer OpenAPI spec before PC2.

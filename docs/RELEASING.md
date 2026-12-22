@@ -2,7 +2,8 @@
 
 Releases are built by `.github/workflows/release.yml` when a `v*` tag is pushed (or by
 hand from the Actions tab). It builds the **prod** profile (`--features prod`:
-`api.clearstreet.com`, single instance, updater) for:
+`api.clearstreet.com`, `api.anthropic.com`, and—on desktop only—single instance and
+updater; those desktop-only crates are omitted on Android) for:
 
 - macOS Apple Silicon (`aarch64-apple-darwin`): `.dmg` and `.app.tar.gz` (+ `.sig`)
 - Windows x64: NSIS `-setup.exe` and `.msi` (+ `.sig`)
@@ -19,6 +20,10 @@ The proprietary `docs/clearstreet-openapi.yaml` is not needed to build (it is gi
 `pnpm install` skips type generation without it, as in CI).
 
 ## One-time setup: the updater signing key
+
+For Maetek Technologies releases, this repo's updater public key (in
+`src-tauri/tauri.conf.json`) and signing secrets are already configured. Keep the steps
+below for key rotation or forks.
 
 Update packages are signed with a Tauri updater key; the app refuses any package whose
 signature doesn't match the public key built into it. This is separate from OS code
@@ -44,7 +49,8 @@ signing (not done yet, see below).
    (The second command prompts for the password, so it doesn't land in your shell
    history.)
 
-3. Put the public key in `src-tauri/tauri.conf.json`, replacing the placeholder:
+3. Put the public key in `src-tauri/tauri.conf.json`, replacing the placeholder (or old
+   key when rotating):
 
    ```json
    "plugins": {
@@ -58,6 +64,10 @@ signing (not done yet, see below).
    says "Updates aren't set up in this build."
 
 ## One-time setup: the Android release keystore
+
+For Maetek Technologies releases, the Android signing secrets (`ANDROID_KEY_BASE64`,
+`ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`) are already configured. Keep the steps below
+for rotation or forks.
 
 Android installs only signed APKs, and an installed copy only accepts an update signed
 with the **same** key. Lose the keystore (or its password) and every Android user must
@@ -82,15 +92,18 @@ and hold it; it is never committed (`*.jks` and `keystore.properties` are gitign
 3. Store them as repo secrets (from the repo folder):
 
    ```sh
-   base64 -i ~/investpro-release.jks | gh secret set ANDROID_KEY_BASE64
+   base64 < ~/investpro-release.jks | tr -d '\n' | gh secret set ANDROID_KEY_BASE64
    gh secret set ANDROID_KEY_ALIAS --body investpro
    gh secret set ANDROID_KEY_PASSWORD
    ```
 
    (The last command prompts for the password.)
 
-4. Optional, to build a signed APK on your Mac: create
-   `src-tauri/gen/android/keystore.properties` (gitignored) with
+4. Optional, to build a signed APK locally: install the pinned toolchain matching CI
+   (Node 24, pnpm 12, Java 21, Android SDK `platforms;android-37.0` and
+   `build-tools;37.0.0`, NDK `30.0.16248370` with `NDK_HOME` set, and Rust target
+   `aarch64-linux-android`), then create `src-tauri/gen/android/keystore.properties`
+   (gitignored) with
 
    ```
    keyAlias=investpro
@@ -106,22 +119,26 @@ step; the desktop builds are already in the draft, and only the APK is missing.
 
 5. Check the secrets without making a release: Actions → Release → Run workflow, tick
    "Android signing check only" (or
-   `gh workflow run release.yml --ref <branch> -f android_signing_check=true`). Only the
-   Android job runs: it builds and signs the APK, and `apksigner` prints the certificate.
-   It uploads nothing and creates or changes no release. Compare the printed SHA-256 with
+   `gh workflow run release.yml --ref <branch> -f android_signing_check=true`). It runs
+   `check-version` and the Android job (skipping the desktop jobs): it builds and signs
+   the APK, and `apksigner` prints the certificate. It uploads nothing and creates or
+   changes no release. Compare the printed SHA-256 with
    `keytool -list -v -keystore ~/investpro-release.jks -alias investpro`.
 
 ## Each release
 
 1. Bump the version in **all three** files to the same value (the workflow checks):
    `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` (then run
-   `cargo check` in `src-tauri` so `Cargo.lock` updates). For 0.1.0 they are already set.
-2. Add a section to `CHANGELOG.md`.
-3. Commit, make sure CI is green, then tag and push the tag:
+   `cargo check` in `src-tauri` so `Cargo.lock` updates).
+2. Add a section to `CHANGELOG.md`. If user-facing features, platforms, or install
+   instructions changed, also check and update `USER_GUIDE.md`, `site/guide.html`, and
+   `site/index.html` (pushing `site/` to `main` deploys via
+   `.github/workflows/pages.yml`).
+3. Commit, make sure CI is green, then tag and push the tag (e.g. `v0.3.1`):
 
    ```sh
-   git tag v0.1.0
-   git push origin v0.1.0
+   git tag vX.Y.Z
+   git push origin vX.Y.Z
    ```
 
    The tag must be `v` + the version, or the workflow stops.
@@ -129,17 +146,20 @@ step; the desktop builds are already in the draft, and only the APK is missing.
    check it has, for each desktop platform, the installer(s), the updater package and its
    `.sig`, plus `latest.json` (with `darwin-aarch64` and `windows-x86_64` entries pointing
    at this tag), and `InvestPro_X.Y.Z_android-arm64.apk`.
-5. Install the draft's builds on a Mac and a Windows PC. They are prod builds (they talk
-   to api.clearstreet.com, not the mock), so only check that the app starts, shows the
+5. Install the draft's builds on a Mac, a Windows PC, and an Android phone or emulator
+   (`InvestPro_X.Y.Z_android-arm64.apk`). They are prod builds (they talk to
+   `api.clearstreet.com`, not the mock), so only check that the app starts, shows the
    right version in Settings → Updates, and connects. Place no orders for this check.
 6. Edit the release notes if you like, then **Publish release**. From then on, older
    installs see the update the next time they start (one quiet check at launch shows
    "Update available" in the status bar, P8-04) or when the user presses "Check for
-   updates".
+   updates". On desktop, installing downloads and applies the signed updater package; on
+   Android, the update check is notice-only and opens the GitHub Releases page so the
+   user can download and install the new APK by hand.
 
 The app never installs by itself. Its only automatic step is that one quiet check at
-launch (errors and offline are ignored). Installing asks in a native dialog, turns live
-trading off, waits until no order change is being sent, then restarts.
+launch (errors and offline are ignored). On desktop, installing asks in a native dialog,
+turns live trading off, waits until no order change is being sent, then restarts.
 
 ## Unsigned builds (no OS code signing yet)
 

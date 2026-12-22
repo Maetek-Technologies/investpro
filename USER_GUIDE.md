@@ -1,22 +1,22 @@
 # InvestPro User Guide
 
-_For InvestPro 0.2.x — macOS, Windows and Linux._
+_For InvestPro 0.3.x — macOS, Windows, Linux and Android._
 
 ---
 
 ## Welcome
 
-**Your investments, on your desktop. Clear, calm, and built to protect your money.**
+**Your investments, on your desktop or phone. Clear, calm, and built to protect your money.**
 
-InvestPro is a free, open-source desktop app for trading with your ClearStreet account — and it's the rare trading app that cares as much about how it feels to use as what it can do.
+InvestPro is a free, open-source desktop and Android app for trading with your ClearStreet account — and it's the rare trading app that cares as much about how it feels to use as what it can do.
 
-**Easy on the eyes, easy on the mind.** A clean, dark interface designed to be calm instead of loud. Numbers line up so you can read them at a glance, and colors always mean the same thing: green for gains, red for losses, a gentle violet whenever you're playing with practice money, teal for the AI coach, and amber whenever something is live. Everything works with just your keyboard, and the app runs fast and native on your computer — no web browser in sight.
+**Easy on the eyes, easy on the mind.** A clean, dark interface designed to be calm instead of loud. Numbers line up so you can read them at a glance, and colors always mean the same thing: green for gains, red for losses, a gentle violet whenever you're playing with practice money, teal for the AI coach, and amber whenever something is live. Everything works with just your keyboard on desktop and with clean touch layouts on a phone, running fast and native on your computer or Android device — no web browser in sight.
 
 **Two ways to trade.** _Pro mode_ is the full toolkit for experienced investors: live dashboards, stock and option chains, screeners, watchlists, price alerts, professional charts, and an order desk that handles even the most complex trades. _Guided mode_ is for everyone else: answer a few questions about yourself, get a simple plan, practice with pretend money at real market prices, and make each trade step by step — the app checks your work and warns you about common mistakes before you commit. An optional AI coach explains confusing terms, reviews your trades, and gives you a monthly recap of your habits. It never places a trade for you. Ever.
 
-**Safety built in, not bolted on.** Real trading is always off when you open the app. Every trade needs your explicit confirmation in a pop-up the app can't fake or skip, and a record is saved before anything is sent. If your internet blips mid-trade, InvestPro follows up until it knows exactly what happened — no mystery orders, no duplicates. And your account key is locked away in your computer's own secure storage, never shared, never shown, never logged.
+**Safety built in, not bolted on.** Real trading is always off when you open the app. Every trade needs your explicit confirmation in a pop-up the app can't fake or skip, and a record is saved before anything is sent. If your internet blips mid-trade, InvestPro follows up until it knows exactly what happened — no mystery orders, no duplicates. And your account key is locked away in your device's own secure storage, never shared, never shown, never logged.
 
-**Works on Mac, Windows, and Linux.** Free, open source, no account required, no subscription, no middleman.
+**Works on Mac, Windows, Linux, and Android.** Free, open source, no account required, no subscription, no middleman.
 
 > _InvestPro is a tool, not advice. You're responsible for every trade you make._
 
@@ -41,8 +41,10 @@ InvestPro is a free, open-source desktop app for trading with your ClearStreet a
 
 ### Install and launch
 
-InvestPro runs on macOS, Windows and Linux. When you first open it, you'll see the
-**Connect** screen.
+InvestPro runs on macOS, Windows, Linux and Android (7.0+, arm64). On Android, download
+the signed APK from the Releases page and open it; because it isn't from Google Play,
+Android will ask you to allow installs from your browser or Files app the first time. When
+you first open InvestPro, you'll see the **Connect** screen.
 
 ### Connect your ClearStreet account
 
@@ -51,9 +53,10 @@ InvestPro runs on macOS, Windows and Linux. When you first open it, you'll see t
    shows it to you.
 3. Press **Connect**.
 
-Your key is stored in your computer's own secure storage (the macOS Keychain, Windows
-Credential Manager, or the Linux Secret Service). It is never shown again, never written
-to a file, and never sent anywhere except ClearStreet.
+Your key is stored in your device's own secure storage (the macOS Keychain, Windows
+Credential Manager, the Linux Secret Service, or the Android Keystore — with cloud backup
+and device transfer turned off on Android). It is never shown again, never written to a
+plain file, and never sent anywhere except ClearStreet.
 
 **On Linux without a keychain:** InvestPro saves your key in an encrypted file instead and
 asks you to choose a passphrase (at least 10 characters). You'll enter that passphrase
@@ -67,16 +70,35 @@ key again.
   short welcome (about 5 minutes): a few questions about you, a simple plan, and a
   practice account. See [Guided mode](#4-guided-mode).
 - **Existing installs** start in **Pro mode**. You can switch modes any time from the
-  chip in the top bar.
+  chip in the top bar (or inside the top bar's **Account and status** sheet on a phone).
 
-### The main window
+### Moving around
 
-- **Top bar** — account picker, search (⌘K / Ctrl+K), market status ("Market open ·
-  closes 16:00 ET"), the **LIVE TRADING** switch, the red **Cancel all** button, and the
-  ✦ button (Omni AI in Pro mode, the Coach in Guided mode).
+**On desktop:**
+
+- **Top bar** — account picker (when you have more than one account), search
+  (⌘K / Ctrl+K), market status ("Market open · closes 16:00 ET"), the **Guided** / **Pro**
+  mode chip, the **PRACTICE** or **REAL MONEY** chip (in Guided mode), the **LIVE
+  TRADING** switch (hidden while using practice money), the red **Cancel all** button, and
+  the ✦ button (Omni AI in Pro mode, the Coach in Guided mode).
 - **Side nav** — your screens, in order.
 - **Status bar** — connection health, how fresh each kind of data is ("Quotes 2s ago"),
   and when your key expires. If data gets old, it turns amber and says "stale".
+
+**On a phone (Android):**
+
+- **Top bar** — the **Account and status** button (with a connection dot; opens a sheet
+  with your account picker, mode and money chips, market status and data freshness), the
+  **Search** button (opens a full-screen search sheet), **PRACTICE** or the **LIVE
+  TRADING** switch, and **Cancel all** (always visible).
+- **Bottom bar and More sheet** — the first four screens sit in the bottom bar; **More**
+  opens a sheet with the rest of your screens, **Omni AI** / **Coach**, and any available
+  update notice.
+- **Cards and touch** — tables stack into cards so you don't have to scroll sideways (only
+  the option chain scrolls sideways, with strikes fixed), controls are 48 px touch targets,
+  and price and quantity fields open the decimal keypad.
+- **Back button** — closes any open sheet, modal or dock first, then goes back a page,
+  then leaves the app.
 
 ---
 
@@ -87,10 +109,14 @@ any time from **Settings → Safety → Show safety tour**. The short version:
 
 1. **Live trading starts off — every time.** While the top-bar switch reads _LIVE TRADING
    OFF_, nothing can be submitted: no new orders, no replaces, no option instructions.
-   You can still look around and preview. Turning it on needs a click on the switch and
-   **Turn on** in a system dialog. Turning it off is one click, no confirmation. It also
-   turns itself off when your key expires, is removed or locked, when you switch accounts
-   or paste a new key, and when you close the window to the tray.
+   You can still look around and preview. Turning it on needs a click or tap on the switch
+   and **Turn on** in a system dialog — plus your **fingerprint or screen-lock PIN on
+   Android** (a phone without a screen lock cannot turn live trading on). Turning it off
+   is one click or tap, no confirmation. It also turns itself off when your key expires,
+   is removed or locked, when you switch accounts or modes, when you paste a new key, when
+   you close the window to the tray on desktop, or when you leave the app on Android
+   (Home, app switcher, notification shade, split screen, or screen lock — opening the
+   chart keeps live trading on).
 
 2. **Every order is previewed first.** Press **Preview batch** and ClearStreet checks the
    orders; InvestPro shows the estimated cost or proceeds and your buying power after.
@@ -99,10 +125,11 @@ any time from **Settings → Safety → Show safety tour**. The short version:
 
 3. **You confirm every action in a system dialog.** Submit, replace, cancel, cancel all
    and option instructions each open a dialog that lists exactly what will be sent.
-   Nothing goes to ClearStreet until you press the confirm button. No keyboard shortcut
-   can submit an order, turn on live trading, or cancel all. Order changes are never
-   retried automatically — if ClearStreet's answer doesn't arrive, the order shows as
-   **UNKNOWN** and you decide what to do next.
+   Nothing goes to ClearStreet until you press the confirm button (pressing Escape, Back,
+   or tapping outside sends nothing). No keyboard shortcut can submit an order, turn on
+   live trading, or cancel all. Order changes are never retried automatically — if
+   ClearStreet's answer doesn't arrive, the order shows as **UNKNOWN** and you decide what
+   to do next.
 
 4. **Cancel all is your kill switch.** The red **Cancel all (n)** button cancels every
    open order in the selected account. It works even when live trading is off (you still
@@ -112,7 +139,8 @@ any time from **Settings → Safety → Show safety tour**. The short version:
 
 ## 3. Choosing your mode
 
-The chip in the top bar ("Guided" or "Pro") opens **Settings → Mode**.
+The chip in the top bar ("Guided" or "Pro" — inside the **Account and status** sheet on a
+phone) opens **Settings → Mode**.
 
 - **Guided mode** is the simpler experience: a plan, practice money, step-by-step trades,
   a journal, lessons, and the coach.
@@ -126,8 +154,10 @@ The chip in the top bar ("Guided" or "Pro") opens **Settings → Mode**.
 
 ## 4. Guided mode
 
-Guided mode's side nav: **Today, Discover, Holdings, Trade, Journal, Learn**, then
-**Practice** (only with practice money) and **Settings**.
+Guided mode's screens: **Today, Discover, Holdings, Trade, Journal, Learn**, then
+**Practice** (only with practice money) and **Settings**. On desktop these are in the side
+nav; on a phone **Today, Discover, Holdings, Trade** sit in the bottom bar and the rest
+(plus **Coach**) are under **More**.
 
 While you're using practice money, a violet **PRACTICE** badge appears everywhere and a
 violet line frames the screen, so practice never looks like real. With real money, a
@@ -241,12 +271,13 @@ API key). It explains, reviews and suggests — **it never places an order.**
 
 ### Setting it up
 
-Open the coach (✦ in the top bar, or ⌘J / Ctrl+J) and press **Set up the coach**. The
-consent screen lists _exactly_ what is sent to Anthropic (your plan, holdings, journal,
-prices, your questions) and what never is (your API keys, your account number or name).
-Then paste your Anthropic key — it must be for a **single workspace**, not your whole
-organization — and set a **monthly limit** ($1–$100, default $10). The coach stops for
-the rest of the month when it reaches the limit.
+Open the coach (✦ in the top bar, or ⌘J / Ctrl+J on desktop; **More → Coach** on a phone,
+where it opens full screen) and press **Set up the coach**. The consent screen lists
+_exactly_ what is sent to Anthropic (your plan, holdings, journal, prices, your questions)
+and what never is (your API keys, your account number or name). Then paste your Anthropic
+key — it must be for a **single workspace**, not your whole organization — and set a
+**monthly limit** ($1–$100, default $10). The coach stops for the rest of the month when
+it reaches the limit.
 
 ### What it can do
 
@@ -271,8 +302,10 @@ the model per task, or turn the coach off entirely in **Settings → Coach**.
 
 ## 6. Pro mode
 
-Pro mode's side nav: **Portfolio, Orders, Markets, Watchlists, Screeners, Options,
-Research, Alerts**, then **Settings**.
+Pro mode's screens: **Portfolio, Orders, Markets, Watchlists, Screeners, Options,
+Research, Alerts**, then **Settings**. On desktop these are in the side nav; on a phone
+**Portfolio, Orders, Markets, Watchlists** sit in the bottom bar and the rest (plus
+**Omni AI**) are under **More**.
 
 ### 6.1 Portfolio
 
@@ -324,8 +357,13 @@ works even with live trading off.
   Sell buttons, chart, option chain, and tabs for overview, news and events.
 - **Watchlists** — create lists, add symbols, see live quotes, and trade straight from a
   row.
-- **Screeners** — build filters (field, operator, value), run them, sort results, save
-  screeners, and send results to a watchlist.
+- **Screeners** — build filters (field, operator, value) in a collapsible filters card (or
+  a bottom sheet on a phone; it collapses automatically after a run finds results, showing
+  a summary of the filters and sort), pick **Sort by** and **Order** (saved with the
+  screener; new screeners default to largest market value first), see company logos beside
+  results (fetched directly by InvestPro so the app window never contacts other sites),
+  save screeners, and check rows (or **Select all loaded results**) before pressing
+  **Send to watchlist…** (with nothing checked, every loaded result is sent).
 
 ### 6.5 Options
 
@@ -336,8 +374,8 @@ works even with live trading off.
   instructions.
 - **Option instructions** — for held long contracts, an **Instruction…** button opens a
   dialog: Exercise / Do not exercise / Contrary exercise, and a quantity. It goes through
-  the same native confirmation, and results are kept in the Instructions list on the
-  Orders page.
+  the same native confirmation, and results are kept in the Instructions list on both the
+  **Options** and **Orders** pages.
 
 ### 6.6 Research
 
@@ -348,50 +386,73 @@ dividends, splits, IPOs), and news. News headlines open in your system browser.
 ### 6.7 Alerts
 
 Create rules like "price above 215.00", "moves 5% from previous close", or "position P&L
-below −$500". Fired alerts raise a desktop notification and highlight the row. Note:
-alerts are only checked while InvestPro is running — turn on **tray mode** in Settings to
-keep them running in the background.
+below −$500". Fired alerts raise a notification and highlight the row.
+
+- **On desktop**, alerts are only checked while InvestPro is running — turn on **tray
+  mode** in Settings to keep them running in the background.
+- **On Android**, turn on **Watch price alerts in the background** in Settings →
+  Notifications (or from the Alerts screen) to run a background foreground service with a
+  notification you can stop at any time. Price alerts keep checking every 15 seconds while
+  the market is open (60 seconds when closed), even when the app is off screen or closed.
+  P&L alerts and option-expiry reminders are checked while the app is open. Notification
+  permission is asked only when you turn watching on or save your first alert, and the
+  Alerts screen says plainly whenever alerts are not being watched.
 
 ### 6.8 Omni AI
 
-The ✦ button opens **Omni**, ClearStreet's own AI chat. It can suggest orders, changes
-and cancels, open charts and screeners — but it only _fills in the forms_. "Omni only
-fills in the form. Nothing is sent without your preview and system confirmation." Omni
-needs a one-time consent screen before it can read your account data; you can turn it off
-in Settings.
+The ✦ button on desktop (or **More → Omni AI** on a phone, where it opens full screen)
+opens **Omni**, ClearStreet's own AI chat. It can suggest orders, changes and cancels,
+open charts and screeners — but it only _fills in the forms_. "Omni only fills in the
+form. Nothing is sent without your preview and system confirmation." Omni needs a
+one-time consent screen before it can read your account data; you can turn it off in
+Settings.
 
 ### 6.9 Chart window
 
-**Open chart** on an instrument opens a separate window with the TradingView Advanced
-Chart. It's for display only — order prices always come from ClearStreet, and chart data
-may differ from ClearStreet prices.
+**Open chart** on an instrument opens a separate window on desktop — or a dedicated chart
+screen (`ChartActivity`) on Android — with the TradingView Advanced Chart. It's for
+display only — order prices always come from ClearStreet, and chart data may differ from
+ClearStreet prices. On Android, opening the chart and pressing Back keeps live trading on.
 
 ---
 
 ## 7. Settings
 
-Cards in order: **Safety** (reopen the safety tour), **Mode** (Guided/Pro, practice/real),
-**Account** (connected account, replace or delete your key), **Trading** (row density,
-default order type and time in force), **Polling** (read-only update intervals),
-**Notifications** (alert notifications, option-expiry reminders, tray mode), **Coach**
-(Guided only: status, spend, monthly limit, models, key), **Omni**, **Updates**, and
-**About** (version, build, logs folder).
+Cards in order:
+
+- **Guided mode:** **Mode**, **Safety**, **Account**, **Trading**, **Polling**,
+  **Notifications**, **Omni**, **Coach**, **Updates**, **About**.
+- **Pro mode:** **Safety**, **Account**, **Trading**, **Polling**, **Notifications**,
+  **Omni**, **Updates**, **About**, **Mode**.
+
+What each card covers: **Mode** (Guided/Pro, practice/real), **Safety** (reopen the safety
+tour), **Account** (connected account, replace or delete your key), **Trading** (row
+density, default order type and time in force), **Polling** (read-only update intervals),
+**Notifications** (alert notifications, option-expiry reminders, and tray mode on desktop
+or **Watch price alerts in the background** on Android), **Omni**, **Coach** (Guided only:
+status, spend, monthly limit, models, key), **Updates**, and **About** (version, build,
+and **Open logs folder** on desktop).
 
 - **Replacing or disconnecting your key turns live trading off.** Disconnect deletes the
   saved key after you confirm.
-- **Updates**: release builds check quietly once at launch. Installing always asks in a
-  system dialog, turns live trading off, and waits until no order is being sent.
-- **Logs** (About → Open logs folder) cover the last 7 days and never include your API
-  key.
+- **Updates**: release builds check quietly once at launch. On desktop, installing always
+  asks in a system dialog, turns live trading off, and waits until no order is being sent.
+  On Android, an available update shows under **More** and in **Settings → Updates** with
+  **Open release page** — download and open the new APK to install it over the existing
+  app (same signing key, keeping your settings, alerts and saved key).
+- **Logs** (desktop only: **About → Open logs folder**) cover the last 7 days and never
+  include your API key.
 
 ---
 
 ## 8. Keyboard shortcuts
 
+Keyboard shortcuts apply on desktop.
+
 | Keys                                                | Action                                 |
 | --------------------------------------------------- | -------------------------------------- |
 | ⌘K / Ctrl+K                                         | Focus search                           |
-| ⌘1…⌘8 / Ctrl+1…8                                    | Side nav items, in order               |
+| ⌘1…⌘8 / Ctrl+1…8 (Pro) · ⌘1…⌘7 / Ctrl+1…7 (Guided)  | Side nav items, in order               |
 | ⌘J / Ctrl+J                                         | Toggle Omni (Pro) / the coach (Guided) |
 | B / S (on an instrument page, outside a text field) | Open the ticket as Buy / Sell          |
 | ⌘Enter / Ctrl+Enter (in the ticket)                 | Preview batch                          |
@@ -399,6 +460,9 @@ default order type and time in force), **Polling** (read-only update intervals),
 
 There is deliberately **no shortcut** that submits an order, turns on live trading, or
 cancels all.
+
+**On Android**, the system **Back** button closes an open sheet, modal or dock (Omni /
+Coach) first, then goes back to the previous page, then leaves the app.
 
 ---
 
@@ -413,7 +477,8 @@ cancels all.
 - **An order shows UNKNOWN.** See [UNKNOWN orders](#63-placing-orders). InvestPro never
   resubmits on its own; check the order list before acting on it again.
 - **Errors show a request ID.** If you report a problem, include the request ID shown
-  under the error — it's in the log files (Settings → About → Open logs folder).
+  under the error — on desktop it's also in the log files (Settings → About → Open logs
+  folder).
 - **Something looks like a bug?** "Something went wrong inside InvestPro. This is a bug;
   please report it." — please do, on the project's GitHub repository.
 
@@ -421,8 +486,8 @@ cancels all.
 
 ## 10. Glossary
 
-Terms with a dotted underline in Guided mode are glossary chips — hover or focus them
-for a plain-language definition, and "Read more" where a lesson covers the idea.
+Terms with a dotted underline in Guided mode are glossary chips — hover, focus or tap
+them for a plain-language definition, and "Read more" where a lesson covers the idea.
 
 - **Broad fund** — an investment that holds hundreds of companies in one. Also called an
   index fund or ETF.

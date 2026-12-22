@@ -90,7 +90,6 @@ jobs:
 
   # ANDROID_PLAN A0-06: every push and PR builds the debug APK (mock build) on Ubuntu.
   # The APK (~360 MB, unstripped debug) is not uploaded; the build passing is the check.
-  # These steps use the Node 24 majors of the actions; the desktop job above still pins v4.
   android:
     name: android (debug APK)
     runs-on: ubuntu-24.04

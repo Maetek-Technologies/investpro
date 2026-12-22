@@ -1,18 +1,20 @@
 # InvestPro — Plan
 
-A cross-platform desktop trading client built on **Tauri v2** (Rust core + React/TS
-frontend) that talks to the **ClearStreet Trading API**
+A cross-platform desktop and Android trading client built on **Tauri v2** (Rust core +
+React/TS frontend) that talks to the **ClearStreet Trading API**
 (`https://api.clearstreet.com`, JWT Bearer auth, **REST only, no WebSocket**).
 
-Status: **Phases 0–8 and the novice redesign N0–N6 built** (release 0.2.0). The redesign
-(Guided mode, Practice, the Claude coach, Learn) was approved on 2026-12-10: see
-`NOVICE_REDESIGN.md`, §9 (N0–N6) and §12 (D-N1…D-N7). The planning-era text below is kept
-where it still describes the app.
+Status: **release 0.3.0** — Phases 0–8, the novice redesign N0–N6 (0.2.0), releases
+0.2.1–0.2.3 (Apache 2.0 license, branding, screener updates), and Android A0–A5 (0.3.0)
+are complete. The redesign (Guided mode, Practice, the Claude coach, Learn) was approved
+on 2026-12-10: see `NOVICE_REDESIGN.md`, §9 (N0–N6) and §12 (D-N1…D-N7). Android is
+tracked in `ANDROID_PLAN.md` (D-A1…D-A11). The planning-era text below is kept where it
+still describes the app.
 API facts come from ClearStreet's OpenAPI spec (`https://docs.clearstreet.com/openapi.yaml`,
 version `2025-10-31`), saved locally as `docs/clearstreet-openapi.yaml`. The spec is marked
 **proprietary**: keep it out of any public repo (add it to `.gitignore`).
 
-Decisions Q1–Q5 and D-N1…D-N7 are settled; see §12.
+Decisions Q1–Q5, D-N1…D-N7, OQ-1…OQ-12 and D-A1…D-A11 are settled; see §12.
 Visual design spec (Claude Design canvas): https://claude.ai/artifact/Vg9sMB93gjBft5HWiocAV1
 
 Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md`
@@ -25,7 +27,7 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
 
 | Area | Decision |
 |---|---|
-| Platforms | Windows, macOS, Linux; Android in progress (`ANDROID_PLAN.md`) |
+| Platforms | Windows, macOS, Linux, and Android (`ANDROID_PLAN.md`, released in 0.3.0) |
 | Frontend | React + TypeScript (Vite) |
 | Backend | Pure Rust HTTP client (`reqwest`), no ClearStreet SDK |
 | Trading scope | Orders + execution strategies (SOR/VWAP/TWAP/DMA) + option exercise instructions + **easy-to-borrow short selling only**. Hard-to-borrow shorts are blocked in-app (Q1) |
@@ -94,9 +96,15 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
   granted to any webview.
 - `rusqlite` (bundled SQLite) for local records (§5 Local persistence)
 - Android only (user-approved 2026-12-18): `android-native-keyring-store` + `keyring-core`
-  (keys, instead of `keyring`), `webpki-root-certs` (CA roots). See `ANDROID_PLAN.md` §2
+  (keys, instead of `keyring`), `webpki-root-certs` (CA roots). See `ANDROID_PLAN.md` §2.
+  Android toolchain: `minSdk = 24` (Android 7.0), `compileSdk` / `targetSdk = 37`, NDK
+  `30.0.16248370` (arm64 release APK).
 - Android only (user-approved 2026-12-20): `tauri-plugin-biometric` (fingerprint or PIN
   before live trading, D-A7), called from Rust only; no webview permission.
+- **Screener company logos (0.2.3, `logos.rs`):** fetched from Rust using a separate
+  keyless `reqwest` client (no ClearStreet auth, no cookies, no retries, https only,
+  remembered ClearStreet URLs only, ≤ 256 KiB PNG/JPEG/GIF/WebP/SVG) and returned to the
+  webview as `data:` URIs so the main window's CSP stays `img-src 'self' data:`.
 - Also: `uuid` (v7 client IDs), `chrono`, `base64` (JWT `exp`), `zeroize`, `rand`,
   `async-trait`, `url`, `tracing-subscriber`, `tracing-appender`. Exact list:
   `TASKS.md` P0-01
@@ -109,7 +117,7 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
   `serde`/`serde_json`; the key in the OS keychain with `keyring`; costs with
   `rust_decimal`. Streaming (SSE) is parsed by hand from `Response::chunk()`, so no
   reqwest feature change. Coach output is rendered by our own restricted subset renderer
-  (no Markdown library; open question OQ-2 in `NOVICE_REDESIGN.md` §9.1).
+  (no Markdown library; decided 2026-12-10, OQ-2 in `NOVICE_REDESIGN.md` §9.1).
 
 **External services**
 - ClearStreet Trading API (`https://api.clearstreet.com`), JWT key, §5.
@@ -158,11 +166,13 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
 - `vitest` + Testing Library
 
 **Dev tooling**
-- **Mock server** from the spec (e.g. Prism: `prism mock docs/clearstreet-openapi.yaml`),
-  pointed at by a `CS_BASE_URL` setting that defaults to production. Prism is
+- **Mock server** from the spec (Prism on `:4010` + stateful mock on `:4011` in `mock/`).
+  The API base URL is fixed at compile time by the **`prod` Cargo feature**
+  (`src-tauri/src/config.rs`: `http://localhost:4011` by default, `https://api.clearstreet.com`
+  with `--features prod`; never runtime-configurable). Prism alone is
   **stateless**: a submitted order never appears in the open-orders list, and it can't
-  simulate timeouts. So order flows also need:
-  - a small **stateful mock** (in `mock/`, or a fake `ClearStreetApi` trait impl in Rust
+  simulate timeouts. So order flows also use:
+  - the **stateful mock** (in `mock/`, plus fake `ClearStreetApi` trait impls in Rust
     tests) that remembers submitted orders and can inject timeouts / dropped connections;
   - in Phase 1, **Prism proxy mode** (`prism proxy docs/clearstreet-openapi.yaml
     https://api.clearstreet.com`) to check real responses against the spec.
@@ -173,8 +183,10 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
 
 ## 4. Security model
 
-1. **Key storage:** JWT in the OS keychain via `keyring`. Never in files, frontend
-   state, or logs (redact the `Authorization` header in `tracing`).
+1. **Key storage:** JWT in the OS keychain via `keyring` (on Android, encrypted with a key
+   held by the Android Keystore via `android-native-keyring-store`, `keystore/keychain.rs`,
+   `ANDROID_PLAN.md` §2). Never in files, frontend state, or logs (redact the
+   `Authorization` header in `tracing`).
    **Linux fallback (Q4):** if no Secret Service provider (GNOME Keyring / KWallet) is
    available, store the key in an **encrypted local file** protected by a passphrase:
    - Key derivation: Argon2id with a random salt; encryption: XChaCha20-Poly1305
@@ -198,14 +210,18 @@ Build docs (read `../CLAUDE.md` first): `TASKS.md` (step-by-step tasks), `IPC.md
       batch**. The webview can't change it afterwards or skip the dialog.
    5. A global **"Live trading" switch** has to be on before any submit. It is
       **off at every launch** (never restored from settings), turned on only from a
-      native dialog, and turned off with one click (no dialog).
+      native dialog (on Android, followed by fingerprint or PIN via `safety/user_check.rs`,
+      D-A7), and turned off with one click (no dialog). On Android it also turns off
+      automatically whenever the user leaves the app (Home, app switcher, notification
+      shade, screen lock; `screens.rs` / `AppActivity.kt`, D-A6, D-A9).
    - Preview assumes a full fill at the limit price (limit orders) or the current
      reference price (market orders). It is **not** a guarantee of fill or final cost.
      The dialog says so.
 4. **Kill switch:** a top-bar **Cancel all open orders** button
    (`DELETE /v1/accounts/{id}/orders`) behind its own native confirm.
 5. **Chart isolation:** the TradingView widget script is remote code, so it runs in a
-   **separate window with no Tauri capabilities** and its own CSP that only allows
+   **separate window with no Tauri capabilities** (on Android, a separate `ChartActivity`
+   with no permissions; `ANDROID_PLAN.md` §2) and its own CSP that only allows
    TradingView's domains. The main window sends it only the symbol to show, via the
    window URL. It can't call commands or see account data.
    **Chosen in P2-01 (option A, served from Rust):** the page is served by
@@ -296,8 +312,11 @@ server-side alerts, and locate request/accept.
   in the UI.
 
 **Local persistence**
-- Secrets: keychain only (§4.1). Non-secret settings (live switch, poll intervals,
-  selected account): `tauri-plugin-store`.
+- Secrets: keychain only (§4.1). Non-secret settings (row density, default order type and
+  time in force, notification and tray/background-watch preferences, Omni/coach dock width,
+  selected account, dashboard rail watchlist, safety tour seen): `tauri-plugin-store`
+  (`settings.rs`). Live trading is memory-only and never stored (S-3); poll intervals are
+  hardcoded constants (`pollers/intervals.rs`).
 - Everything else goes in one **SQLite** file in the app data directory (`rusqlite`,
   owned by the Rust core, not reachable from the webview):
   - alert rules and their last-fired state;
@@ -312,25 +331,35 @@ server-side alerts, and locate request/accept.
 ```
 src-tauri/src/
   lib.rs                     # Tauri setup, plugins, capabilities, command registration
+  config.rs  error.rs        # compile-time prod/mock URLs; typed AppError + request_id
+  http.rs  logging.rs        # shared TLS/HTTP client; tracing + secret redaction
+  session.rs  state.rs       # ClearStreet auth lifecycle; shared AppState
+  settings.rs  db.rs         # tauri-plugin-store settings; SQLite + migrations
+  keystore/                  # keychain.rs (OS / Android Keystore), file.rs (Linux), jwt.rs
   clearstreet/
-    client.rs                # reqwest, auth, envelope parsing, retry rules above
-    error.rs                 # typed errors incl. envelope error + request_id
-    pagination.rs            # page_token iterator
+    client.rs  read_only.rs  # reqwest, auth, envelope, retries; ReadOnlyApi for paper/coach
+    pagination.rs  rate_limit.rs
     models/                  # serde structs; Decimal for money
-  pollers.rs                 # §11
+  pollers/                   # §11 (scheduler, clock, quotes, portfolio, orders, omni, intervals)
   safety/                    # preview → token → native dialog → submit; live switch; kill switch
-                             #   (trading.rs = the only code that sends order-changing requests)
-  orders/                    # draft, validate, short detection, reconcile (SAFETY.md)
+                             #   (trading.rs = the only code that sends order-changing requests;
+                             #   user_check.rs = Android biometric/PIN; money.rs = Practice gate)
+  orders/                    # draft, validate, short detection, reconcile, summary (SAFETY.md)
   commands/                  # thin #[tauri::command] wrappers, one file per group
-  keyring.rs  settings.rs    # as built: keystore/ (keychain.rs, file.rs, jwt.rs)
-  db.rs                      # SQLite: alerts, unknown orders, instructions, audit log
+  chart.rs  logos.rs         # isolated chart scheme/window; keyless screener logo fetcher
+  alerts.rs  alert_watch.rs  # client-side alert rules; Android foreground service bridge
+  background_watch.rs        # Android :watch closed-app alerts-only watcher
+  screens.rs  tray.rs        # Android focus/lifecycle guard; desktop system tray
+  updater.rs  omni/          # GitHub Releases updater / Android notice; Omni actions & poller
+  expiry.rs  exposure.rs     # option expiry reminders; portfolio exposure math
+  option_chain.rs  research.rs  economic_calendar.rs  checked.rs
   # novice redesign (built N1–N6; SAFETY.md §9):
   mode.rs                    # Guided/Pro + Practice/Real state (N-8)
-  guided/                    # rules.rs (N-1…N-7), facts.rs, plan.rs, broad funds
-  paper/                     # practice ledger; read-only API only (N-9)
-  coach/                     # Anthropic client, gate.rs (the only way to it: consent, key, cap),
-                             #   key/consent/settings/spend.rs, tools.rs (read-only allow-list), cache
-  history.rs  learn.rs       # daily_closes recorder; glossary, lessons
+  guided/                    # rules.rs (N-1…N-7), facts.rs, health.rs, plan.rs, convert.rs, journal.rs
+  paper/                     # practice ledger + fills + engine; read-only API only (N-9)
+  coach/                     # Anthropic client, gate.rs (only way to it), routes/*, tools.rs
+                             #   (read-only allow-list), prompts.rs, proposals.rs, advice.rs, cache
+  history.rs  learn.rs       # daily_closes recorder; glossary, lessons, graduation
 ```
 
 ---
@@ -340,7 +369,8 @@ src-tauri/src/
 1. **Portfolio dashboard:** positions, P&L, balances, buying power, margin, exposure,
    portfolio history; account picker if there's more than one account.
 2. **Quotes and charts:** live quotes from the snapshot poller; option chains.
-   Charts use the **free TradingView widget** (Q2):
+   Charts use the **free TradingView widget** (Q2), in an isolated chart window on desktop
+   and a separate `ChartActivity` on Android (`ANDROID_PLAN.md` §2):
    - Display only, with TradingView's own data and attribution. TradingView's quotes may
      be delayed and can differ from ClearStreet's; the **ClearStreet snapshot price is
      the one shown in the order form**, and the chart is labelled "Chart data:
@@ -350,7 +380,10 @@ src-tauri/src/
    - Option contracts get no chart (the widget doesn't cover them); show the underlying.
    - No trading from the chart. Orders always go through our own form.
 3. **Screeners:** catalog-driven filter builder (`/screener/catalog`), run
-   (`POST /screener`), save/load, send results to a watchlist.
+   (`POST /screener`), save/load, send results to a watchlist. Added in 0.2.3: sort-by and
+   order choices (saved with the screener, defaulting to market cap descending), collapsible
+   filters card, result row checkboxes with "Select all loaded results", and company logos
+   fetched in Rust via `logos.rs` (§3).
 4. **Orders:** form for all types and strategies; batch preview with results per order;
    open orders; fills (`executions`); replace (`PATCH`); cancel; **cancel-all** kill
    switch.
@@ -401,8 +434,11 @@ src-tauri/src/
    - Check `entitlement-status` before enabling the chat for an account.
 8. **Watchlists:** CRUD, live quotes, add from search and screener.
 9. **Alerts (client-side):** rules on price / % move / position P&L, checked against
-   poller data; desktop notifications. They only run while the app is running (an
-   optional tray mode keeps it running in the background).
+   poller data; desktop notifications. On desktop they run while the app is running (an
+   optional tray mode keeps it running in the background). On Android, optional background
+   watching runs a foreground service in its own `:watch` process (`AlertService.kt` +
+   `background_watch.rs`, `ANDROID_PLAN.md` §4) that keeps polling price alerts even after
+   the app is closed and cannot trade.
 10. **Research:** fundamentals, financial statements, analyst reporting, earnings
     transcripts, corporate events, news.
 
@@ -413,18 +449,28 @@ src-tauri/src/
 ```
 investpro/
   src-tauri/
-    Cargo.toml  tauri.conf.json
+    Cargo.toml  tauri.conf.json  tauri.release.conf.json
     capabilities/            # per-window permission sets (main, chart)
+    migrations/              # embedded SQLite migrations (0001–0008)
+    resources/               # static glossary, broad funds, lessons, coach prompts, quizzes
+    gen/android/             # Android Gradle project + Kotlin (AppActivity, ChartActivity, AlertService…)
     src/                     # §5 layout
+    tests/                   # integration, coach eval fixtures & live eval harness
   src/
-    features/  dashboard/ market/ screener/ orders/ shorting/ options/
-               omni/ watchlists/ alerts/ research/
-    components/ lib/ store/ hooks/ api-types/   # generated from the spec
-  mock/                      # Prism config + example overrides + stateful order mock
+    features/  alerts/ coach/ connect/ dashboard/ dev/ discover/ holdings/ journal/
+               learn/ market/ markets/ omni/ onboarding/ options/ orders/ plan/
+               practice/ research/ screener/ settings/ shell/ today/ trade/
+               watchlists/ welcome/
+    components/ lib/ styles/ test/ api-types/   # generated from the spec
+  mock/                      # Prism config + example overrides + stateful order & coach mock
+  site/                      # public project website
+  scripts/                   # build/release helper scripts
   docs/
-    PLAN.md
+    PLAN.md  TASKS.md  IPC.md  SAFETY.md  UI_SPEC.md  DB_SCHEMA.md  TESTING.md
+    NOVICE_REDESIGN.md  ANDROID_PLAN.md  PRO_COACH_SKILLS.md  RELEASING.md
+    notes/                   # spikes, audits, live checklists, pre-share review
     clearstreet-openapi.yaml # gitignored (proprietary)
-  README.md  .gitignore
+  README.md  USER_GUIDE.md  CHANGELOG.md  LICENSE  CLAUDE.md  .gitignore
 ```
 
 ---
@@ -433,7 +479,7 @@ investpro/
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| No account yet | Can't check real values | Mock server from the spec; contract tests vs mock; re-run against real API in Phase 1 |
+| No account yet *(resolved, D-N3)* | Can't check real values | Resolved (the user has a funded individual account); mock server and contract tests remain for development |
 | No streaming | UI only as fresh as the poll interval | §11 poll-and-push; show "last updated" |
 | Chart/quote mismatch | TradingView widget data may be delayed or differ from ClearStreet | Label the chart source; order form uses ClearStreet prices only |
 | Short detection wrong | A SELL that opens a short might not be caught | Compute in Rust from fresh positions and open orders; refresh both just before preview; unit-test edge cases |
@@ -458,7 +504,8 @@ built against the mock (Prism + the stateful order mock) and then re-verified li
 the key arrives. Only Phase 1's and Phase 3's live "done when" checks need the account.
 
 **Phase 0: Scaffold + mock (2–3 days)**
-Tauri v2 + React/TS; capabilities and CSP; keyring; settings; `CS_BASE_URL` switch;
+Tauri v2 + React/TS; capabilities and CSP; keyring; settings; compile-time `prod` Cargo
+feature (`src-tauri/src/config.rs`);
 Prism mock running; SQLite + migrations; `client.rs` with envelope, pagination, error
 types and retry rules;
 "connect account" screen; CI build on all 3 OSes.
@@ -533,6 +580,22 @@ redesign. Each phase ships on its own; N1–N3 need no AI at all. Focused days, 
 | **N5 Coach everywhere (4–6 d)** | Pre-trade review + 40-scenario golden set, daily brief, NL screener, NL alerts, rebalance assistant | Golden set passes on the fake; rebalance proposal → batch preview → one native confirm |
 | **N6 Learn + review (3–4 d)** | Lessons (AI-drafted, user-reviewed, static), lesson links, monthly review, thesis revisit, graduation checklist, pre-share advice-language review | First run → practice → first real trade works end to end; the pre-share checklist (UI_SPEC §10.14) is done before any build is shared |
 
+### Maintenance & screener releases (0.2.1–0.2.3, done; `CHANGELOG.md`)
+
+- **0.2.1 (2026-12-11):** Repo moved to `Maetek-Technologies/investpro`; Apache License 2.0 added (`LICENSE`).
+- **0.2.2 (2026-12-13):** New cyan/green `iP` logo and app icons across desktop, tray, and site.
+- **0.2.3 (2026-12-15):** Screener sort-by/order, collapsible filters card, result checkboxes ("Select all loaded results"), and Rust-fetched company logos (`logos.rs`).
+
+### Android roadmap (done A0–A5, release 0.3.0; `ANDROID_PLAN.md`)
+
+Design and task log: `ANDROID_PLAN.md` (decisions D-A1…D-A11).
+
+- **A0 Foundation:** Android Rust/Gradle build, Android Keystore, `webpki-root-certs`, `ChartActivity`, confirm-dialog dismissal safety, leave-app live-trading auto-off (`screens.rs`), biometric/PIN live check (`safety/user_check.rs`), CI debug APK.
+- **A1–A2 Phone shell & Pro mode:** Bottom navigation + More sheet, phone top bar, `DataTable` cards (`OrderLine`), 48 px touch targets, Back handling, all Pro screens + full-screen Omni.
+- **A3 Background alerts:** Foreground `AlertService` in its own `:watch` process (`background_watch.rs`) with notification permission handling and closed-app price-alert watching.
+- **A4 Release:** Signed arm64 release APK in `.github/workflows/release.yml`, Settings → Updates new-version notice, Pixel Android 17 live check (A4-03, 2026-12-21).
+- **A5 Guided mode:** All Guided screens, Practice, Learn, Journal, and full-screen Coach on phone; first run unified with desktop (D-A11).
+
 ### Pro coach roadmap (planned 2026-12-20; planning only, no go-ahead)
 
 Design: `PRO_COACH_SKILLS.md`. Brings the Claude coach to Pro mode and ports what the
@@ -601,8 +664,10 @@ alerts → expiry reminders → research statements beyond fundamentals → save
 | D-N6 | First-run mode (2026-12-10) | Practice (paper money) |
 | D-N7 | Lessons (2026-12-10) | AI-drafted, user-reviewed, shipped as static content |
 
-Open questions for the novice redesign (with recommended defaults): `NOVICE_REDESIGN.md`
-§9.1 (OQ-1…OQ-12).
+Novice redesign follow-up decisions (all decided 2026-12-10): `NOVICE_REDESIGN.md` §9.1
+(OQ-1…OQ-12).
+
+Android decisions (D-A1…D-A11, 2026-12-18 to 2026-12-21): `ANDROID_PLAN.md` §1.
 
 Pro coach (planning only, no go-ahead): PC-D1 decided 2026-12-20, the coach will be
 available in Pro mode (amends D-N4 once built). Pending: PC-D2…PC-D8

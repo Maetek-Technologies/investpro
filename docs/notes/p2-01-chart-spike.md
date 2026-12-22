@@ -1,5 +1,7 @@
 # P2-01 Chart window spike
 
+> **Historical record (Phase 2, 2026-12-05):** `chart.rs` (`open_chart_window`), `tauri-plugin-opener`, and Android `ChartActivity` have since been implemented; the original spike notes are preserved below.
+
 Date: 2026-12-05. OS: macOS (Darwin 27.2), Tauri 2.12.7 / wry 0.57.3, mock build,
 `tauri dev`.
 

@@ -214,13 +214,14 @@ string-based formatter, or ask before adding a library).
   "Update available: InvestPro {version}. Open Settings, Updates." It goes to
   `/settings#updates` (§5.10). It never installs anything. Mock build: never shown.
 
-Guided mode (novice redesign, planned) has its own navigation and routes: §10.3. The
-list below is Pro mode (today's app).
+Guided mode (novice redesign, built in 0.2.0; Android 0.3.0) has its own navigation and
+routes: §10.3. The list below is Pro mode.
 
 Routes: `/portfolio` (default), `/orders`, `/markets` (§5.11), `/instrument/:id`,
 `/watchlists`, `/watchlists/:id`, `/screeners`, `/screeners/:id`, `/options` (§5.12),
 `/options/:underlyingId`, `/research`, `/research/:id`, `/alerts`, `/settings`, `/connect`,
-`/connect/passphrase`, `/unlock`. `/research` (no id) shows the Research search. Unknown
+`/connect/passphrase`, `/unlock` (plus `/dev/components`, dev-only component gallery,
+stripped from production builds). `/research` (no id) shows the Research search. Unknown
 paths redirect to `/portfolio`.
 
 ### 4.1 Phone layout (Android, below 768 px)
@@ -238,14 +239,19 @@ paths redirect to `/portfolio`.
 - Same routes and screens as §4. Desktop windows are at least 1280 px wide, so they never
   get this layout (`lib/useIsPhone.ts`).
 - **Always visible, on every screen**: the live trading switch ("LIVE ON" / "LIVE OFF",
-  read out as "LIVE TRADING ON" / "OFF"; same colours as §6.1) and Cancel all. A failed
-  switch shows its reason under the top bar, since there is no tooltip.
+  read out as "LIVE TRADING ON" / "OFF"; same colours as §6.1) and Cancel all. In Guided
+  practice mode (`mode == 'guided' && money == 'practice'`), `PracticeChip` replaces the
+  live trading toggle in the phone top bar (`PhoneTopBar.tsx`). A failed switch shows its
+  reason under the top bar, since there is no tooltip.
 - **Status button** (`aria-label` "Account and status. {connection}"): its dot is the status
   bar's connection dot. Opens a sheet with the account picker, mode, market status, poller
   times and key expiry. There is no status bar.
 - **Search** opens a full-screen panel.
-- **Bottom bar**: the first four side-nav items and **More** (the other items, then Omni AI;
-  in Guided, the coach). More is highlighted while one of its pages is open.
+- **Bottom bar** (`BottomNav.tsx`): the first four side-nav items and **More**. In Pro:
+  **Portfolio, Orders, Markets, Watchlists, More** (Screeners, Options, Research, Alerts,
+  Settings, Omni AI). In Guided: **Today, Discover, Holdings, Trade, More** (Journal,
+  Learn, Practice [when `money == 'practice'`], Settings, Coach). More is highlighted while
+  one of its pages is open.
 - **Sheets** (`components/Sheet.tsx`): modal; closed by the button, Esc, a tap outside,
   Android Back or going to another page. Focus goes back to the button that opened them.
 - **Back** (`lib/backButton.ts`): closes the open sheet or modal (the option instruction
@@ -688,7 +694,8 @@ Not drawn on the canvas; build them from the same components:
     range ("$165.00 – $230.00"), Previous close, Avg. volume (30 days) ("76.00M"),
     Sector, Industry, Listed, Reporting currency; then the description (max 72ch). Money
     uses "$" for USD, otherwise "230.00 EUR". Empty: "ClearStreet has no fundamentals for
-    this instrument." Logos are not shown (CSP `img-src 'self'`).
+    this instrument." Logos are not shown here (CSP is `img-src 'self' data:`; unlike
+    Screeners, Fundamentals does not fetch logos).
   - **Income statement / Balance sheet / Cash flow**: line "Amounts in {currency} ·
     newest period first · from company filings", then a DataTable (caption "{Statement}
     by period, amounts in {currency}"): first column LINE ITEM, then one numeric
@@ -830,7 +837,7 @@ Not drawn on the canvas; build them from the same components:
 - Consent screen: title "Let Omni read your account data", short explanation, one row per
   agreement (title + "Version n") that expands to the agreement's plain-text
   `document_content` (the API gives no URLs). "Enable" sends each agreement shown (key, id, document hash); if one changed, Rust refuses ("The agreement changed. Please review it again.") and the screen reloads the agreements.
-- Settings (`/settings`) has only the Omni card so far: "Omni access to account data:
+- Settings (`/settings`, Omni card; §5.10): "Omni access to account data:
   On|Off" + "Turn off Omni access" (or "Review and enable…" when off).
 - SUGGESTED ORDER: order lines come from the action; on mount the card asks Rust for the
   drafts (`omni_action_to_drafts`) and runs the read-only `validate_order` per draft for
@@ -899,8 +906,10 @@ folder").
 **As built (P7-03)**: a "Safety" card first, with a "Show safety tour" button that
 re-opens the safety tour (§6.4).
 
-**As built (P8-03)**: card order Safety, Account, Trading, Polling, Notifications, Omni,
-Updates, About. There is no "More settings arrive in a later phase." line any more.
+**As built (P8-03, N1-07, N4-04)**: card order — **Guided**: Mode (§10.11), Safety,
+Account, Trading, Polling, Notifications, Omni, Coach (§10.10), Updates, About; **Pro**:
+Safety, Account, Trading, Polling, Notifications, Omni, Updates, About, Mode (§10.11).
+There is no "More settings arrive in a later phase." line any more.
 - **Account**: a definition list "Connected account" (`Margin · ••••9816`, the same label
   as the top-bar picker, §4), "Host" (host in mono + muted "Mock build" / "Production"),
   "Key expires" (`YYYY-MM-DD (in N days)`, only when the JWT has `exp`). Not connected
@@ -1291,8 +1300,9 @@ LIVE OFF, as the phone's top bar does (§4.1).
   Omni suggestions only fill in the ticket or open a screen; they go through the same
   preview and confirmation.
 
-Settings → card `Safety` (first card): text "A short tour of live trading, previews,
-confirmations and Cancel all." and a secondary button `Show safety tour`.
+Settings → card `Safety` (first card in Pro; second after Mode in Guided): text "A short
+tour of live trading, previews, confirmations and Cancel all." and a secondary button
+`Show safety tour`.
 
 Sources for each claim: S-2/S-3 and §7 (step 1), §4 and S-6/S-7 (step 2), S-4, S-12,
 S-13 and §8 here (step 3), §4 here and S-2 (step 4). If any of those rules change,
@@ -1351,14 +1361,21 @@ Library test for its states.
 | `Change` | `value: string; pct?: string; arrow?: boolean` | sign + arrow + colour |
 | `Money`, `Price`, `Qty` | `value: string` | wrap the formatters, mono |
 | `Callout` | `tone: 'live'\|'loss'\|'info'; title?` | triangle / circle icon |
-| `Card` | `title?, actions?` | `--s1`, border, `--r-md` |
-| `DataTable<T>` | `columns, rows, rowKey, onRowClick?, density` | sticky header, zebra, right-aligned numeric, horizontal scroll box; the Settings density (`DensityContext`, P8-03) makes it comfortable too |
+| `Card` | `title?, actions?, flush?, onToggleCollapsed?, collapsed?, collapsedSummary?` | `--s1`, border, `--r-md`; optional collapsible disclosure header |
+| `DataTable<T>` | `columns, rows, rowKey, onRowClick?, density?, caption?, maxHeight?, rowLabel?, rowClassName?, belowRow?` | sticky header, zebra, right-aligned numeric, horizontal scroll box (phone cards §7.1); columns accept `numeric?`, `width?`, `headerHidden?`, `sort?`, `phone?`, `label?`, `textHeader?`; Settings density (`DensityContext`, P8-03) applies |
 | `Tile` | `label, value, sub?, tone?` | dashboard tiles |
 | `Skeleton` | `w, h` | `--s2` pulse (disable with `prefers-reduced-motion`) |
 | `EmptyState` | `text, action?` | |
 | `ErrorState` | `error: AppError; onRetry` | shows `requestId` in mono |
 | `LastUpdated` | `at: string; intervalMs` | turns amber when stale |
 | `Banner` | `tone, children, onDismiss?` | §6.2 |
+| `LiveRegion` | *(none)* | single polite `aria-live` region mounted in Shell (§9) |
+| `OrderLine` | `text: string; className?` | mono order summary preserving OSI spaces; wraps cleanly on phones (§7.1) |
+| `PhoneReason` | `children?` | phone-only disabled-control reason line where desktop uses tooltips (§4.1) |
+| `PracticeBadge` | `PracticeBadgeProps` | violet "PRACTICE" pill (`role="img"`, §10.1) |
+| `RichText`, `CitationChip` | `text, figures?, citations?, unverified?, streaming?, className?` | restricted coach/lesson renderer and citation pill (§10.12) |
+| `Sheet` | `open, title, onClose, full?, children` | modal phone bottom/full sheet with focus trap and Back handling (§4.1) |
+| `Term` | `termId, children?, onReadMore?, onAskCoach?` | glossary chip with hover/focus/tap tooltip, lesson link, and coach link (§10.16) |
 
 Icons: inline SVG components, 1.6–1.8 px stroke, `currentColor`, `aria-hidden` when
 decorative. No emoji anywhere. No icon font.
@@ -1382,14 +1399,14 @@ price always shows, but never inside an option symbol. The option chain is not a
 | Keys (mac / win+linux) | Action |
 |---|---|
 | ⌘K / Ctrl+K | Focus search |
-| ⌘1…⌘8 / Ctrl+1…8 | Side nav items in order |
-| ⌘J / Ctrl+J | Toggle Omni |
-| B / S (when focus is not in an input, on an instrument page) | Open ticket as Buy / Sell |
+| ⌘1…⌘8 / Ctrl+1…8 (Pro) · ⌘1…⌘7 / Ctrl+1…7 (Guided) | Side nav items in order (Guided ignores the divider: ⌘7 is Practice in practice money, else Settings; §10.3) |
+| ⌘J / Ctrl+J | Toggle Omni (Pro) or Coach dock (Guided) |
+| B / S (when focus is not in an input, on an instrument page) | Open ticket (Pro) or Guided trade (Guided) as Buy / Sell |
 | ⌘Enter / Ctrl+Enter (in ticket) | Preview batch |
-| Esc | Close popover / dock |
+| Esc | Close popover, dock, `Sheet`, `Term` / `RichText` tooltip, or `SafetyTour` |
 
 Modifier shortcuts work from inside text fields; B / S never do (text fields, selects,
-comboboxes, contenteditable), and none of B / S or ⌘1…⌘8 fire while an in-window modal
+comboboxes, contenteditable), and none of B / S or ⌘1…⌘8 / ⌘1…⌘7 fire while an in-window modal
 dialog is open (`src/lib/keyboard.ts`). Esc also cancels in-place forms (screener name,
 Send to watchlist, alert form) unless a popover inside them uses it first.
 
@@ -1414,12 +1431,13 @@ There is **no** shortcut that submits an order, turns on live trading, or cancel
 
 ---
 
-## 10. Novice redesign: Guided mode (in progress, N-phases)
+## 10. Novice redesign: Guided mode (complete, 0.2.0; Android 0.3.0)
 
-**Status: in progress.** Only the parts marked "As built" exist. Rationale: `NOVICE_REDESIGN.md`. Rules:
-`SAFETY.md` §9. Commands/events: `IPC.md` § Novice redesign. Everything in §1–§9 still
-applies (tokens, components, four data states, focus, no emoji). **Pro mode is today's
-app, unchanged** (§4–§8 describe it). Strings in quotes are exact; `{x}` is filled in.
+**Status: complete** (desktop N1–N6 released in 0.2.0; Android A5 released in 0.3.0). Rationale:
+`NOVICE_REDESIGN.md`. Rules: `SAFETY.md` §9. Commands/events: `IPC.md` § Novice redesign.
+Everything in §1–§9 still applies (tokens, components, four data states, focus, no emoji).
+**Pro mode is today's app, unchanged** (§4–§8 describe it). Strings in quotes are exact;
+`{x}` is filled in.
 
 ### 10.0 Voice and reading level
 
@@ -1481,19 +1499,19 @@ live trading or errors. Amber stays reserved (§1).
   plus the "Pro" chip.
 - **As built (N4-04, tokens)**: the `--coach*` tokens, their `@theme` colours and the
   contrast rows and ratios above in `contrast.test.ts`. Used by the dock, §10.9.
-- **As built (N2-03, shell part)**: the `--practice*` tokens with
-  the contrast rows above in `src/styles/contrast.test.ts` (which also checks the listed
-  ratios). `src/components/PracticeBadge.tsx` (`role="img"` with the `aria-label`, so screen
-  readers hear the label, not "PRACTICE"; 24 px tall like the REAL MONEY chip). In the top
-  bar, `PracticeChip` (`ModeChips.tsx`) shows the badge where the REAL MONEY chip would be,
-  and the live toggle is not rendered, while `mode == 'guided' && money == 'practice'`
+- **As built (N2-03, N3-05, N4–N5)**: the `--practice*` tokens with the contrast rows above
+  in `src/styles/contrast.test.ts` (which also checks the listed ratios).
+  `src/components/PracticeBadge.tsx` (`role="img"` with the `aria-label`, so screen readers
+  hear the label, not "PRACTICE"; 24 px tall like the REAL MONEY chip). In the top bar
+  (desktop `TopBar.tsx` and phone `PhoneTopBar.tsx`), `PracticeChip` (`ModeChips.tsx`)
+  replaces the live toggle while `mode == 'guided' && money == 'practice'`
   (`useGuidedPractice`); before `mode_get` answers the top bar is unchanged (live toggle
   shown). The practice frame is `ContentFrame` (`ModeChips.tsx`): the shell's `<main>` gets
-  `border-t-2 border-practice-line` (below the global banners). As built (N2-03, screens):
-  the badge is next to the `/practice` title (§10.7). As built (N3-05): in the Trade header
-  (every step), on the review card and in paper results, and in the Journal header and its
-  practice entries. Not built yet: the badge in the other Guided page headers and practice
-  notification titles (their screens come later).
+  `border-t-2 border-practice-line` (below the global banners). In page headers and cards,
+  `PracticeBadge` is shown on money-bearing Guided screens: Practice (`/practice`), Trade
+  (header on every step, review card, and paper results), Holdings (`/holdings` header and
+  `RebalanceReview`), Journal (`/journal` header and practice entries), and the instrument
+  page's `PlanFitCard`. Price alerts are not practice-specific and keep `"InvestPro alert"`.
 
 ### 10.2 First run: welcome, About you, My plan, mode
 
@@ -1582,7 +1600,7 @@ on step 3 ended the flow on `/today`. Step 4 is now built (N2-03, below).
   `title`. "I won't" items are disabled, checked checkboxes; Margin, Short selling, Options
   and Day trading carry glossary chips, as does "Broad funds" in the mix hint. Any edit
   sends `source: 'user'`; an untouched template keeps `'template'`. The summary is edited
-  as plain text (the §10.12 renderer is not built yet), with "{n} of 4,000 characters".
+  as plain text in the textarea, with "{n} of 4,000 characters".
   Rust `details` keys land on their inputs; `targetMix` shows under the mix bar; anything
   else is the form message. Accept = `plan_save_draft` then `plan_accept` on the returned
   version, then plan health and `mode_get` are refreshed (`canTurnOnPro` may change).
@@ -1634,11 +1652,12 @@ The coach is the top-bar ✦ button (§10.9). Routes: `/today` (default in Guide
 paths redirect here), `/discover`, `/holdings`, `/trade`, `/trade/:instrumentId`,
 `/journal`, `/learn`, `/learn/:lessonId`, `/practice`, `/plan`, `/welcome`,
 `/coach/consent`, `/settings/pro-check`, plus the shared `/instrument/:id` (with the Guided cards, §10.5),
-`/settings`, `/connect`, `/unlock`. Pro routes (§4) are not reachable in Guided mode
-(they redirect to `/today`); Guided routes redirect to `/portfolio` in Pro.
+`/settings`, `/connect`, `/connect/passphrase`, `/unlock` (and dev-only `/dev/components`).
+Pro routes (§4) are not reachable in Guided mode (they redirect to `/today`); Guided routes
+redirect to `/portfolio` in Pro.
 
-As built (N1-07): mode state lives in `src/features/shell/modeStore.ts` (Zustand,
-`useModeSync()` in `SessionBootstrap` reads `mode_get` on launch and applies every
+As built (N1-07, completed through N6-01): mode state lives in `src/features/shell/modeStore.ts`
+(Zustand, `useModeSync()` in `SessionBootstrap` reads `mode_get` on launch and applies every
 `mode-changed`: swap nav, `navigate('/today' | '/portfolio', {replace})`). The app shows
 "Starting InvestPro…" until `mode_get` answers. If it fails the UI fails closed (review fix
 M1): never the Pro shell, but an alert "Couldn't read your mode (Guided or Pro). Try again."
@@ -1646,10 +1665,7 @@ with a "Retry" button (`retryMode()`). Replies carry `epoch`; the store ignores 
 older than the state it holds, and a `mode-changed` clears order-ticket drafts. Routes are in `src/routes.tsx`: in Guided the Pro paths
 are simply not declared (catch-all → `/today`); in Pro the Guided paths fall to the
 existing catch-all (`/portfolio`). `/practice` redirects to `/today` with real money.
-`/today` (N1-09), `/plan` and `/welcome` (N1-08) are built. Screens later tasks build
-(`/discover`, `/holdings`, `/trade`, `/trade/:instrumentId`, `/journal`, `/learn`,
-`/learn/:lessonId`, `/practice`, `/coach/consent`) are a heading-only `GuidedPlaceholder`
-inside the shell until their task replaces it; `/instrument/:id` and `/settings` are the existing pages.
+Every Guided route is built (no placeholder screens remain).
 Keyboard: ⌘1…⌘7 take the first seven items of the whole Guided nav in order, divider
 ignored: with practice money ⌘7 = Practice (Settings has no shortcut); with real money
 ⌘7 = Settings. Pro keeps ⌘1…⌘8 (§8). `navShortcutIndex` in `src/lib/keyboard.ts`.
@@ -2345,12 +2361,14 @@ questions. Here is exactly what is sent:". Two lists (from `coach_consent_text`)
   "Not now". Mock build line: "Mock build: answers come from a fake coach, not Claude."
 
 **Settings → card "Coach"** (after Omni): status "Coach: On|Off", "This month: {spent}
-of {cap}" + bar, "Monthly limit" input, per-route model selects (label "Model for
-{route label}", options "Claude Opus 5.5", "Claude Sonnet 5.5", "Claude Haiku 5.5", with "(default)"
-after the route's default model: Haiku for Explain a term, Find stocks in words, Alert in
-words and Tag trade reason; Opus for the rest), "Replace key…", "Remove key…" (native confirm), "Turn off the coach" (opt-out),
-"Review what's sent" → consent screen. Hint: "Usage is counted from Anthropic's replies.
-Your Anthropic bill is the final word."
+of {cap}" + bar, "Monthly limit" input + "Save limit" button (disabled while unchanged or
+saving), a collapsible "Models" `<details>` section holding the per-route model selects
+(label "Model for {route label}", options "Claude Opus 5.5", "Claude Sonnet 5.5", "Claude
+Haiku 5.5", with "(default)" after the route's default model: Haiku for Explain a term,
+Find stocks in words, Alert in words and Tag trade reason; Opus for the rest), "Replace
+key…", "Remove key…" (native confirm), "Turn off the coach" (opt-out), "Review what's
+sent" → consent screen. Hint: "Usage is counted from Anthropic's replies. Your Anthropic
+bill is the final word."
 
 **As built (N4-04):** `src/features/coach/{ConsentPage,KeyFields}.tsx` and
 `src/features/settings/CoachCard.tsx` (Guided only, `/settings#coach`).
@@ -2473,11 +2491,12 @@ Everything else is literal text: no links (URLs are plain text), no images, no H
 code blocks, no tables. React escaping only; never `dangerouslySetInnerHTML`. While
 streaming, text is shown raw (no parsing) and re-rendered once on `done`.
 
-**As built (N4-04):** `RichText` (props `text`, `figures?`, `citations?`, `unverified?`,
+**As built (N4-04, N6-01):** `RichText` (props `text`, `figures?`, `citations?`, `unverified?`,
 `streaming?`, `className?`; the shapes of `CoachAnswer`) over our own linear-time parser
-`src/components/richTextParser.ts`. Used by the coach dock (§10.9) and the "In plain English"
-card (§10.5). The plan summary only appears in its edit textarea on `/plan` (§10.2), and the
-lesson screens come later. A tooltip near the right edge moves left so it isn't cut off.
+`src/components/richTextParser.ts`. Used by the coach dock (§10.9), the "In plain English"
+card (§10.5), other coach surfaces (brief, pre-trade note, monthly review), and lesson
+pages (`LessonPage`, §10.15). The plan summary only appears in its edit textarea on `/plan`
+(§10.2). A tooltip near the right edge moves left so it isn't cut off.
 - Emphasis: italic inside bold or bold inside italic, no deeper. Markers must hug their text
   and sit at a word edge, so "2*3*4" and "5 * 3" stay as typed; runs of four or more
   asterisks and markers without a partner are literal. Emphasis may cross a line break but
@@ -2672,7 +2691,7 @@ header) still shows its definition in plain text.
 `DataTable` columns whose header is a `Term` set `textHeader`, so on a phone the term shows
 in each card and not in the controls row above the cards (§7.1).
 The 25 terms are in `src-tauri/resources/glossary.json` (draft, awaiting the user's
-review like lessons, D-N7).
+review before sharing a build; lessons were approved 2026-12-11, D-N7).
 
 As built (N4-05): `TermCoachContext`, provided by the shell only in Guided mode with the coach
 enabled, gives every `Term` "Ask the coach about this" (an `onAskCoach` prop still wins). It

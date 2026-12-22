@@ -1,5 +1,7 @@
 # P7-05 accessibility audit
 
+> **Historical record (Phase 7 / v0.1.0 Pro pass):** see `src/styles/contrast.test.ts` and `docs/ANDROID_PLAN.md` for newer Guided/coach/practice tokens and Android screens; the original audit notes are preserved below.
+
 Task P7-05: "Accessibility pass: keyboard-only run through every screen; contrast check."
 
 This was done by code review and tests (jsdom + Testing Library). An agent can't drive the

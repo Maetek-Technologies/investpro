@@ -4,7 +4,7 @@ This is the complete list of Tauri commands and events. **Do not add, rename or 
 command or event without updating this file in the same change** (and say so in your
 report). Names are exact.
 
-- Commands are `#[tauri::command] async fn` in `src-tauri/src/commands/<group>.rs`,
+- Commands are `#[tauri::command]` `fn` / `async fn` in `src-tauri/src/commands/<group>.rs`,
   registered in `lib.rs`, and allowed for the `main` window only in
   `src-tauri/capabilities/main.json`. The `chart` window gets **no** commands.
 - The UI calls them only through typed wrappers in `src/lib/ipc.ts`
@@ -14,7 +14,7 @@ report). Names are exact.
   `invoke('get_snapshots', { instrumentIds })`.
 - Return payloads are serialised with `#[serde(rename_all = "camelCase")]` for our own
   types. API objects passed through unchanged keep the API's snake_case and are typed in
-  TS from `src/api-types/clearstreet.ts` (generated).
+  TS in `src/lib/types.ts` (mirroring the Rust domain models under `src-tauri/src/clearstreet/models/`).
 - Money/quantity fields are `string` on both sides of the bridge (Rust holds `Decimal`,
   serialises with `rust_decimal::serde::str`).
 
@@ -53,7 +53,7 @@ falls back for an empty message or an unknown kind (`src/lib/errors.ts`), is in
 
 ---
 
-## Shared types (`src/lib/types.ts` mirrors `src-tauri/src/types.rs`)
+## Shared types (`src/lib/types.ts` mirrors the Rust domain modules under `src-tauri/src/`)
 
 ```ts
 type Side = 'BUY' | 'SELL';
@@ -95,7 +95,7 @@ type ShortAnalysis = {
   blockReason?: 'hard_to_borrow' | 'not_shortable' | 'short_prohibited' | 'cash_account' | 'unknown_shortability'
              | 'shorts_disabled'    // SHORTS_ENABLED = false (true since P6-03): "short selling is turned off in this build"
              | 'option_writing';    // option SELL beyond the long: "Can't sell {OSI} to open: writing options isn't supported in InvestPro."
-  shortableAttribute?: 'EASY_TO_BORROW' | 'HARD_TO_BORROW' | 'NOT_SHORTABLE' | null;
+  shortableAttribute: 'EASY_TO_BORROW' | 'HARD_TO_BORROW' | 'NOT_SHORTABLE' | 'OTHER' | null;
   rule201: boolean | null;  // fresh snapshot short_sale_restricted; null = unknown (also fetch failed / not fetched)
   borrowRate?: string;      // from /locates/rates, percent string ("0.3" = 0.3 %); absent = no rate
 };
@@ -182,7 +182,7 @@ Grouped by file. "Gate" = goes through the `safety/` module and may raise a nati
 ### `commands/market.rs`
 | Command | Args | Returns | API |
 |---|---|---|---|
-| `search_instruments` | `q: string` | `InstrumentCore[]` (max 20) | `GET /v1/instruments/search?q=` |
+| `search_instruments` | `q: string` | `InstrumentCore[]` (max 20; Rust returns `Vec<Instrument>`, the unified struct covering `InstrumentCore` and `Instrument`) | `GET /v1/instruments/search?q=` |
 | `get_instrument` | `instrumentId: string` | `Instrument` | `GET /v1/instruments/{id}` |
 | `get_snapshots` | `instrumentIds: string[]` | `MarketDataSnapshot[]` | `GET /v1/market-data/snapshot`, chunks of 100 |
 | `get_option_expiries` | `underlyingId: string` | `string[]` (dates) | `GET /v1/instruments/options/contracts` (distinct `expiry`) |
@@ -209,7 +209,7 @@ Grouped by file. "Gate" = goes through the `safety/` module and may raise a nati
 ### `commands/orders.rs` (Gate for everything that changes orders)
 | Command | Args | Returns | Notes |
 |---|---|---|---|
-| `list_orders` | `filter: { status?: 'open'\|'today'\|'all'; pageToken?: string }` | `{ items: Order[]; nextPageToken?: string }` | `open` = statuses PENDING_NEW, QUEUED, PENDING_TRIGGER, NEW, PARTIALLY_FILLED, PENDING_CANCEL, PENDING_REPLACE; `today` = `from` New York midnight; missing = `all`. One page of 100. Read-only (service `fetch_orders_page` in `pollers/orders.rs`, shared with the orders poller). For `open` and `all`, the **first** page (no `pageToken`) starts with the account's local `unknown_orders` rows in state `checking`/`not_found`, newest first, as `Order`s built from the stored request: `status: 'UNKNOWN'` (local only; an API value `UNKNOWN` still reads as `OTHER`), `id` = the client ID, nothing filled, `venue: ''`. Rows ClearStreet already lists by client ID aren't repeated. `today` and later pages are ClearStreet's only; page tokens are unaffected. The UI's open-list fallback drops these rows (unknown state comes from `order-update.unknown`); "All orders" shows them. |
+| `list_orders` | `filter?: { status?: 'open'\|'today'\|'all'; pageToken?: string }` | `{ items: Order[]; nextPageToken?: string }` | `open` = statuses PENDING_NEW, QUEUED, PENDING_TRIGGER, NEW, PARTIALLY_FILLED, PENDING_CANCEL, PENDING_REPLACE; `today` = `from` New York midnight; missing = `all`. One page of 100. Read-only (service `fetch_orders_page` in `pollers/orders.rs`, shared with the orders poller). For `open` and `all`, the **first** page (no `pageToken`) starts with the account's local `unknown_orders` rows in state `checking`/`not_found`, newest first, as `Order`s built from the stored request: `status: 'UNKNOWN'` (local only; an API value `UNKNOWN` still reads as `OTHER`), `id` = the client ID, nothing filled, `venue: ''`. Rows ClearStreet already lists by client ID aren't repeated. `today` and later pages are ClearStreet's only; page tokens are unaffected. The UI's open-list fallback drops these rows (unknown state comes from `order-update.unknown`); "All orders" shows them. |
 | `validate_order` | `draft: OrderDraft` | `ValidationResult` | Pure + reads cached positions/open orders/instrument. Called on every ticket change (debounce 250 ms). Never errors for bad input; returns `ok:false`. For an allowed short only, also fetches a fresh snapshot (Rule 201) and the borrow rate (SAFETY.md §3); their failure never blocks. |
 | `preview_batch` | `drafts: OrderDraft[]` (1–50) | `PreviewResult` | Refreshes positions + open orders first, re-validates (SAFETY.md §2), splits, assigns client IDs, calls `POST …/orders/preview`, stores the batch under a token. Field errors → `validation` with `details` keyed `"<draftId>.<field>"`; blocked short → `blocked`. Only one token is live: a new preview invalidates the previous one (`preview-invalidated {reason:'edited'}`); the UI drops its token on any ticket edit. |
 | `submit_batch` | `token: string` | `SubmitResult` | Gate: live trading on → token valid & unexpired → native dialog → `POST …/orders` with exactly the stored orders. `cancelled_by_user` if the safe button is pressed. |
@@ -378,7 +378,7 @@ Nothing here touches orders.
 | Command | Args | Returns | API |
 |---|---|---|---|
 | `get_research` | `instrumentId: string, kind: 'fundamentals'\|'income'\|'balance'\|'cashflow'\|'analysts'\|'transcripts'\|'events', pageToken?: string` | `{ kind, data }`, typed per kind (below) | `GET /v1/instruments/{id}/` + `fundamentals` \| `income-statements` \| `balance-sheets` \| `cash-flow-statements` \| `analyst-reporting` \| `earnings-transcripts` \| `events` |
-| `get_news` | `params: { instrumentIds?: string[]; pageToken?: string }` | `{ items: NewsItem[]; nextPageToken?: string }` | `GET /v1/news` |
+| `get_news` | `params?: { instrumentIds?: string[]; pageToken?: string }` | `{ items: NewsItem[]; nextPageToken?: string }` | `GET /v1/news` |
 | `open_news_link` | `url: string` | `void` | none: Rust opens the URL in the system browser (`tauri-plugin-opener`, Rust API) |
 
 As built (P6-01, P6-02):
@@ -437,7 +437,7 @@ As built (P6-01, P6-02):
 | `omni_opt_out` | — | `void` | `POST …/entitlements/opt-out` |
 | `omni_list_threads` | — | `Thread[]` | `GET …/threads` |
 | `omni_get_messages` | `threadId: string` | `Message[]` | `GET …/threads/{id}/messages` |
-| `omni_send` | `accountId: number, threadId?: string, text: string` | `{ threadId: string; responseId: string }` | New thread: `POST …/threads` (`type: "instant"`, `capabilities: [PREFILL_ORDER, OPEN_CHART, OPEN_SCREENER, OPEN_ENTITLEMENT_CONSENT]`, `account_id`). Existing: `POST …/threads/{id}/messages`. Starts the Omni poller for `responseId`. |
+| `omni_send` | `accountId: number, threadId?: string, text: string` (TS wrapper: `omniSend(accountId, text, threadId?)`) | `{ threadId: string; responseId: string }` | New thread: `POST …/threads` (`type: "instant"`, `capabilities: [PREFILL_ORDER, OPEN_CHART, OPEN_SCREENER, OPEN_ENTITLEMENT_CONSENT]`, `account_id`). Existing: `POST …/threads/{id}/messages`. Starts the Omni poller for `responseId`. |
 | `omni_cancel` | `responseId: string` | `void` | `DELETE …/responses/{id}` |
 | `omni_feedback` | `messageId: string, rating: 'up'\|'down', comment?: string` | `void` | `POST …/messages/{id}/feedback` |
 | `omni_action_to_drafts` | `accountId: number, responseId: string, actionId: string` | `OrderDraft[]` | Converts a stored PREFILL_ORDER (new) into drafts (`source:'omni'`). Modify/cancel variants return `{ kind:'modify'\|'cancel'; orderIds: string[] }` instead (see SAFETY.md §6). |
@@ -599,7 +599,7 @@ type AlertRuleInput = {       // no id → create; id → edit (keeps createdAt,
 
 ### `commands/app.rs`
 `get_settings() → Settings`, `update_settings(patch: Partial<Settings>) → Settings`,
-`open_chart_window(symbol: string, exchange: string, interval?: string) → void`,
+`open_chart_window(symbol: string, exchange: string, interval?: string) → void` (on Android, opens/retargets `ChartActivity`, an isolated `chart` webview tracked by `screens.rs`),
 `open_logs_folder() → void`, `get_build_info() → { version: string; build: 'mock'|'prod'; host: string }`,
 `get_poll_intervals() → PollInterval[]`, `get_alert_watch() → AlertWatch`,
 `open_notification_settings() → void`.
@@ -644,7 +644,8 @@ Errors: `internal` "Couldn't open notification settings."; on desktop always `in
 (`app_log_dir`, where `logging.rs` writes the daily files), creating it if missing, with
 `tauri-plugin-opener` from Rust. The webview gets no opener permission, only
 `allow-open-logs-folder`, so it can't open any other path. Failure: `internal` "Couldn't
-open the logs folder."
+open the logs folder." On Android, the "Open logs folder" button is hidden in Settings →
+About (`AboutSettings.tsx`).
 
 `get_poll_intervals` (P8-03) feeds the read-only Settings → Polling card from the same
 constants the pollers run on (`pollers/intervals.rs`), so the UI keeps no copy of them:
@@ -712,7 +713,7 @@ have succeeded for 3 minutes. On macOS clicking the Dock icon also shows it agai
 no icon; closing behaves as before. `update_settings` creates or removes the icon at
 once.
 
-### `commands/updates.rs` (task P7-01; prod build only)
+### `commands/updates.rs` (task P7-01; `check_for_update` / `install_update` prod build only)
 `check_for_update() → UpdateCheck`, `install_update(version: string) → void`,
 `get_available_update() → UpdateCheck | null` (P8-04), `open_release_page() → void`
 (A4-02).
@@ -732,9 +733,11 @@ type UpdateCheck = {
   (`tauri.conf.json` → `plugins.updater`; packages signed with the Tauri updater key and
   verified against `plugins.updater.pubkey`). `tauri-plugin-updater` is used from Rust
   only; no updater or process permission is granted to any webview.
-- **Mock/dev builds** (no `prod` feature): both commands reject with `blocked` "Updates
-  are only available in release builds." (like single instance, the updater exists in
-  the prod build only). The Settings card shows that sentence and no button.
+- **Mock/dev builds** (no `prod` feature): `check_for_update` and `install_update` reject
+  with `blocked` "Updates are only available in release builds." (like single instance,
+  the updater exists in the prod build only), `get_available_update` returns `null`, and
+  `open_release_page` still opens the GitHub Releases page. The Settings card shows the
+  release-only sentence and no check/install button.
 - A prod build whose `pubkey` is still the placeholder `REPLACE_WITH_UPDATER_PUBKEY`
   rejects `check_for_update` with `blocked` "Updates aren't set up in this build.
   Download new versions from GitHub Releases."
@@ -782,9 +785,11 @@ type UpdateCheck = {
 
 ---
 
-## Events (Rust → UI, `app.emit(name, payload)`)
+## Events (Rust → UI, `app.emit` / `app.emit_to("main", …)`)
 
 Payloads use camelCase for our wrapper fields; embedded API objects keep snake_case.
+Main-window-only events (`omni-response`, `alert-fired`, `update-available`, `mode-changed`,
+`paper-update`, `coach-response`) use `app.emit_to("main", name, payload)`.
 
 | Event | Payload | Emitted by | UI reaction |
 |---|---|---|---|
@@ -793,7 +798,7 @@ Payloads use camelCase for our wrapper fields; embedded API objects keep snake_c
 | `position-update` | `{ at: string; balances: AccountBalances; positions: Position[] }` | portfolio poller | Update `['balances']`, `['positions']`. |
 | `order-update` | `{ at: string; accountId: number; open: Order[]; recentExecutions: Execution[]; unknown: { clientOrderId: string; state: 'checking'\|'found'\|'not_found' }[] }` | orders poller (2 s while orders are open, else 30 s); reconciliation (on every unknown-order state change, for the selected account). Both build the same payload. `unknown` lists the account's `checking` and `not_found` rows and rows `found` in the last 5 min; `dismissed`/`resubmitted` rows are never listed. | Update `['orders','open',accountId]`, `['executions','today',accountId]` (fills since New York midnight), `['orders','unknown',accountId]`; announce status changes in the live region; invalidate `['orders','all',accountId]` when the open set changed. `accountId` keys the cache even when `open` is empty. |
 | `omni-response` | `{ accountId: number; responseId: string; threadId: string; status: ResponseStatus; parts: ResponseContentPart[]; final: boolean; continuedInResponseId?: string; error?: { code: string; message: string }; outputMessageId?: string }` | Omni poller | Render parts; when `final` stop spinner. If `error` is present (only on a `final` event), show `error.message` (already a user-facing sentence). `outputMessageId` (P8-05) = the response's `output_message_id` once ClearStreet reports it; the dock uses it as the `omni_feedback` target of a `succeeded` answer. |
-| `market-status` | `{ at: string; isOpen: boolean; session: 'overnight'\|'pre_market'\|'regular'\|'after_hours'\|null; nextChange?: string }` | clock poller | Top-bar status; poll pacing. |
+| `market-status` | `{ at: string; isOpen: boolean; session: 'overnight'\|'pre_market'\|'regular'\|'after_hours'\|'other'\|null; nextChange?: string }` | clock poller | Top-bar status; poll pacing. |
 | `live-trading-changed` | `{ on: boolean }` | live.rs | Toggle appearance. |
 | `poller-health` | `{ poller: 'quotes'\|'portfolio'\|'orders'\|'omni'\|'clock'; lastOkAt?: string; state: 'ok'\|'backing_off'\|'paused'\|'error'; message?: string; errorKind?: AppError['kind'] }` | every poller | Status bar. `errorKind` (P8-07) is the failed run's `AppError.kind` (only on a failure); `forbidden` / `network` drive the 403 / offline banners (UI_SPEC §6.2). |
 | `rate-limited` | `{ until: string }` | client | Banner. |
@@ -821,19 +826,15 @@ hook in `src/lib/events.ts`).
 
 ---
 
-## Novice redesign: planned (N-phases)
+## Novice redesign (Guided mode & coach)
 
-**Status: planned (N-phases). None of these commands or events exists yet, except those
-marked "As built" below.** Names,
-arguments and types below are the contract for the N-tasks (`TASKS.md` § Novice
-redesign); build them exactly as written, and update this section (drop "planned", add
-"As built" notes) in the same change. Rules: `SAFETY.md` §9 (N-rules, C-rules). Screens:
-`UI_SPEC.md` §10. Every command is registered in `lib.rs` and gets `allow-<command>` in
-`capabilities/main.json` (main window only; the `chart` window still gets nothing). Same
+**Status: implemented (shipped in 0.2.0).** Rules: `SAFETY.md` §9 (N-rules, C-rules).
+Screens: `UI_SPEC.md` §10. Every command is registered in `lib.rs` and gets `allow-<command>`
+in `capabilities/main.json` (main window only; the `chart` window still gets nothing). Same
 conventions as above: camelCase args from TS, `#[serde(rename_all = "camelCase")]`
 results, money/quantity/percent as decimal **strings**, `AppError` on failure.
 
-**Changes to existing contracts (planned, with the phase that makes them):**
+**Changes to existing contracts (shipped in 0.2.0):**
 - `preview-invalidated.reason` gains `'mode_changed'` (N1; as built N1-03).
 - `PreviewResult` gains `guided?: GuidedPreviewInfo` (N3), present only in Guided mode.
   As built (N3-02): `safety::guided::GuidedPreviewInfo` (Rust has no `types.rs`; it lives
@@ -867,7 +868,7 @@ results, money/quantity/percent as decimal **strings**, `AppError` on failure.
 - `omni_*` commands are unchanged; in Guided mode Omni is reached from the coach dock's
   "Ask ClearStreet Omni" tab when entitled (UI_SPEC §10.9).
 
-### Shared types (`src/lib/types.ts` mirrors `src-tauri/src/types.rs`)
+### Shared types (`src/lib/types.ts` mirrors the Rust domain modules under `src-tauri/src/`)
 
 ```ts
 type Mode = 'guided' | 'pro';
@@ -953,8 +954,8 @@ type GuidedOrderPlan = {
   limitPrice: string;         // protected limit
   quantity: string;
   estimatedAmount: string;    // cost or proceeds
-  weightBeforePct: string;
-  weightAfterPct: string;
+  weightBeforePct?: string;
+  weightAfterPct?: string;
   cashAfter: string;
   facts: PretradeFact[];      // SAFETY.md §9.2 pre-trade facts, computed in Rust
   blocks: { code: GuidedBlockReason; message: string }[]; // empty = previewable
@@ -1040,7 +1041,7 @@ are stored sorted.
 | `plan_health` | — | `PlanHealth` | Rules-based (Rust, no AI) for the current money (`real`: positions/balances; `practice`: paper). |
 
 **As built (N1-04):** TS `planGet()`, `planListVersions()`, `planTemplate()`,
-`planSaveDraft(plan)`, `planAccept(version)`, `planHealth()`. Code: `guided/plan.rs`
+`planSaveDraft(plan)`, `planAccept(version, createdAt)`, `planHealth()`. Code: `guided/plan.rs`
 (types, bounds, template), `guided/health.rs` (plan health), thin commands in
 `commands/plan.rs`.
 - `plan_save_draft` `details` keys: `title` (1–80 characters after trimming), `summary`
@@ -1049,7 +1050,7 @@ are stored sorted.
   `limits.hardCeilingPct`, `limits.coolOffOverPct`, `limits.driftBandPct` ("Use a number
   from {lo} to {hi}."), `wontDo` (repeated item). Stored normalised: trimmed title,
   percents without trailing zeros ("10.0" → "10"), `wontDo` in a fixed order. `source`
-  `'coach'` is accepted (coach drafts arrive in N5). The draft is replaced **in place**
+  `'coach'` is accepted (used by `coach_plan_draft`). The draft is replaced **in place**
   (it keeps its version number; `createdAt` = the save time); without a draft the next
   version number is used. `PlanVersion.source` comes from the `plan_versions.source`
   column.
@@ -1225,7 +1226,7 @@ type PaperSubmitResult = { filled: PaperOrder[]; open: PaperOrder[]; rejected: P
 | `paper_create_account` | `startingCash: string` | `PaperAccount` | 1,000–1,000,000, whole dollars (`validation` `details.startingCash`). Fails if one exists. |
 | `paper_reset_account` | `startingCash: string` | `PaperAccount` | Native confirm "Reset practice account?" (UI_SPEC §10.11); deletes paper orders/fills/positions (journal kept, marked practice), `resetCount + 1`. |
 | `paper_get_positions` | — | `PaperPosition[]` | Valued from the quote poller cache (owner `"paper"`). |
-| `paper_list_orders` | `filter: { status?: 'open' \| 'all' }` | `PaperOrder[]` | Newest first, 200 max. |
+| `paper_list_orders` | `filter?: { status?: 'open' \| 'all' }` | `PaperOrder[]` | Newest first, 200 max. |
 | `paper_list_fills` | `pageToken?: string` | `{ items: PaperFill[]; nextPageToken?: string }` | 50 per page. |
 | `paper_preview` | `drafts: OrderDraft[], guidedPlanId?: string` | `PreviewResult` | Guided practice only. V-rules + N-rules (SAFETY.md §9.2) against paper state; entries computed locally (no ClearStreet preview call); stores a paper token (60 s, single use, own map, never usable by `submit_batch` and vice versa). |
 | `paper_submit` | `token: string` | `PaperSubmitResult` | N-5 acknowledgment dialog first if needed, N-6 cool-off, then the native "Practice order" dialog (no live trading needed, N-9). Fills from a **fresh** snapshot: MARKET BUY at ask / SELL at bid; LIMIT fills at once if marketable (at ask/bid), else rests `open` and fills on a later quote poll that crosses; DAY expires at 16:00 ET. No snapshot → `rejected` "No live price right now." No partial fills, no fees. Emits `paper-update`. |
@@ -1253,8 +1254,8 @@ As built (N2-02): `src-tauri/src/commands/paper.rs` (thin wrappers and the dialo
   earlier drafts in the batch) **fail the whole preview** with `blocked` and the
   N-1/N-4 message or "You can't sell more than you own. You own {n} of {symbol}." (no
   token is stored), matching SAFETY.md §9.2; only a draft without a live price to
-  estimate from is a rejected entry (`errorType` `NO_PRICE`). The N-rules are a no-op
-  hook until N3. A quantity above 1,000,000,000 is `validation`
+  estimate from is a rejected entry (`errorType` `NO_PRICE`). The N-rules run in preview
+  via `guided::rules::check` (SAFETY.md §9.2). A quantity above 1,000,000,000 is `validation`
   (`details["<draftId>.quantity"]` "Enter 1,000,000,000 shares or fewer."); an estimate
   too large to compute is `validation` "That amount is too large.". If a reset or a
   mode/money change happens while the preview runs (the mode epoch and money are
@@ -1294,7 +1295,7 @@ type JournalEntry = {
 ```
 | Command | Args | Returns | Notes |
 |---|---|---|---|
-| `journal_list` | `filter: { money?: Money; instrumentId?: string; from?: string; to?: string; pageToken?: string }` | `{ items: JournalEntry[]; nextPageToken?: string }` | 50 per page, newest first. |
+| `journal_list` | `filter?: { money?: Money; instrumentId?: string; from?: string; to?: string; pageToken?: string }` | `{ items: JournalEntry[]; nextPageToken?: string }` | 50 per page, newest first. |
 | `journal_add` | `entry: { money: Money; instrumentId?: string; note: string }` | `JournalEntry` | A free note (kind `note`), 1–2,000 chars. Trade entries are written by Rust at submit, never by this command. |
 | `journal_update` | `id: string, patch: { outcomeNote?: string; note?: string }` | `JournalEntry` | Only the user's own text; reason, facts, prices and links are immutable. |
 
@@ -1384,8 +1385,8 @@ type CoachAnswer = {
   cached: boolean;
   costUsd: string;            // this answer's cost ("0.0000" when cached)
 };
+// No 'order' variant: chat never suggests orders; each proposal has its own command.
 type CoachProposal =
-  | { kind: 'order'; proposalId: string; lines: string[]; explanation: string }
   | { kind: 'rebalance'; proposalId: string; lines: string[]; explanation: string }
   | { kind: 'alert'; proposalId: string; rule: AlertRuleInput; name: string; explanation: string }  // name: ClearStreet's
   | { kind: 'screener'; proposalId: string; request: ScreenerSearchRequest; plainFilters: string[]; dropped: string[] }
@@ -1430,16 +1431,16 @@ Route defaults (user decision 2026-12-10, OQ-1): `claude-haiku-5-5` for the chea
 | `coach_ask` | `req: { conversationId?: string; text: string; context: CoachScreenContext }` | `{ requestId: string; conversationId: string }` | Text 1–4,000 chars, sent as typed. Streams `coach-response`. Conversation kept in memory only (OQ-10), cleared on account switch, session change, mode change and opt-out. |
 | `coach_cancel` | `requestId: string` | `void` | Drops the stream; the partial answer is not cached; tokens already used are still counted. |
 | `coach_explain_term` | `termId: string, context?: CoachScreenContext` | `CoachAnswer` | Cached by (term, prompt version, model) for 30 days. The static glossary definition shows first; this is the "Ask the coach about this" follow-up. |
-| `coach_company_summary` | `instrumentId: string, refresh?: boolean` | `CoachAnswer` | Cached per instrument per New York day, the same for every account and kind of money. Streamed inside Rust (a long answer may take over 60 s), but nothing partial reaches the UI. |
+| `coach_company_summary` | `instrumentId: string, refresh?: boolean` | `CoachAnswer` | Cached per instrument per New York day, the same for every account and kind of money. Streamed inside Rust (`Route::uses_stream`, like `rebalance` and `plan_draft`, because a long answer may take over 60 s), but nothing partial reaches the UI. |
 | `coach_pretrade_review` | `guidedPlanId: string` | `PretradeReview` | `facts` always (Rust); `answer` only when the coach is enabled; a coach failure fills `coachError` and never blocks the trade flow. |
 | `coach_daily_brief` | `refresh?: boolean` | `{ cached: CoachAnswer } \| { requestId: string }` | Cached per New York day (OQ-9: on demand). |
 | `coach_monthly_review` | `month: string, refresh?: boolean` | `{ cached: CoachAnswer } \| { requestId: string }` | `month` = "YYYY-MM", a finished month only. |
 | `coach_thesis_revisit` | `instrumentId: string` | `CoachAnswer` | Uses the journal's buy reasons for it. |
 | `coach_nl_screener` | `text: string` | `CoachProposal` (`screener`) | Filters checked with `run_screener` validation; never run until the user presses Run. |
 | `coach_nl_alert` | `text: string` | `CoachProposal` (`alert`) | Rule checked with `save_alert` validation; saved only by the user. |
-| `coach_rebalance` | — | `CoachProposal` (`rebalance`) | Needs an accepted plan. |
-| `coach_plan_draft` | — | `CoachProposal` (`plan_change`) | From the saved profile; the user edits and saves it with `plan_save_draft`. Falls back to `plan_template` when the coach is off. |
-| `coach_proposal_to_drafts` | `proposalId: string` | `ProposalDrafts` | N-10 / C-4. Proposals live in memory 30 min, dropped on mode/money/account/session change (then `validation` "This suggestion has expired. Ask the coach again."). |
+| `coach_rebalance` | — | `CoachProposal` (`rebalance`) | Needs an accepted plan. Streamed inside Rust (`Route::uses_stream`); nothing partial reaches the UI. |
+| `coach_plan_draft` | — | `CoachProposal` (`plan_change`) | From the saved profile; the user edits and saves it with `plan_save_draft`. Falls back to `plan_template` when the coach is off. Streamed inside Rust (`Route::uses_stream`); nothing partial reaches the UI. |
+| `coach_proposal_to_drafts` | `proposalId: string` | `ProposalDrafts` | Lives in `commands/rebalance.rs`. N-10 / C-4. Proposals live in memory 30 min, dropped on mode/money/account/session change (then `validation` "This suggestion has expired. Ask the coach again."). |
 | `coach_feedback` | `answerId: string, rating: 'up' \| 'down', comment?: string` | `void` | Stored locally only (`coach_cache.feedback`); never sent anywhere. |
 
 **As built (N4-02):** `coach_status`, `coach_consent_text`, `coach_consent_accept`,
@@ -1679,17 +1680,17 @@ Broad funds and screener results are cited with source `fundamentals`.
 | Command | Args | Returns | Notes |
 |---|---|---|---|
 | `learn_glossary` | — | `{ id: string; term: string; short: string; long: string; lessonId?: string }[]` | Static, shipped (N1). As built (N1-05): see below. |
-| `learn_lessons` | — | `{ id: string; title: string; minutes: number; topic: string; done: boolean }[]` | Static content + `lesson_progress` (N6). |
-| `learn_lesson` | `id: string` | `{ id: string; title: string; body: string; quiz: { id: string; text: string; options: { id: string; text: string }[] }[] }` | `body` is restricted markdown (UI_SPEC §10.12). |
+| `learn_lessons` | — | `{ id: string; title: string; minutes: number; topic: 'basics' \| 'orders' \| 'risk' \| 'taxes'; done: boolean }[]` | Static content + `lesson_progress` (N6). |
+| `learn_lesson` | `id: string` | `{ id: string; title: string; minutes: number; topic: 'basics' \| 'orders' \| 'risk' \| 'taxes'; body: string; quiz: { id: string; text: string; options: { id: string; text: string }[] }[]; done: boolean }` | `body` is restricted markdown (UI_SPEC §10.12). |
 | `learn_mark_done` | `id: string, quizAnswers?: Record<string, string>` | `{ done: boolean; wrong: string[] }` | |
 | `learn_graduation` | — | `{ items: { id: 'plan_accepted' \| 'practice_trades' \| 'rebalance_done' \| 'basics_done'; done: boolean; detail: string }[] }` | The "graduate to real money" checklist (a suggestion, never a gate). |
 
 **As built (N1-05):** `learn_glossary` (TS `learnGlossary()`, type `GlossaryTerm`) is a sync
 command with no API call. Content: `src-tauri/resources/glossary.json` (the 25 first-set
 terms of UI_SPEC §10.16), embedded at build time and parsed once by `learn::glossary()`.
-`id` is kebab-case (`"pe-ratio"`, `"gain-loss"`); file order is kept; `lessonId` is omitted
-while no lessons exist (N6 adds links). Unit tests check the 25 terms, unique ids, and the
-§10.13 banned phrases. The other `learn_*` commands are still planned (N6).
+`id` is kebab-case (`"pe-ratio"`, `"gain-loss"`); file order is kept; `lessonId` links
+matching terms to shipped lessons (listed below). Unit tests check the 25 terms, unique
+ids, and the §10.13 banned phrases.
 
 **As built (N6-01, N6-03), Rust:** `learn.rs` (content, grading, checklist), `commands/learn.rs`
 (thin async wrappers on a blocking thread), `db.rs` (`lessons_done`, `save_lesson_attempt`,
@@ -1735,30 +1736,36 @@ kept). `instrumentId` must be a UUID; a bad `instrumentId` or `days` outside 1�
 replaces the last trade (previous_close replaces last_trade (user default 2026-12-10));
 never the reverse.
 
-### Events (planned)
+### Novice redesign events
 
 | Event | Payload | Emitted by | UI reaction |
 |---|---|---|---|
 | `mode-changed` | `ModeState` | `mode.rs` after any change (as built N1-03; main window only) | Swap navigation (Guided/Pro), reset Guided stores, route to `/today` (Guided) or `/portfolio` (Pro). As built N1-07: `useModeSync` in `src/features/shell/modeStore.ts`. |
 | `plan-health` | `PlanHealth` | portfolio poller (real) or paper engine (practice), only when `status` or `reasons` changed; also after `plan_accept`, and after every committed mode change (after `mode-changed`; payload `money` is the new money; as built N1 integration) | `setQueryData(['plan','health'])`. As built N1-09: `usePlanHealthUpdates` in `src/lib/events.ts` (mounted in the Shell; key `planHealthKey`), which drops a payload whose `money` isn't the mode store's current money (review fix L2; the poll path also re-checks money and account in Rust before it emits, and runs one at a time), which also invalidates `['plan','health']` on `mode-changed`; Today refetches `plan_health` once a minute for fresh figures. |
-| `paper-update` | `{ at: string; account: PaperAccount; positions: PaperPosition[]; openOrders: PaperOrder[]; recentFills: PaperFill[] }` | paper engine (submit, fill on a quote poll, cancel, DAY expiry, reset) | Update `['paper', …]` queries; announce fills in the live region ("Practice order filled: …"). As built N2-02: main window only; `recentFills` newest first, up to 20; the paper engine also emits `plan-health` (practice) after a fill or reset that changed it. TS: `usePaperUpdates` in `src/lib/events.ts` (keys `paperKeys`), mounted in the Shell (N2-03): also invalidates `['plan','health']` (the mix moves with every fill even when `plan-health` is not emitted) and announces each fill it has not seen that is within 60 s of `at` ("Practice order filled: Bought 4 AAPL at 210.14."), only while the current money is `practice` (with real money the caches still refresh, and those fills count as seen so they are not announced later). |
-| `coach-response` | `{ requestId: string; conversationId?: string; route: CoachRoute; status: 'streaming' \| 'tool' \| 'done' \| 'refused' \| 'error' \| 'cancelled'; textDelta?: string; toolLabel?: string; answer?: CoachAnswer; proposals?: CoachProposal[]; error?: AppError }` | coach engine, for streamed routes (`ask`, `daily_brief`, `monthly_review`) | Append `textDelta` (as built N4-03: whole sentences that passed the C-5/C-8 processing, with figures written out; shown as plain text while streaming; re-rendered from `answer` when `done`); `tool` shows "Looking up {toolLabel}…"; final statuses stop the indicator and invalidate `['coach','status']` (spend meter). |
+| `paper-update` | `{ at: string; account: PaperAccount; positions: PaperPosition[]; openOrders: PaperOrder[]; recentFills: PaperFill[] }` | paper engine (submit, fill on a quote poll, cancel, DAY expiry, reset) | Update `['paper', …]` queries; announce fills in the live region ("Practice order filled: …"). As built N2-02: main window only; `recentFills` newest first, up to 20; the paper engine also emits `plan-health` (practice) after a fill or reset that changed it. TS: `usePaperUpdates` in `src/lib/events.ts` (keys `paperKeys`), mounted in the Shell (N2-03): also invalidates `['plan','health']` (the mix moves with every fill even when `plan-health` is not emitted) and `['learn','graduation']` (the graduation checklist counts filled practice trades), and announces each fill it has not seen that is within 60 s of `at` ("Practice order filled: Bought 4 AAPL at 210.14."), only while the current money is `practice` (with real money the caches still refresh, and those fills count as seen so they are not announced later). |
+| `coach-response` | `{ requestId: string; conversationId?: string; route: CoachRoute; status: 'streaming' \| 'tool' \| 'done' \| 'refused' \| 'error' \| 'cancelled'; textDelta?: string; toolLabel?: string; answer?: CoachAnswer; error?: AppError }` | coach engine, for streamed routes (`ask`, `daily_brief`, `monthly_review`; main window only via `emit_to("main", …)`) | Append `textDelta` (as built N4-03: whole sentences that passed the C-5/C-8 processing, with figures written out; shown as plain text while streaming; re-rendered from `answer` when `done`); `tool` shows "Looking up {toolLabel}…"; final statuses stop the indicator and invalidate `['coach','status']` (spend meter). |
 
 ---
 
 ## Window capabilities
 
-`src-tauri/capabilities/main.json` (window label `main`): core defaults, `dialog` is
-**not** granted to the webview (dialogs are raised from Rust only), `notification`
-not granted to the webview either, nor `opener` (news links are opened from Rust by
-`open_news_link`, P6-02, and the logs folder by `open_logs_folder`, P8-03), nor `updater` (prod build; used from Rust by
-`check_for_update` / `install_update`, P7-01; there is no `process` plugin), plus `allow-<command>` for every command above.
+`src-tauri/capabilities/main.json` (window label `main`): core defaults, plus `allow-<command>`
+for every command above. **No plugin permissions are granted to the webview:** `dialog`
+(confirm dialogs are raised from Rust only), `notification` (sent from Rust by the alerts
+engine), `opener` (news links are opened from Rust by `open_news_link`, P6-02, the logs
+folder by `open_logs_folder`, P8-03, and the releases page by `open_release_page`, A4-02),
+`updater` (prod build; used from Rust by `check_for_update` / `install_update`, P7-01;
+there is no `process` plugin), `store` (settings go through `get_settings` /
+`update_settings` in Rust), `biometric` (Android: fingerprint/PIN verification is called
+from Rust by `set_live_trading`), and `alert-watch` (Android: Rust-only plugin with no
+commands exposed to the webview) are all deliberately un-granted.
 As built (P5-04): "core defaults" is the list of `core:default`'s sets **minus
 `core:tray:default`** (`core:path`, `event`, `window`, `webview`, `app`, `image`,
 `resources`, `menu` defaults), because the `tray-icon` feature would otherwise let the
 webview create or remove tray icons; the tray is built from Rust only.
 
-`src-tauri/capabilities/chart.json` (window label `chart`): **no permissions at all**.
+`src-tauri/capabilities/chart.json` (window label `chart`): **no permissions at all** (on
+both desktop and Android).
 
 CSP (`tauri.conf.json` → `app.security.csp`):
 - main: `default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; font-src 'self'; script-src 'self'; connect-src ipc: http://ipc.localhost`
@@ -1777,7 +1784,11 @@ CSP (`tauri.conf.json` → `app.security.csp`):
     cross-origin iframe on `www.tradingview-widget.com`. Invalid symbols render
     "No chart available for {SYMBOL}." Footer: "Chart data: TradingView. May differ
     from ClearStreet prices."
-  - The window label is `chart` (capability with no permissions). The page counts as
+  - The window label is `chart` (capability with no permissions). On **Android**, it runs
+    in its own non-exported `ChartActivity` (`ChartActivity.kt`, `android:exported="false"`,
+    launched from `MainActivity` via `chart::build_window`) so it gets the same isolated
+    `chart` webview while `screens.rs` tracks both activities so moving between main and
+    chart doesn't turn live trading off. The page counts as
     a *local* origin to Tauri, so `window.__TAURI_INTERNALS__` **is** defined in it,
     but every `invoke` (app commands, `core:*`, plugins, `event.listen`) is rejected by
     the ACL. The TradingView iframe gets no Tauri globals (init scripts are main-frame
