@@ -9,7 +9,12 @@ One SQLite file, owned by the Rust core (`src-tauri/src/db.rs`, crate `rusqlite`
   `0600` permissions on Unix.
 - Open once at startup; wrap in `Arc<Mutex<Connection>>` (low traffic; no pool needed).
   Run DB work in `tokio::task::spawn_blocking`.
-- Pragmas on open: `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`.
+- Pragmas on open: `journal_mode=WAL`, `foreign_keys=ON`, `busy_timeout=5000`. On
+  **Android**, WAL + `busy_timeout=5000` also support cross-process access by
+  `AlertService`'s `:watch` process (`background_watch.rs`), which opens the same SQLite
+  file (and reads `<app_data_dir>/settings.json` for `notificationsAlerts`, logging to
+  `<app_data_dir>/logs/`) when the main app process is gone; `AlertService` stops the
+  background watcher before the main app resumes and re-reads the alert rules.
 - **Never store**: the API key, the passphrase, full account numbers beyond the numeric
   `account_id` the API returns, or raw `Authorization` headers.
 - Timestamps: TEXT, RFC 3339 UTC (`2026-11-23T14:01:15.123Z`). Money/quantities: TEXT
@@ -132,19 +137,21 @@ start a rule with a `last_fired_at` starts disarmed (see IPC.md `commands/alerts
 
 | Data | Where |
 |---|---|
-| API key | OS keychain via `keyring` (service `com.investpro.app`, user `clearstreet-api-key`); Linux fallback file `<app_data_dir>/key.enc` (Argon2id + XChaCha20-Poly1305, 0600) |
-| User settings (`Settings` in `IPC.md`) | `tauri-plugin-store`, file `settings.json` |
+| ClearStreet API key | OS keychain via `keyring` on desktop, or Android Keystore via `keyring-core` + `android-native-keyring-store` (Keystore-encrypted SharedPreferences, backups/device transfer disabled), service `com.investpro.app`, user `clearstreet-api-key`; Linux fallback file `<app_data_dir>/key.enc` (Argon2id + XChaCha20-Poly1305, 0600) |
+| User settings (`Settings` in `IPC.md`) | `tauri-plugin-store`, file `<app_data_dir>/settings.json` (`settings.rs`): 10 top-level keys with defaults (`density`: `"compact"`, `defaultOrderType`: `"LIMIT"`, `defaultTif`: `"DAY"`, `notificationsAlerts`: `true`, `notificationsExpiry`: `true`, `trayMode`: `false`, `omniDockWidth`: `460`, `selectedAccountId`: omitted, `railWatchlistId`: omitted, `safetyTourSeen`: `false`); missing/malformed values fall back to defaults on load, and unknown keys (e.g. a stray `liveTrading`) are stripped on save. Android `:watch` reads this file directly for `notificationsAlerts`. |
 | Live trading flag | memory only |
 | Preview tokens / stored batches | memory only (`HashMap<String, StoredBatch>` behind a `Mutex`), swept every 10 s |
 | Watchlists, saved screeners | ClearStreet (server side) |
-| Logs | `<app_log_dir>/investpro.log`, rotated daily, keep 7 files; key and `Authorization` redacted |
+| Logs | `<app_log_dir>/investpro.<YYYY-MM-DD>.log` (Android `:watch`: `<app_data_dir>/logs/investpro.<YYYY-MM-DD>.log`), rotated daily, keep 7 files (`logging.rs`); sensitive fields (`authorization`, `key`, `token`, `passphrase`, `password`, `secret`, `x-api-key`) and `Bearer …`, `x-api-key: …` / `x-api-key=…`, and `sk-ant-…` values are redacted to `[redacted]` |
+| Android alert-watch flags | Two private `SharedPreferences` files (`Context.MODE_PRIVATE`, excluded from backups/device transfer): `alert_watch` (`asked` boolean for notification permission state, `AlertWatchPlugin.kt`) and `STOP_PREFS` (`"alert_watch_stop"`, `stop_tapped` boolean written by `:watch` when Stop is tapped while the app is closed and cleared on next launch, `AlertService.kt`) |
 
 ## Retention
 - `audit_log`: keep forever (it's small). Settings has no "clear" for it in v1.
-- `unknown_orders`: rows in `found`/`dismissed`/`resubmitted` older than 30 days are
-  deleted at startup (`db::prune`, on a blocking thread; a failure is only logged). Rows in
-  `pending_send`/`checking`/`not_found` are never pruned.
-- `option_instructions`: keep 1 year.
+- `unknown_orders`: rows with `state IN ('found','dismissed','resubmitted')` and
+  `updated_at < now - 30 days` are deleted at startup (`db::prune`, on a blocking thread;
+  a failure is only logged). Rows in `pending_send`/`checking`/`not_found` are never pruned.
+- `option_instructions`: rows with `created_at < now - 365 days` (1 year) are deleted at
+  startup by `db::prune`.
 
 ## Novice redesign migrations (N-phases)
 
@@ -253,7 +260,8 @@ As built (N1-06, `src-tauri/src/history.rs`, `DailyCloseRecorder`):
   only (`history::broad_fund_extra_ids` → `BroadFunds::resolved_ids`; funds with a `null`
   id skipped). It never starts a lookup of its own (no extra API calls), so it is empty
   until plan health or `guided_broad_funds` has resolved the list in this run. Practice
-  holdings join in N2. UUIDs only, de-duplicated.
+  holdings are also included from `PaperEngine::position_ids()` (`lib.rs`, N2-02). UUIDs
+  only, de-duplicated.
 - One snapshot read in chunks of 100 ids. `last_trade.price` is written for `ohlv_date`
   **only** when the run is on that New York date at or after 16:15 (a catch-up run the
   next morning would otherwise store a pre-market print). `previous_close` is written for
@@ -336,8 +344,8 @@ As built (N2-01, `src-tauri/src/paper/ledger.rs`; SQL owned by the ledger throug
   quantity > 0, limit price > 0 for LIMIT and none for MARKET, and a SELL no larger than
   the position minus other open SELLs.
 - `reset_account(starting_cash)` also sets `starting_cash` (IPC `paper_reset_account`
-  takes one) and adds 1 to `reset_count`. The `paper_reset` audit row is the command's job
-  (N2-02).
+  takes one) and adds 1 to `reset_count`. The `paper_reset` audit row is written by
+  `commands/paper.rs`.
 
 ### `0005_journal.sql` (N3): as built (N3-04)
 
@@ -380,10 +388,10 @@ between the user's real accounts, on the Journal screen and in what the coach ca
 (SAFETY.md §9.4). Trade entries belong to their account.
 
 As built (N3-04; SQL in `db.rs`, typed view and services in `src-tauri/src/guided/journal.rs`):
-- **Added column `broker_order_ids`** (not in the plan above): executions carry
-  ClearStreet's order id, not our client id, so fills are matched on the ids learned from
-  the submit answer (accepted orders), from reconciliation (`found`) or from the open-orders
-  list. Internal only (not in IPC `JournalEntry`).
+- **`broker_order_ids` column:** executions carry ClearStreet's order id, not our client id,
+  so fills are matched on the ids learned from the submit answer (accepted orders), from
+  reconciliation (`found`) or from the open-orders list. Internal only (not in IPC
+  `JournalEntry`).
 - Functions: `insert_journal_entry`, `get_journal_entry`, `list_journal_entries`
   (`JournalQuery`: money, instrument, `from` ≤ `created_at` < `to`, keyset cursor
   `id < before_id`, newest first by id, uuid v7), `update_journal_text` (only `note` /
@@ -454,8 +462,10 @@ CREATE INDEX idx_coach_usage_month ON coach_usage(month);
 ```
 
 New `kv` keys: `coach_consent` (`{"version":2,"acceptedAt":"…"}` or `{"optedOut":true}`),
-`coach_settings` (`CoachSettings` JSON). The key itself: keychain only (C-1). No prompt
-or answer text is logged; `coach_usage` holds counts and cost only.
+`coach_settings` (`CoachSettings` JSON; safe fallback in `coach/settings.rs`: an
+unreadable or invalid `monthlyCap` falls back to `MIN_CAP = "1.00"` — never higher than
+chosen — and an unreadable route falls back to its default). The key itself: keychain
+only (C-1). No prompt or answer text is logged; `coach_usage` holds counts and cost only.
 
 As built (N4-02):
 - A `coach_usage` row is written before its request, with the worst-case cost, 0 tokens, the
@@ -463,8 +473,9 @@ As built (N4-02):
   wasn't billed leaves no row.
 - `stop_reason` is the API's (`end_turn`, `refusal`, …), or ours when the usage isn't known
   and `cost_usd` stays the worst case: `cancelled`, `timeout`, `connection_lost`,
-  `interrupted`, `stream_error`, `bad_response`, `no_usage`, or `unsettled` (dropped, or the
-  app stopped: `reserved` rows become this at startup). `none`: usage but no stop reason.
+  `interrupted`, `stream_error`, `bad_response`, `too_large`, `no_usage`, or `unsettled`
+  (dropped, or the app stopped: `reserved` rows become this at startup). `none`: usage
+  but no stop reason.
 - Token counts are totals over `usage.iterations`. `request_id` stays NULL for now (the
   client doesn't return the header).
 - `coach_cache` (as built, N4-03; `coach/cache.rs`): `as_of_date` is left out of the key of
@@ -518,27 +529,30 @@ an order the ledger doesn't have. A row whose `client_order_ids` isn't a JSON ar
 is skipped (N6 review). Migration test
 `migration_8_keeps_v7_rows_and_adds_lesson_progress`.
 
-### Retention (planned)
+### Retention (novice redesign)
 - `plan_versions`, `journal_entries`, `investor_profile`, `lesson_progress`: kept.
-- `coach_cache`: rows past `expires_at` deleted at startup (`db::prune`).
-- `coach_usage`: kept 24 months.
-- `daily_closes`: 400 days (as built, N1-02: `db::prune` at startup, `prune_daily_closes`).
+- `coach_cache`: rows with `expires_at < now` are deleted at startup (`db::prune`).
+- `coach_usage`: rows with `month < (now - 24 months)` (formatted `YYYY-MM`) are deleted
+  at startup (`db::prune`).
+- `daily_closes`: rows with `date < now.date_naive() - 400 days` are deleted at startup
+  (`db::prune` calls `prune_daily_closes`).
 - Paper tables: until reset.
 
-### Where the new non-SQLite data lives (planned)
+### Where the novice redesign non-SQLite data lives
 | Data | Where |
 |---|---|
-| Anthropic API key | OS keychain (service `com.investpro.app`, user `anthropic-api-key`); Linux fallback `<app_data_dir>/anthropic-key.enc` (OQ-7) |
+| Anthropic API key | OS keychain via `keyring` on desktop, or Android Keystore via `keyring-core` + `android-native-keyring-store` (Keystore-encrypted SharedPreferences, backups/device transfer disabled), service `com.investpro.app`, user `anthropic-api-key`; Linux fallback `<app_data_dir>/anthropic-key.enc` (OQ-7) |
 | Mode state | memory + `kv` `mode_state` |
 | Paper preview tokens, Guided order plans, coach proposals, coach conversations | memory only |
 | Glossary, lessons, broad-fund list, Pro knowledge check, risk questions | static files shipped with the app (`src-tauri/resources/`) |
 
 ## Rust API (`db.rs`)
 
-Implement these functions (one file, plain SQL, each with a unit test using an in-memory
-DB `Connection::open_in_memory()` + migrations):
+Public functions and constants in `src-tauri/src/db.rs` (one file, plain SQL, unit tested
+against `Db::open_in_memory()` + migrations):
 
 ```rust
+pub fn ts(t: DateTime<Utc>) -> String;
 pub fn open(path: &Path) -> Result<Db, AppError>;
 pub fn migrate(conn: &mut Connection) -> Result<(), AppError>;
 
@@ -570,13 +584,15 @@ pub fn recover_pending_instructions(db: &Db, now: DateTime<Utc>) -> Result<usize
 
 pub fn list_alerts(db: &Db) -> Result<Vec<AlertRule>, AppError>;
 pub fn upsert_alert(db: &Db, rule: &AlertRule) -> Result<(), AppError>;
+pub fn update_alert_definition(db: &Db, rule: &AlertRule, enabled: Option<bool>) -> Result<bool, AppError>;
 pub fn delete_alert(db: &Db, id: &str) -> Result<(), AppError>;
-pub fn mark_alert_fired(db: &Db, id: &str, at: &str, value: &str) -> Result<(), AppError>;
+pub fn mark_alert_fired(db: &Db, id: &str, at: &str, value: &str) -> Result<bool, AppError>;
 
 pub fn audit(db: &Db, entry: &AuditEntry) -> Result<i64, AppError>;           // returns row id
 pub fn audit_outcome(db: &Db, id: i64, outcome: &str, request_id: Option<&str>,
                      detail_json: Option<&str>) -> Result<(), AppError>;
 
+pub fn has_audit_rows(db: &Db) -> Result<bool, AppError>;
 pub fn kv_get(db: &Db, key: &str) -> Result<Option<String>, AppError>;
 pub fn kv_set(db: &Db, key: &str, value: &str) -> Result<(), AppError>;
 pub fn prune(db: &Db, now: DateTime<Utc>) -> Result<(), AppError>;
@@ -587,9 +603,11 @@ pub fn prune(db: &Db, now: DateTime<Utc>) -> Result<(), AppError>;
 // DailyClose { instrument_id, date: NaiveDate, close: Decimal, source: CloseSource, recorded_at }.
 pub fn get_investor_profile(db: &Db) -> Result<Option<InvestorProfileRow>, AppError>;
 pub fn save_investor_profile(db: &Db, row: &InvestorProfileRow) -> Result<(), AppError>;
+pub const PLAN_DRAFT_CHANGED_MESSAGE: &str = "Your draft changed. Review it and accept again.";
 pub fn save_plan_draft(db: &Db, plan_json: &str, source: PlanSource,
                        now: DateTime<Utc>) -> Result<PlanVersionRow, AppError>;
-pub fn accept_plan_version(db: &Db, version: i64, now: DateTime<Utc>) -> Result<PlanVersionRow, AppError>;
+pub fn accept_plan_version(db: &Db, version: i64, expected_created_at: DateTime<Utc>,
+                           now: DateTime<Utc>) -> Result<PlanVersionRow, AppError>;
 pub fn get_plan_version(db: &Db, version: i64) -> Result<Option<PlanVersionRow>, AppError>;
 pub fn get_current_plans(db: &Db) -> Result<CurrentPlans, AppError>;
 pub fn list_plan_versions(db: &Db) -> Result<Vec<PlanVersionRow>, AppError>; // newest first
@@ -599,12 +617,32 @@ pub fn get_daily_closes(db: &Db, instrument_id: &str, from: NaiveDate,
                         to: NaiveDate) -> Result<Vec<DailyClose>, AppError>; // inclusive, oldest first
 pub fn prune_daily_closes(db: &Db, today: NaiveDate) -> Result<usize, AppError>;
 
-// 0006 (N4-03). CacheRow is in coach/cache.rs.
-pub fn get_coach_answer(db: &Db, cache_key: &str, now: DateTime<Utc>) -> Result<Option<CacheRow>, AppError>; // None once expired
-pub fn put_coach_answer(db: &Db, row: &CacheRow) -> Result<(), AppError>; // replaces, clears feedback
-
-// 0007 (N5-06)
+// 0005 / 0007 (N3-04, N5-06). Rows: JournalRow, JournalQuery, JournalMoney, JournalKind, JournalOutcome.
+pub fn known_account_ids(db: &Db) -> Result<Vec<i64>, AppError>;
+pub fn insert_journal_entry(db: &Db, row: &JournalRow) -> Result<(), AppError>;
+pub fn insert_journal_entries(db: &Db, rows: &[JournalRow]) -> Result<(), AppError>; // all or none
+pub fn get_journal_entry(db: &Db, id: &str) -> Result<Option<JournalRow>, AppError>;
+pub fn list_journal_entries(db: &Db, q: &JournalQuery) -> Result<Vec<JournalRow>, AppError>; // newest first
+pub fn update_journal_text(db: &Db, id: &str, note: Option<Option<&str>>,
+                           outcome_note: Option<Option<&str>>, now: DateTime<Utc>) -> Result<bool, AppError>;
 pub fn journal_trades_of_orders(db: &Db, client_order_ids: &[String]) -> Result<Vec<JournalRow>, AppError>;
 pub fn set_journal_reason_tag(db: &Db, id: &str, money: JournalMoney, account_id: Option<i64>,
                               tag: &str, now: DateTime<Utc>) -> Result<bool, AppError>; // true: changed
+pub fn set_journal_outcome(db: &Db, id: &str, from: &[JournalOutcome], to: JournalOutcome,
+                           broker_ids: &[String], now: DateTime<Utc>) -> Result<bool, AppError>;
+pub fn journal_trades_waiting(db: &Db, money: JournalMoney, outcomes: &[JournalOutcome],
+                              account_id: Option<i64>, since: DateTime<Utc>, max: u32) -> Result<Vec<JournalRow>, AppError>;
+
+// 0006 (N4-03, N4-04). CacheRow is in coach/cache.rs; CoachFeedback is in db.rs.
+pub fn get_coach_answer(db: &Db, cache_key: &str, now: DateTime<Utc>) -> Result<Option<CacheRow>, AppError>; // None once expired
+pub fn put_coach_answer(db: &Db, row: &CacheRow) -> Result<(), AppError>; // replaces, clears feedback
+pub fn rate_coach_answer(db: &Db, f: &CoachFeedback<'_>) -> Result<bool, AppError>;
+pub fn put_ask_feedback(db: &Db, f: &CoachFeedback<'_>, model: CoachModel, today: NaiveDate,
+                        now: DateTime<Utc>, keep: chrono::Duration) -> Result<(), AppError>;
+
+// 0008 (N6-01). GraduationFacts is in db.rs.
+pub fn lessons_done(db: &Db) -> Result<Vec<String>, AppError>;
+pub fn save_lesson_attempt(db: &Db, lesson_id: &str, passed: bool, quiz_json: &str,
+                           now: DateTime<Utc>) -> Result<(), AppError>;
+pub fn graduation_facts(db: &Db) -> Result<GraduationFacts, AppError>;
 ```

@@ -44,7 +44,10 @@ already shared.
 7. **Broad-fund list re-checked.** Every symbol in `src-tauri/resources/broad_funds.json` still
    exists and its name is right (look each one up in the app's search).
 8. **Own accounts and keys.** The recipient uses their own ClearStreet account and their own
-   Anthropic key. No key is in the build, the repo, or the message you send them.
+   Anthropic key. No key is in the build, the repo, or the message you send them. When
+   sharing an Android build, verify the signed release APK (`InvestPro_X.Y.Z_android-arm64.apk`
+   from the GitHub Release) and confirm it was built with the release keystore and carries no
+   bundled keys.
 9. **First run.** On a fresh profile (a new user), the build starts in Guided + Practice
    (N-8).
 10. **Note to the recipient.** It says: InvestPro is a hobby project, not a licensed adviser;

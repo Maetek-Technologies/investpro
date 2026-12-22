@@ -3,8 +3,8 @@
 Everything in this file is enforced in **Rust** (`src-tauri/src/safety/` and
 `src-tauri/src/orders/`). The React form may repeat the checks for fast feedback, but the
 Rust checks are the ones that count. Each rule has an ID (S-n); tests must reference it in
-their name, e.g. `fn s7_short_blocked_when_hard_to_borrow()`. The novice redesign adds
-Guided-mode rules (N-n) and coach rules (C-n) in §9 (planned, N-phases).
+their name, e.g. `fn s7_short_blocked_when_hard_to_borrow()`. Guided-mode rules (N-n) and
+coach rules (C-n) are in §9 (shipped in 0.2.0, enforced in Rust alongside §1–§8).
 
 ---
 
@@ -27,8 +27,15 @@ Guided-mode rules (N-n) and coach rules (C-n) in §9 (planned, N-phases).
 | S-12 | Order-changing requests are never retried automatically. A timeout or dropped connection → outcome **unknown** (§5). The HTTP client disables reqwest's own retries (`retry::never()`, which otherwise resends on HTTP/2 protocol NACKs) and never follows redirects (`redirect::Policy::none()`; a 307/308 would re-POST the body). One lower-level retry remains and is accepted: hyper-util's `retry_canceled_requests` (reqwest 0.13 doesn't expose it) re-dispatches a request only when a pooled, reused connection turned out to be dead **before any byte of the request was written**, i.e. when the request provably never left the app. A guarded request never waits out a 429 pause, and waits at most 1 s for a rate-limit token; otherwise it fails as `blocked` ("ClearStreet asked us to slow down. Nothing was sent. Try again in a moment.", outcome NOT_SENT). Right before sending, the client re-runs the guard's precheck (submit: live trading still on for the account, same account selected; replace: the same, plus no session change since `preview_replace`; cancel / cancel all: same account selected only, never live trading, S-2) and the app-wide one (session connected, no pasted key being validated). Every production `TradingGuard` carries such a precheck. A refusal by the client (`blocked` / `not_connected`) means nothing was sent: it is reported as not sent (audit outcome `rejected`, detail `notSent`), never as unknown, and the order is not read back. |
 | S-13 | Omni structured actions never send anything. They only produce drafts or open screens; the normal gate applies after (§6). |
 | S-14 | Batch size 1–50 orders after splitting. 51+ → `validation` error "Batches are limited to 50 orders." |
-| S-15 | The key is never in a command result, event, log line, panic message or SQLite row. |
+| S-15 | The key is never in a command result, event, log line, panic message or SQLite row. Keys live in the OS keychain (`keyring` on desktop; Android Keystore via `android-native-keyring-store` + `keyring-core`, service `com.investpro.app`, separate entries `clearstreet-api-key` and `anthropic-api-key`; Linux encrypted-file fallback when no Secret Service is available). |
 | S-16 | Every gated action writes an `audit_log` row (see `DB_SCHEMA.md`) before the API call and updates it after. |
+
+### Network, TLS, and external content guardrails
+
+- **Fixed outbound hosts:** Base URLs are compiled in per build profile (`src-tauri/src/config.rs`, `updater.rs`), never user-editable: ClearStreet API (`https://api.clearstreet.com` in prod; `http://localhost:4011` in mock), Anthropic API (`https://api.anthropic.com` in prod; `http://localhost:4011/coach` in mock), and GitHub Releases `latest.json` (`https://github.com/Maetek-Technologies/investpro/releases/latest/download/latest.json` in prod only).
+- **TLS and Android manifest hardening:** Every HTTP client starts from `src-tauri/src/http.rs::client_builder()`: desktop uses `reqwest`'s default OS certificate verifier, while Android trusts Mozilla's CA roots bundled via `webpki-root-certs` (`tls_certs_only`). Certificates are verified on every platform. On Android (`AndroidManifest.xml`, `app/build.gradle.kts`), release builds set `usesCleartextTraffic="false"` (debug allows cleartext only for the local mock), and backups/device transfers are disabled (`android:allowBackup="false"`, `android:fullBackupContent="false"`, `@xml/data_extraction_rules` excluding `root`, `file`, `database`, `sharedpref`, `external`).
+- **Screener company logo fetching (`src-tauri/src/logos.rs`, shipped 0.2.3):** The webview CSP stays `img-src 'self' data:`, so Rust loads logos on behalf of the UI (`fetch_logo`) and returns a `data:` URI. Only URLs remembered from a recent `run_screener` response (`URL_CAPACITY = 5000`) may be fetched. `check_url` enforces HTTPS only (plus `http://localhost:4011` in mock builds), default port, no userinfo, dotted DNS host (blocking `localhost`, `.localhost`, IP literals, and single-label intranet names), and max 2048 chars. Fetching uses a separate keyless `reqwest::Client` (no ClearStreet key, no cookies, no retries, max 3 redirects each re-checked by `check_url`, 5 s connect / 10 s total timeout, max 256 KiB (`MAX_LOGO_BYTES`), max 6 concurrent fetches (`MAX_IN_FLIGHT`), memory cache capped at 1,000 entries / 24 MiB with a 10 min failure TTL). Response bytes are magic-byte sniffed as PNG, JPEG, GIF, WebP, or SVG (`sniff_image`) before encoding as a `data:` URI.
+- **External links (Rust-only `opener`):** The webview has no `opener` permission. `open_news_link` (`src-tauri/src/research.rs`) opens only an exact `http`/`https` URL remembered from recent `get_news` responses (`NEWS_LINK_CAPACITY = 1000`, host required, no userinfo, ≤ 2048 chars). `open_release_page` (`src-tauri/src/commands/updates.rs`) takes no arguments and opens the fixed GitHub Releases URL (`https://github.com/Maetek-Technologies/investpro/releases/latest`).
 
 ---
 
@@ -302,9 +309,23 @@ still needs `preview_replace` → `submit_replace` (native dialog), cancel still
 
 ## 7. Live trading switch (`live.rs`)
 
-- `set_live_trading(true)`: if already on → return `true`. Else raise dialog; confirm →
-  store `true`, emit `live-trading-changed`, audit row `live_on`. Safe button → return
-  `false`, error `cancelled_by_user`.
+- **Practice gate (`MoneyGate::require_real()`, N-9):** While in practice money,
+  `set_live_trading(true)` and every `require_on` / `require_on_for` check is refused
+  with `blocked` ("You're using practice money. Switch to real money in Settings → Mode
+  to trade for real."), even if called when already on. Switching to Practice closes the
+  gate and forces live trading off.
+- `set_live_trading(true)`: after `require_real()`, if already on → return `true`. Else
+  raise the native "Turn on live trading?" dialog (safe button → `cancelled_by_user`,
+  audit `dialog_declined`). On **Android**, confirming the dialog runs a post-dialog
+  `UserCheck` (`BiometricCheck` in `safety/user_check.rs`, calling
+  `tauri-plugin-biometric` from Rust with `allow_device_credential: true` so fingerprint,
+  PIN, pattern, or password all work): no screen lock → `blocked` ("Set a screen lock…");
+  failed or cancelled → `cancelled_by_user`; both audit `dialog_declined` and leave live
+  trading off. While that prompt is open, `verifying` is true so `focus_lost()` ignores
+  focus/pause loss to the system prompt itself; leaving the app (`onStop`) still calls
+  `force_off()`, bumping `off_epoch` and cancelling the turn-on. Only after both pass and
+  neither `key_epoch` nor `off_epoch` changed does Rust store `true`, emit
+  `live-trading-changed`, and write audit row `live_on`.
 - `set_live_trading(false)`: store `false`, emit, audit `live_off`, invalidate nothing
   (previews just can't be submitted).
 - On 401, account switch, or `forget_key`: set to `false` (`forget_key`: as soon as the
@@ -317,8 +338,8 @@ still needs `preview_replace` → `submit_replace` (native dialog), cancel still
   (the pollers still switch to alerts-only and the "Alerts paused" notification still
   applies, because the window isn't visible).
 - Every switch-off or force-off (user "off", 401, lock, account switch, key paste, hide to
-  the tray), **even when live trading is already off**, invalidates an open turn-on
-  dialog: confirming it afterwards is refused with `blocked` "Live trading was switched off
+  the tray, Android `onStop`), **even when live trading is already off**, invalidates an open turn-on
+  dialog or verification prompt: confirming it afterwards is refused with `blocked` "Live trading was switched off
   while the confirmation was open (for example, the window was hidden). Turn it on again."
   and nothing changes (`off_epoch` in `live.rs`). On Windows/Linux the native dialog isn't
   modal to the main window, so the window can be closed to the tray while it is open.
@@ -336,7 +357,10 @@ still needs `preview_replace` → `submit_replace` (native dialog), cancel still
   cut off; its outcome then shows in the order list after the restart (nothing is
   retried). The quiet update check at launch (P8-04) only looks: it never downloads,
   installs or touches live trading; an update it finds is installed only through this
-  same path (button, native dialog, live off).
+  same path (button, native dialog, live off). On **Android** (A4-02), updates are
+  notice-only: `check_for_update` and the launch check read `latest.json` directly, never
+  touch live trading, and `install_update` always returns `blocked` ("On Android, download
+  the new version from its release page and open it to install.").
 - Settings → "Replace API key…" (P8-03) turns live trading off (the user "off" path, no
   dialog) before opening Connect; the paste itself then forces it off again as below.
 - On any API key paste (`connect_account`), even of the same key for the same account:
@@ -345,6 +369,33 @@ still needs `preview_replace` → `submit_replace` (native dialog), cancel still
   on, `preview_batch`, `submit_batch` and every other guarded request (cancel, replace,
   instruction) are refused with `blocked` "Checking your new API key…"; a turn-on dialog
   that was open across the paste can't turn it on either.
+
+### Capability isolation
+
+- `src-tauri/capabilities/main.json` (`main` window) grants **zero plugin permissions**:
+  `dialog`, `notification`, `opener`, `updater`, `store`, `biometric`, and `alert-watch`
+  are all called from Rust only, and `core:tray:default` is excluded from the core set so
+  only Rust manages the tray. The webview receives only the remaining `core:*:default`
+  sets plus explicit `allow-<command>` entries for InvestPro's IPC commands.
+- `src-tauri/capabilities/chart.json` (`chart` window) grants **zero permissions** on both
+  desktop and Android (`ChartActivity`, `android:exported="false"`), so TradingView's
+  remote widget cannot invoke any command, event listener, or plugin.
+
+### Android background alert-watch (`:watch` process)
+
+- `AlertService` (`AlertService.kt`, `AndroidManifest.xml`) runs as a foreground service
+  (`specialUse`) with `android:exported="false"` and `android:process=":watch"`, so no
+  external app can start or stop it and it outlives the main app process when closed.
+  Service status broadcasts are scoped to InvestPro's package and received in
+  `AlertWatchPlugin.kt` with `ContextCompat.RECEIVER_NOT_EXPORTED`.
+- `alert-watch` (`src-tauri/src/alert_watch.rs`) is a Rust-only Tauri plugin with no
+  commands exposed to the webview and no capability granting it.
+- When the main app process is gone, `AlertService` runs `BackgroundWatch`
+  (`src-tauri/src/background_watch.rs`) inside `:watch` to poll only the market clock and
+  enabled price-alert quotes. **Read-only guarantee:** `BackgroundWatch` installs
+  `api.set_guarded_precheck` refusing every guarded (order-changing) request before
+  sending ("Orders can't be sent while InvestPro is closed."), creates no `LiveTrading`,
+  has no trading session or selected account, and hosts no UI/webview.
 
 ---
 
@@ -416,24 +467,19 @@ two such orders. Simulated timeout against the stateful mock.
 
 ## 9. Novice redesign: Guided mode (N-rules) and the coach (C-rules)
 
-**Status: planned (N-phases).** Nothing in this section is built yet except the §9.1
-plan bounds and broad-fund matching used by plan health (as built in N1-04, noted below)
-and the N-rules N-1…N-7: the pure function `guided::rules::check` (as built in N3-01)
-wired into the real-money gate and the practice engine (as built in N3-02; both noted in
-§9.2), and the Guided trade conversion and pre-trade facts (as built in N3-03, noted
-below); tasks are in
-`TASKS.md` § Novice redesign and the rationale in `NOVICE_REDESIGN.md`. When built, it is
-enforced in Rust like §1–§8. **Every S-rule still applies to every real-money order in
-every mode**: Guided mode adds blocks and pauses on top of the existing gate; it never
-removes one. Pro mode is today's app, unchanged (user decision D-N4): no N-rule applies
-in Pro mode. Tests reference the rule in their name (`n2_…`, `c3_…`), the same convention
-as the S-tests.
+**Status: implemented (shipped in 0.2.0).** Enforced in Rust alongside §1–§8 (tasks in
+`TASKS.md` § Novice redesign; rationale in `NOVICE_REDESIGN.md`). **Every S-rule still
+applies to every real-money order in every mode**: Guided mode adds blocks and pauses on
+top of the existing gate; it never removes one. Pro mode is unchanged (user decision D-N4):
+no N-rule applies in Pro mode. Tests reference the rule in their name (`n2_…`, `c3_…`),
+the same convention as the S-tests.
 
 ### 9.1 Mode state and plan limits
 
-As built (N1-03, `src-tauri/src/mode.rs`): mode state, the change side effects and N-8
-below. The drop of paper preview tokens came with N2 and that of coach proposals with N5-05
-(§9.4). Guided limits are N1-04/N3.
+Implemented in `src-tauri/src/mode.rs` (mode state, change side effects, N-8),
+`src-tauri/src/guided/plan.rs` (plan bounds), and `src-tauri/src/guided/health.rs` (plan
+health and broad-fund matching). Mode/money changes also drop paper preview tokens
+(`paper/engine.rs`) and pending coach proposals (`coach/chat.rs`, §9.4).
 
 - `ModeState` (IPC.md) = `mode` (`guided` | `pro`) + `money` (`practice` | `real`). Held
   in Rust app state behind a `Mutex` and persisted in SQLite `kv` key `mode_state`
@@ -699,8 +745,8 @@ show even with the coach off, C-6): fits the plan / over a limit (the N-5 number
 left after (N-3), earnings within 3 trading days (instrument `events`), `session.change_percent`
 ≥ +10 on a BUY ("chasing"), a SELL at a loss (`unrealized_pnl < 0`) on a day the price is
 down 5 % or more ("panic"), wash-sale "may" notes (a SELL at a loss of something bought in
-the last 30 days; a BUY of something sold in the last 30 days, from executions and the
-journal), and day trades (N-7). The model only explains these facts.
+the last 30 days; a BUY of something sold in the last 30 days, from executions in real
+money or practice fills in practice), and day trades (N-7). The model only explains these facts.
 
 As built (N3-03): conversion in `guided/convert.rs` (`reference_price`, `protected_limit`,
 `tick_size`, `quantity_for_dollars`; every step through `crate::checked`, an overflow is
@@ -719,8 +765,8 @@ from `previous_close` when the snapshot has none), `panic_sell` (warn, SELL at a
 instrument in 30 days), `day_trade` (warn; `block` when N-7 applies, i.e. a real margin
 account under 25,000, and 3 or more day trades are already in the last 5 trading days).
 A day trade is counted once per instrument and New York day with both a buy and a sell.
-The 30-day notes use executions (real) or practice fills only (the journal exists since
-N3-04 but isn't read for them yet). Facts are informational; `blocks` comes from the N-rules.
+The 30-day notes use executions (real) or practice fills only (the journal is not read for
+them). Facts are informational; `blocks` comes from the N-rules.
 
 As built (N3-04, the journal; `guided/journal.rs`, `safety/submit.rs`, `safety/preview.rs`,
 `commands/paper.rs`, `paper/engine.rs`, `db.rs`):
@@ -925,8 +971,8 @@ The coach engine is Claude (Anthropic Messages API, user decision D-N1), in
 
 | ID | Rule |
 |---|---|
-| C-1 | **The Anthropic API key never leaves Rust** (CLAUDE.md rule 2 and S-15, extended to it). Stored in the OS keychain (service `com.investpro.app`, user `anthropic-api-key`; Linux fallback OQ-7). No command returns it or any part of it, no event carries it, it is never logged, never written to SQLite, never in a panic message. `x-api-key` is redacted in every `tracing` span (add `x-api-key` to `logging.rs`'s sensitive names; it already redacts names containing `key`) and any `sk-ant-` substring in a log line becomes `[redacted]`. `coach_set_key` validates with `GET /v1/models?limit=1` (free) and never echoes the key. |
-| C-2 | **Fixed endpoint.** Base URL fixed per build profile, never user-editable (like CLAUDE.md rule 7): prod `https://api.anthropic.com`; mock build `http://localhost:4011/coach` (TESTING.md §7). `POST /v1/messages` with headers `x-api-key`, `anthropic-version: 2026-10-21`, `content-type: application/json`, and `anthropic-beta: server-side-fallback-2026-07-01` with body `fallbacks: "default"` (on by default for Opus routes; Haiku routes send neither, since Haiku 5.5 has no server-side refusal fallback). No `temperature`/`top_p`/`top_k`, no `thinking` field, no assistant prefill, `tool_choice` omitted or `auto` (the others are a 400 on Opus 5.5). No test, script or CI job calls the real API (TESTING.md §7). |
+| C-1 | **The Anthropic API key never leaves Rust** (CLAUDE.md rule 2 and S-15, extended to it). Stored in the OS keychain (`keyring` on desktop; Android Keystore via `android-native-keyring-store` + `keyring-core`, service `com.investpro.app`, separate entry `anthropic-api-key` alongside `clearstreet-api-key`; Linux encrypted-file fallback OQ-7). No command returns it or any part of it, no event carries it, it is never logged, never written to SQLite, never in a panic message. `x-api-key` is redacted in every `tracing` span (`logging.rs` sensitive names) and any `sk-ant-` substring in a log line becomes `[redacted]`. `coach_set_key` validates with `GET /v1/models?limit=1` (free) and never echoes the key. |
+| C-2 | **Fixed endpoint.** Base URL fixed per build profile, never user-editable (like CLAUDE.md rule 7): prod `https://api.anthropic.com`; mock build `http://localhost:4011/coach` (TESTING.md §7). `POST /v1/messages` with headers `x-api-key`, `anthropic-version: 2026-10-21`, `content-type: application/json`, and `anthropic-beta: server-side-fallback-2026-07-01` with body `fallbacks: "default"` (sent for Opus and Sonnet via `CoachModel::supports_fallback`; omitted on Haiku, since Haiku 5.5 has no server-side refusal fallback). No `temperature`/`top_p`/`top_k`, no `thinking` field, no assistant prefill, `tool_choice` omitted or `auto` (the others are a 400 on Opus 5.5). No test, script or CI job calls the real API (TESTING.md §7). |
 | C-3 | **Read-only tools only.** Coach tools take a `&dyn ReadOnlyApi` (a narrow trait exposing only `get_json` and the screener search `POST /v1/screener`, which reads), never `ClearStreetApi`. (The trait is as built in N2-01: `clearstreet/read_only.rs`, implemented by `ReadOnlyClient`, which wraps a full client privately; the coach's tools are as built in N4-03.) No tool can send, cancel, replace, instruct, change settings, change mode, or write anything except the coach's own cache and usage rows. The `coach` module can't construct a `TradingGuard` (S-1 already makes that structural). The registry is a fixed allow-list (`coach/tools.rs` `TOOL_ALLOWLIST`, IPC.md § coach tools); the tool-use loop is ours (manual), at most 6 rounds per request; an unknown tool name gets an `is_error` result. |
 | C-4 | **Proposals are validated like Omni drafts** (`omni_action_to_drafts` pattern). The model returns proposals only through structured output (`output_config.format` JSON schema) or `strict: true` tools, never parsed from prose. Rust deserialises into typed structs (`OrderProposal`, `RebalanceProposal`, `AlertProposal`, `ScreenerProposal`, `PlanChangeProposal`): money and quantities must be JSON strings → `Decimal` (a JSON number → "Unsupported suggestion."), unknown fields dropped, instruments resolved by id, the selected account only, at most 50 orders (S-14). Then N-10. Malformed → "Unsupported suggestion." Alerts go through `save_alert` validation, screeners through `run_screener` validation, plan changes through `plan_save_draft` bounds. Nothing is applied until the user presses the card's button; orders still need preview and the native dialog. |
 | C-5 | **Numbers come from data, not model text.** Account and market figures appear only as references the model writes as `{{fig:<id>}}`, where `<id>` is a figure Rust put in the request (e.g. `weight_after:AAPL`) or a tool result returned. Rust replaces each with the value from data (`CoachAnswer.figures`); an unknown id is removed. A `$` amount, a `%` or another number that reads like a figure ("The price is 250.", "1500 shares") in prose that isn't a reference is kept but marked (`CoachAnswer.unverified` spans) and shown in the "Not checked against your data" style (UI_SPEC §10.12). Citations use `[[c:<id>]]` with ids from this request's tool results; unknown ids are stripped. |
@@ -980,13 +1026,16 @@ a connection error before that is retried at most twice (honouring `retry-after`
 - **Off stays off.** If an opt-out can't be saved or a key can't be deleted, the coach is off
   for the rest of this run anyway (the key is also never read from its file again), and the
   error says that it may be on again after a restart (UI_SPEC §10.10).
-- C-1: the key is in the keychain (user `anthropic-api-key`) or, on Linux,
-  `anthropic-key.enc`. Mock and prod builds share it (user decision). `coach_set_key` needs
-  consent first (its check is already a request to Anthropic); an opt-out or key removal
-  during the check means the key isn't saved. On Linux the passphrase must open the
-  ClearStreet key file when there is one; unlocking or re-saving that file does the same for
-  the coach's. If only the coach's file exists, nothing asks for its passphrase after a
-  restart: the key must be pasted again.
+- C-1: the key is in the OS keychain (`keyring` on desktop; Android Keystore via
+  `android-native-keyring-store` + `keyring-core`, service `com.investpro.app`, entry
+  `anthropic-api-key`, backed by Keystore-encrypted SharedPreferences with backups and
+  device transfer disabled) or, on Linux without a Secret Service, `anthropic-key.enc`.
+  Mock and prod builds share it (user decision). `coach_set_key` needs consent first (its
+  check is already a request to Anthropic); an opt-out or key removal during the check
+  means the key isn't saved. On Linux the passphrase must open the ClearStreet key file
+  when there is one; unlocking or re-saving that file does the same for the coach's. If
+  only the coach's file exists, nothing asks for its passphrase after a restart: the key
+  must be pasted again.
 - **Reservation.** The worst case is written to `coach_usage` (`stop_reason` `reserved`)
   in the transaction that checks the cap, and replaced by the real cost afterwards. So
   requests running together can't pass the cap, and an app that stops mid-request still

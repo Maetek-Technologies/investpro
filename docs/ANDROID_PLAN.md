@@ -1,5 +1,7 @@
 # InvestPro for Android: plan
 
+Status: **complete; released in 0.3.0** (Pixel Android 17 live check A4-03 completed 2026-12-21).
+
 Same repo, same Rust core, same React app. The Android project is
 `src-tauri/gen/android/` (generated once by `tauri android init`, then edited by hand and
 committed). Task format and Definition of Done: as in `TASKS.md` and `CLAUDE.md`.
@@ -71,8 +73,8 @@ Order safety stays in Rust and is shared. Nothing in `SAFETY.md` is relaxed for 
   a request is in flight leaves the order **unknown** and it is reconciled at next start.
 
 #### A0-07 Chart keeps live trading on (D-A6, D-A9)
-- **Status**: built, unit-tested, and checked on the emulator (2026-12-20); a check on the
-  Pixel is still open. Tauri doesn't forward `onStart`/`onStop` or say which screen paused,
+- **Status**: done — built, unit-tested, checked on the emulator (2026-12-20), and verified
+  on the Pixel in A4-03 (2026-12-21). Tauri doesn't forward `onStart`/`onStop` or say which screen paused,
   so `AppActivity` reports them to `screens.rs`. **Every new activity must extend it.**
 - **Files**: `screens.rs`, `lib.rs`, `Screens.kt`, `AppActivity.kt`, `SAFETY.md` S-3
 - **Rule**: live trading goes off when a screen pauses, stops being the top screen, or its
@@ -88,15 +90,15 @@ Order safety stays in Rust and is shared. Nothing in `SAFETY.md` is relaxed for 
 - **Steps**: checked from Rust, after the native "Turn on live trading?" dialog and before
   the switch goes on. The prompt is a system window, so today it would count as leaving
   (A0-07) and cancel the turn-on: exempt it there, and only it.
-- **Status**: done (2026-12-20). `safety/user_check.rs` with `tauri-plugin-biometric` 2.5
-  (device credential allowed), exempted from A0-07's focus/pause rule while open; the
-  plugin's `BiometricActivity` is translucent, so our screen is paused, never stopped.
-  Tests `a0_08_*`. On the emulator: no screen lock → refused with the message; PIN 1234 →
-  on; Back, wrong PIN then Back, and Home during the prompt → still off; afterwards the
-  app switcher still turns it off. Failed, cancelled or unavailable = live trading stays off. A phone with
-  no screen lock can't turn it on. The check itself must not trip A0-07 (older
-  Android versions may show the PIN on a separate system screen, which stops ours). The plugin is a new
-  dependency: tell the user which one.
+- **Status**: done (2026-12-20; approved in D-A4). `safety/user_check.rs` with
+  `tauri-plugin-biometric` 2.5 (device credential allowed), exempted from A0-07's
+  focus/pause rule while open; the plugin's `BiometricActivity` is translucent, so our
+  screen is paused, never stopped. Tests `a0_08_*`. On the emulator: no screen lock →
+  refused with the message; PIN 1234 → on; Back, wrong PIN then Back, and Home during the
+  prompt → still off; afterwards the app switcher still turns it off. Failed, cancelled or
+  unavailable = live trading stays off. A phone with no screen lock can't turn it on. The
+  check itself must not trip A0-07 (older Android versions may show the PIN on a separate
+  system screen, which stops ours).
 - **Done when**: a test shows each non-success result leaves it off; checked on a device.
 
 #### A0-06 CI
@@ -149,7 +151,8 @@ Each task: usable at 360 px, existing tests pass, new layout tests, checked on a
 ### A3: Background alerts (§4)
 
 #### A3-01 Foreground service
-- **Files**: `gen/android/.../AlertService.kt`, manifest, `alerts.rs`, `pollers/`
+- **Files**: `gen/android/.../AlertService.kt`, `AlertWatch.kt`, manifest,
+  `src-tauri/src/alert_watch.rs`, `alerts.rs`, `pollers/`
 - **Done when**: with "Watch alerts in the background" on, an alert fires with the app off
   screen and the phone locked; live trading stays off; only the instruments with alerts are
   polled; Stop in the notification stops it.
@@ -160,8 +163,8 @@ Each task: usable at 360 px, existing tests pass, new layout tests, checked on a
   alerts are not being watched.
 
 #### A3-03 Watching after the app is closed (user decision 2026-12-20)
-- **Files**: `background_watch.rs`, `AlertService.kt` (own `:watch` process),
-  `BackgroundWatch.kt`, `AlertWatchPlugin.kt`
+- **Files**: `src-tauri/src/alert_watch.rs`, `background_watch.rs`, `AlertService.kt`
+  (own `:watch` process), `AlertWatch.kt`, `BackgroundWatch.kt`, `AlertWatchPlugin.kt`
 - **Done when**: with watching on, closing InvestPro (recent apps, or Back on the first
   screen) keeps price alerts watched and firing; Stop works with the app closed; opening the
   app takes over with no double checking. The closed-app watcher can't trade.
@@ -218,17 +221,19 @@ phone version of tray mode.
 |---|---|
 | A dismissed dialog counts as a confirm | Fixed in code, tested; checked on a device in A0-05. Re-check after every `tauri-plugin-dialog` update |
 | The dialog is destroyed (rotation, Android reclaims the app) and never answers | A0-05. No answer must send nothing and must not block the next order |
-| The chart screen can't open on older Android versions | A0-04 decides the lowest supported version |
+| The chart screen can't open on older Android versions | Decided (Q-A4): `minSdk = 24` (Android 7.0), `compileSdk`/`targetSdk = 37` |
 | TradingView pages misbehave in the phone's web view | A0-04 |
 | Accidental taps on small screens | 48 px targets; the native dialog stays on every order action |
 
 ## 6. Open questions
 
-| ID | Question | Default if not answered |
+| ID | Question | Decision |
 |---|---|---|
-| Q-A4 | Lowest Android version? | Decided by A0-04 |
+| Q-A4 | Lowest Android version? | **Decided:** `minSdk = 24` (Android 7.0); `compileSdk` / `targetSdk = 37` |
 
 ## 7. Status (2026-12-21, merged to `main` in #32; released in 0.3.0)
+
+*Note: the entries below are a chronological build log written as each task landed; later entries supersede earlier "open" or "left for later" notes.*
 
 - A0-01, A0-02: done in code; type-check, clippy and tests pass.
 - A0-03: the first APK packaged, but without `assets/tauri.conf.json`, which the notification
@@ -381,8 +386,6 @@ phone version of tray mode.
   (debug key) was still in the phone's Private space (see `docs/RELEASING.md`). The first
   draft still had Tauri's launcher icon; fixed in #33 and the draft rebuilt before publishing.
   The Android plan is complete.
-- Needed from the user: a phone with USB debugging, and `docs/clearstreet-openapi.yaml`
-  (for `pnpm mock`).
 - A2-09: done. Omni on the phone against the mock: consent, a message, the answer and its
   order card at 360 px. Back now closes the dock; with the keyboard up the composer sits
   on it. Fixed a lost tap: Send above the keyboard moved before its click landed (the

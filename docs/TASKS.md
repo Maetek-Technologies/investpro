@@ -15,6 +15,16 @@ Task format:
 Status is tracked by the user. When you finish, report: task ID, what changed, test
 results, anything you couldn't verify, and any doc you think is wrong.
 
+### Status summary (release 0.3.0)
+
+| Track | Status | Reference |
+|---|---|---|
+| Phases 0–8 | Done (P7-02 code signing deferred) | Below (`P0-01`…`P8-08`), releases 0.1.0–0.1.2 |
+| Novice redesign (N1–N6) | Done | Below (`N1-01`…`N6-04`), release 0.2.0 |
+| Maintenance & screener updates | Done | `CHANGELOG.md` (releases 0.2.1–0.2.3) |
+| Android (A0–A5) | Done | `docs/ANDROID_PLAN.md`, release 0.3.0 |
+| Pro coach (PC0–PC3) | Planned, not started (waits for go-ahead & PC-D2…PC-D8) | Below & `docs/PRO_COACH_SKILLS.md` |
+
 ---
 
 ## Phase 0: Scaffold + mock
@@ -567,9 +577,15 @@ account and balance.
   Gatekeeper / SmartScreen warnings. Only the Tauri updater signature is in place.
 - **P7-03** Onboarding: first-run tour of the safety model (live toggle, preview,
   confirm, kill switch).
+  **Done.** Four-step tour in `src/features/onboarding/` + Settings → Safety card
+  (`UI_SPEC.md` §6.4); persisted via `safetyTourSeen`.
 - **P7-04** Error UX review: every `AppError.kind` has a user-facing message reviewed
   against UI_SPEC §6.2.
+  **Done.** Messages in `src-tauri/src/error.rs` and UI fallback mapping in
+  `src/lib/errors.ts` (`UI_SPEC.md` §6.5).
 - **P7-05** Accessibility pass: keyboard-only run through every screen; contrast check.
+  **Done.** Contrast tests (`src/styles/contrast.test.ts`), global focus/reduced-motion
+  rules, and keyboard/focus fixes recorded in `docs/notes/p7-05-a11y-audit.md`.
 
 ---
 
@@ -834,13 +850,9 @@ rule 8; TESTING.md §7).
 - **Done when**: `guided::rules::check(ctx, drafts)` implements N-1…N-7 with the exact
   reason codes and messages; every N-1…N-7 test named in SAFETY §9.3 exists and passes
   (pure inputs, FakeClock); PDT constants in one place (OQ-8).
-- **Note (N2 safety review, L3/L5)**: for practice, the paper engine's `RuleContext`
-  (`paper/engine.rs`) has no market-hours read yet. N-1's "MARKET only while the session
-  is `regular`" needs a **fresh** market-hours read in `RuleContext` (market closed,
-  early close, holidays); the same read should let practice DAY expiry follow early
-  closes and holidays instead of a fixed 16:00 ET on weekdays. N-3 for practice (a BUY
-  batch must fit the paper cash, no margin) must run at preview; today only the ledger
-  refuses at the fill. Both are `TODO(N3-01/N3-02)` next to the `GuidedRules` hook.
+- **Note (N2 safety review, L3/L5 — resolved in N3-01/N3-02)**: practice `RuleContext`
+  (`paper/engine.rs`) now reads fresh market hours (handling closed market, early close,
+  holidays, and DAY expiry) and runs the N-3 paper-cash check for BUYs at preview.
 
 #### N3-02 Wire the rules into the gate and practice
 - **Depends on**: N3-01, N2-02
@@ -854,9 +866,9 @@ rule 8; TESTING.md §7).
   the cool-off; `preview_replace` and `submit_option_instruction` refuse in Guided; Pro mode
   is byte-for-byte unchanged (all existing S-tests pass untouched, plus
   `n1_pro_mode_unchanged_allows_stop_order`, `n4_pro_mode_instruction_unchanged`).
-  For practice: add the fresh market-hours read to `RuleContext` (N-1 market closed /
-  early close / holidays; DAY expiry) and the N-3 paper-cash check for BUYs at preview
-  (see the N3-01 note; `TODO(N3-01/N3-02)` in `paper/engine.rs`).
+  For practice: fresh market-hours read in `RuleContext` (N-1 market closed /
+  early close / holidays; DAY expiry) and N-3 paper-cash check for BUYs at preview
+  (resolved; see N3-01 note).
 
 #### N3-03 Guided order plan and pre-trade facts
 - **Depends on**: N3-01
@@ -924,8 +936,8 @@ rule 8; TESTING.md §7).
   `usage` incl. cache tokens and `usage.iterations`; the C-10 tests and C-1 storage tests
   pass.
 - **As built**: SAFETY §9.4 "As built (N4-02)" and §9.5, IPC "As built (N4-02)", DB_SCHEMA
-  `0006`. Also `coach/{gate,key}.rs`: N4-03 to N4-05 send only through `CoachGate::messages`
-  / `messages_stream`. TypeScript types and `ipc.ts` wrappers are in; no screens.
+  `0006`. Also `coach/{gate,key}.rs`: all coach routes send only through `CoachGate::messages`
+  / `messages_stream`. TypeScript types, `ipc.ts` wrappers, and UI screens (N4-04) are all built.
 
 #### N4-03 Tools, context, prompts and answer processing
 - **Depends on**: N4-01, N2-01
@@ -939,9 +951,8 @@ rule 8; TESTING.md §7).
   keyed as DB_SCHEMA says; C-3…C-8 tests pass.
 - **As built**: SAFETY §9.4 "As built (N4-03)" and §9.5, IPC coach tools table, DB_SCHEMA
   `0006`, TESTING §7.1. Also `coach/run.rs` (`run`, the entry point for every route, and the
-  `CoachSend` trait), `coach/{run,tools}_tests.rs`, `testing/fake_reads.rs`. The C-4 tests
-  come with the proposals (N5) and the C-6 tests with the pre-trade review (N5). No
-  commands or screens.
+  `CoachSend` trait), `coach/{run,tools}_tests.rs`, `testing/fake_reads.rs`. C-4 proposal
+  tests, C-6 pre-trade tests, commands, and screens are all built (N4-04–N5).
 
 #### N4-04 Coach UI: consent, settings, dock, renderer
 - **Depends on**: N4-02, N4-03
@@ -951,8 +962,9 @@ rule 8; TESTING.md §7).
 - **Done when**: consent screen and key entry with exact copy; Settings → Coach; the dock
   with `coach_ask` streaming, Stop, citations, thumbs, spend meter, disclaimer; Omni tab when
   entitled; `RichText` tests (TESTING §7.6) pass; no Markdown library added.
-- **As built, Rust half**: IPC "As built (N4-04, N4-05)", SAFETY §9.4 and §9.5, DB_SCHEMA
-  `0006`, TESTING §7.1. `coach/{chat,service}.rs`, `coach/routes/ask.rs`; no migration.
+- **As built**: Rust (`coach/{chat,service}.rs`, `coach/routes/ask.rs`) and UI
+  (`src/components/RichText.tsx`, `src/features/coach/*`, `src/features/settings/CoachCard.tsx`)
+  both built. See IPC "As built (N4-04, N4-05)", UI_SPEC §10.9–§10.10, §10.12.
 
 #### N4-05 Explain term and the company card
 - **Depends on**: N4-04, N1-05
@@ -963,9 +975,9 @@ rule 8; TESTING.md §7).
   plan" cards work on the mock with citations and figures, cached as specified, and fall
   back to non-AI content with the coach off. **Phase N4 done when** the coach answers
   grounded questions with citations and the registry test proves there's no write path.
-- **As built, Rust half**: the same sections, and `guided_instrument_fit` (added 2026-12-10)
-  in `commands/guided.rs`, IPC "As built (N4-05)". `PROMPT_VERSION` is now "2": the
-  `company_summary` prompt asks for the five sections of UI_SPEC §10.5.
+- **As built**: Rust (`coach/routes/{explain_term,company_summary}.rs`, `guided_instrument_fit`
+  in `commands/guided.rs`) and UI (`src/features/market/guided/*`, `TermCoachContext`) both
+  built. `PROMPT_VERSION` is now `"6"` (across N4–N6).
 
 ### Phase N5: Coach everywhere
 
@@ -976,15 +988,16 @@ rule 8; TESTING.md §7).
   (40), `src-tauri/tests/coach_eval.rs` (or a `#[cfg(test)]` module), `src/features/trade/CoachCheck.tsx`
 - **Done when**: step 5 shows Rust facts plus the coach note; all 40 scenarios pass in
   `cargo test` against the fake; a coach failure never blocks the trade flow.
-- **As built, Rust half**: IPC "As built (N5-01, N5-02, N5-06 tagging)", SAFETY §9.4 and §9.5,
-  TESTING §7.4 (with what the app can't produce). `PROMPT_VERSION` is "3".
+- **As built**: Rust and UI (`CoachCheck.tsx`) both built; 40-scenario golden set passing
+  against the fake. See IPC "As built (N5-01, N5-02, N5-06 tagging)", TESTING §7.4.
+  `PROMPT_VERSION` is `"6"`.
 
 #### N5-02 Daily brief
 - **Depends on**: N4-04
 - **Files**: `src-tauri/src/coach/routes/daily_brief.rs`, `src/features/today/BriefCard.tsx`
 - **Done when**: on demand (OQ-9), streamed, cached per New York day, citations to news and
   events; Today card per UI_SPEC §10.3.
-- **As built, Rust half**: IPC, as N5-01.
+- **As built**: Rust and UI (`BriefCard.tsx`) both built; see IPC and UI_SPEC §10.3.
 
 #### N5-03 Discover with natural-language search
 - **Depends on**: N4-03
@@ -1017,8 +1030,9 @@ rule 8; TESTING.md §7).
   per-screen suggested questions as UI_SPEC §10.9; trade-reason tagging stored on the
   journal entry. **Phase N5 done when** the golden set passes on the fake and a rebalance
   goes proposal → batch preview → one native confirm.
-- **As built, tagging only**: `coach/routes/reason_tag.rs`, `commands/coach.rs` `tag_reasons`,
-  migration `0007`; IPC, SAFETY §9.4, DB_SCHEMA.
+- **As built**: Rust and UI all built — `coach/routes/{plan_draft,reason_tag}.rs`,
+  `commands/coach.rs` `tag_reasons`, migration `0007`, `CoachDraft.tsx`, and
+  `Suggestions.tsx`.
 
 ### Phase N6: Learn and review
 
@@ -1030,10 +1044,10 @@ rule 8; TESTING.md §7).
 - **Done when**: the first 8 lessons are drafted (by the coach or the agent), pass the
   advice-language lint, and are **reviewed and approved by the user** before merge; Learn
   screens, quizzes, progress and lesson links work.
-- **As built, Rust**: 8 lesson drafts (not yet approved by the user), `0008_lessons.sql`,
-  `learn.rs` (own front-matter parser, grading), `commands/learn.rs` (`learn_lessons`,
-  `learn_lesson`, `learn_mark_done`), glossary `lessonId` links, coach `get_lesson`; IPC,
-  DB_SCHEMA, UI_SPEC §10.15 notes. The UI side is separate.
+- **As built**: Rust and UI (`src/features/learn/*`) both built; all 8 lessons reviewed and
+  approved by the user on 2026-12-11 (D-N7). `0008_lessons.sql`, `learn.rs`, `commands/learn.rs`
+  (`learn_lessons`, `learn_lesson`, `learn_mark_done`), glossary `lessonId` links, and coach
+  `get_lesson` are all wired (`UI_SPEC.md` §10.15).
 
 #### N6-02 Monthly review and thesis revisit
 - **Depends on**: N4-04, N3-04
@@ -1048,8 +1062,9 @@ rule 8; TESTING.md §7).
 - **Files**: `src-tauri/src/commands/learn.rs` (`learn_graduation`), `src/features/practice/*`
 - **Done when**: the checklist reflects real progress; a new user can go first run →
   practice → first real trade (mock) guided end to end.
-- **As built, Rust**: `learn_graduation` (`learn::graduation`, `db::graduation_facts`), with a
-  test per item; IPC as-built note. The end-to-end run is not part of the Rust side.
+- **As built**: Rust (`learn_graduation`, `learn::graduation`, `db::graduation_facts`) and
+  UI (`src/features/practice/*`) both built, with tests for each item and end-to-end smoke
+  coverage.
 
 #### N6-04 Manual eval and the pre-share review
 - **Depends on**: N5-01, N6-01
@@ -1061,6 +1076,23 @@ rule 8; TESTING.md §7).
   the advice-language lint runs in `pnpm test`; the user has run the live eval and
   completed the UI_SPEC §10.14 checklist before any build is shared; OQ-1 decided from the
   eval results.
+- **As built**: live eval harness, advice-language lint, and `docs/notes/pre-share-review.md`
+  are all built (OQ-1 decided 2026-12-10). Note: `src-tauri/resources/broad_funds.json` and
+  `src-tauri/resources/glossary.json` still carry `"status": "draft"` pending user review as
+  part of `docs/notes/pre-share-review.md` before sharing any build.
+
+---
+
+## Subsequent releases & Android (0.2.1–0.3.0, done)
+
+- **Releases 0.2.1–0.2.3 (done):** Repo move & Apache 2.0 license (0.2.1), logo/icon refresh
+  (0.2.2), and screener sort/collapsible filters/checkboxes/company logos (0.2.3). See
+  `CHANGELOG.md`.
+- **Android (A0–A5, done in 0.3.0):** Full phone shell, Pro mode, `:watch` background price
+  alerts, signed APK release, Pixel Android 17 live check (A4-03), and Guided mode on Android.
+  Tracked in `docs/ANDROID_PLAN.md`.
+
+---
 
 ## Pro coach (PC-phases)
 

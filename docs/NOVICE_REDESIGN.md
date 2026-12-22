@@ -1,12 +1,13 @@
 # InvestPro for novice investors: redesign plan
 
-Status: **approved 2026-12-10; built (N1–N6) and released in 0.2.0.** The decisions are in §9
-(and `PLAN.md` §12). The binding contracts now live in the build docs, which win over this
-file wherever they differ: `SAFETY.md` §9 (N-rules, coach rules), `IPC.md` § Novice
-redesign (planned commands and events), `DB_SCHEMA.md` (migrations 0003–0008),
-`UI_SPEC.md` §10 (Guided screens, copy, advice-language rules), `TESTING.md` §7 (fake LLM,
-mock coach, evals), `TASKS.md` § Novice redesign (N1-01…). **Built:** N1–N6 were merged on
-2026-12-10 and 2026-12-11 (PRs #16–#22) and released in 0.2.0.
+Status: **approved 2026-12-10; built (N1–N6) and released in 0.2.0 (desktop) and 0.3.0
+(Android, `ANDROID_PLAN.md` A5).** The decisions are in §9 (and `PLAN.md` §12). The
+binding contracts live in the build docs, which win over this file wherever they differ:
+`SAFETY.md` §9 (N-rules, coach rules), `IPC.md` § Novice redesign (commands and events,
+built), `DB_SCHEMA.md` (migrations 0003–0008), `UI_SPEC.md` §10 (Guided screens, copy,
+advice-language rules), `TESTING.md` §7 (fake LLM, mock coach, evals), `TASKS.md` § Novice
+redesign (N1-01…). **Built:** N1–N6 were merged on 2026-12-10 and 2026-12-11 (PRs #16–#22)
+and released in 0.2.0; Android Guided mode shipped in 0.3.0.
 
 This file stays as the rationale. App state at approval: Phases 0–8 are complete
 (release 0.1.2). Easy-to-borrow shorts and option exercise instructions exist (Phase 6),
@@ -169,9 +170,10 @@ buy thesis from the journal.
   draft, and the plan.
 - Suggested questions per screen ("Why did this drop today?", "Is this a lot of risk
   for me?", "Explain this chart's numbers").
-- Can produce **proposals** (each a card the user must accept): an order draft, an
-  alert rule ("tell me if Apple drops below $180" → existing alert rule types), a plan
-  change, a rebalancing set.
+- Can produce **proposals** (each a card the user must accept): an alert rule ("tell me
+  if Apple drops below $180" → existing alert rule types), a plan change, or a
+  rebalancing set. (As built, no single-order draft proposal was added; single trades go
+  through the Guided trade flow.)
 - **Rebalance assistant:** "Bring me back to my target mix". The AI proposes a batch
   of drafts (sell/buy) using the existing batch preview (≤ 50 orders, S-14). The user
   reviews them and confirms once in the native dialog listing every order.
@@ -192,12 +194,12 @@ guardrails, structured outputs and tool use. Omni can't be configured that way.
 API)** as the "Coach engine", called **from Rust** with `reqwest` (already a
 dependency; no SDK needed). Keep Omni as an optional second source (e.g. "Ask
 ClearStreet Omni") for users who have it entitled.
-- Models (as approved): **every coach route defaults to `claude-opus-5-5`**; the model
-  is configurable per route (Opus 5.5, Sonnet 5.5, Haiku 5.5). Whether cheap routes
-  (glossary, trade-reason tagging) should default to Sonnet or Haiku is an **open
-  question** for the user (§9.1), not decided here. Depth is set per route with
-  `output_config.effort`. Usage is metered in Rust from the API's `usage` and shown in
-  Settings with a monthly cap.
+- Models (as built per OQ-1 and `src-tauri/src/coach/route.rs`): the four cheap routes
+  (`explain_term`, `nl_screener`, `nl_alert`, `trade_reason_tag`) default to
+  `claude-haiku-5-5` with effort `low`; the remaining 8 routes default to
+  `claude-opus-5-5` (configurable per route in Settings → Coach among Opus 5.5,
+  Sonnet 5.5, and Haiku 5.5). Depth is set per route with `output_config.effort`. Usage
+  is metered in Rust from the API's `usage` and shown in Settings with a monthly cap.
 - **Decided (D-N1, yes):** this sends portfolio data to a second external service. It
   has its own consent screen, its own key in the OS keychain (never leaves Rust) and an
   entry in `PLAN.md` §3. Request details: `SAFETY.md` §9.4 (C-1, C-2), `IPC.md` § `commands/coach.rs`.
@@ -305,14 +307,13 @@ The exact contracts are in `IPC.md` § Novice redesign, `DB_SCHEMA.md` (0003–0
 
 **Dependencies:** none needed for the LLM call (`reqwest`, `serde`, `keyring` already
 there; SSE is parsed by hand from `Response::chunk()`, so no reqwest feature change).
-Coach output is rendered by a **restricted subset renderer we write ourselves**
-(`UI_SPEC.md` §10.12); no Markdown library is added. Whether to add one later is an open
-question (§9.1).
+Coach output is rendered by our own **restricted subset renderer** (`RichText`,
+`UI_SPEC.md` §10.12; built in N4-04, no Markdown library per OQ-2).
 
-**UI_SPEC:** new tokens (`--practice`, `--coach`), Guided navigation (Today, Discover,
-Holdings, Trade, Journal, Learn, Coach ✦; Pro items behind a mode switch), copy for every
-new screen, and a reading level target (plain English, about grade 8, terms defined
-on first use).
+**UI_SPEC:** new tokens (`--practice`, `--coach`), Guided side navigation (Today, Discover,
+Holdings, Trade, Journal, Learn | Practice [when in practice], Settings; `Coach ✦` is in
+the top bar; Pro items behind a mode switch), copy for every new screen, and a reading
+level target (plain English, about grade 8, terms defined on first use).
 
 ## 8. Data gaps: checked against the OpenAPI spec (N0, 2026-12-10)
 
@@ -325,7 +326,7 @@ names only; the spec itself stays out of the repo.
 | ETF holdings, expense ratio, fund category | `Instrument.instrument_type` is `SecurityType` = `COMMON_STOCK` \| `INDEX` \| `OPTION` \| `CASH`; the search's `AssetClass` `EQUITY` "includes … ETFs, and exchange-traded mutual funds". `InstrumentFundamentals` has `description`, `sector`, `industry`. | **No ETF type, no holdings, no expense ratio, no fund category** anywhere in the spec. An ETF can't be told from a stock. | Drop the "what's inside / what it costs" card. Fund pages show the fundamentals `description` and a static, user-reviewed **broad-fund list** (symbol, plain name, "what it is"; shipped content like lessons) used for the "what it is" column, the Discover "Core" ideas and the N-5 core exemption (SAFETY.md N-5). Anything not on the list is treated as a single company. |
 | Settled cash vs buying power (N-3) | `AccountBalances`: `settled_cash` ("settled and available for withdrawal or trading"), `trade_cash`, `withdrawable_cash`, `unsettled_credits`/`unsettled_debits`, `buying_power` (includes margin × `multiplier` and `open_order_adjustment`), `margin_type`, `multiplier`. `Account.subtype` = `CASH` \| `MARGIN` \| `OTHER`. | Nothing missing for N-3. | N-3 uses `settled_cash` minus the cost of open BUY orders and earlier buys in the batch; never `buying_power`. |
 | Cost basis / lots | `Position`: `avg_price`, `cost_basis`, `unrealized_pnl`, `unrealized_pnl_pct`, `available_quantity`. `GET …/executions` (`Execution`: `price`, `quantity`, `side`, `transaction_time`, `order_id`), filterable by `instrument_ids`, `from`/`to`, paginated. `GET …/non-trade-activities` for transfers and corporate actions. | No lot-level data. | "Gain since you bought" = `unrealized_pnl` / `unrealized_pnl_pct` (average cost). Wash-sale and "bought in the last 30 days" notes use executions from the last 61 days plus the journal's price snapshot; they are worded as "may" notes, never tax advice. |
-| `is_fractionable` and fractional orders | `Instrument.is_fractionable` ("supports fractional-quantity orders"); `NewOrderRequest.quantity` "for COMMON_STOCK: shares (may be fractional if supported)". V-4 already enforces it. | **No dollar/notional order field** and **no stated decimal precision** for fractional quantities. | Dollar amounts are converted to a share quantity in Rust (`Decimal`, rounded **down**). Whole shares unless `is_fractionable`; fractional precision is an open question (§9.1 OQ-5). |
+| `is_fractionable` and fractional orders | `Instrument.is_fractionable` ("supports fractional-quantity orders"); `NewOrderRequest.quantity` "for COMMON_STOCK: shares (may be fractional if supported)". V-4 already enforces it. | **No dollar/notional order field** and **no stated decimal precision** for fractional quantities. | Dollar amounts are converted to a share quantity in Rust (`Decimal`, rounded **down**). Whole shares unless `is_fractionable`, which rounds down to 4 decimals (decided in §9.1 OQ-5; built in N3-03). |
 | PDT / day-trade count (N-7) | `Account.subtype`, `AccountBalances.margin_type`, `equity`, `sod`; executions history. | **No pattern-day-trader flag, no day-trade count, no PDT equity field.** | N-7 counts day trades locally from executions (same instrument bought and sold in one New York trading day) over the last 5 trading days (market-hours calendar). ClearStreet's own checks still apply and their rejections are shown as-is. |
 
 Also noted: `Account.options_level` exists (not needed while Guided blocks options);
@@ -361,19 +362,19 @@ Pro only.
 | OQ-11 | Simulate T+1 settlement in Practice? | **Decided:** no; practice cash settles at once. |
 | OQ-12 | Prompt-cache lifetime: 5 minutes (default) or 1 hour (cache writes cost 2× instead of 1.25×)? | **Decided:** 5 minutes. |
 
-## 10. Roadmap (approved; also PLAN.md §9)
+## 10. Roadmap (complete: N0–N6 released in 0.2.0, Android in 0.3.0; also PLAN.md §9)
 
-Each phase is shippable on its own. Estimates are focused days, same as `PLAN.md` §9.
+Each phase shipped on its own. Estimates were focused days, same as `PLAN.md` §9.
 
-| Phase | Scope | Done when |
-|---|---|---|
-| **N0 Spec (1–2 d)** | Update PLAN/IPC/SAFETY/UI_SPEC/DB_SCHEMA with this design; check §8 gaps against the OpenAPI file; agree on D-N1…D-N7 | Docs merged; TASKS.md has N-tasks |
-| **N1 Foundations (3–4 d)** | Mode state (Guided/Pro) + N-8; profile + plan storage; glossary component + static glossary; Today screen with a rules-based (no-AI) health card; `daily_closes` recorder | A new user sets a plan and sees plan health without any AI |
-| **N2 Practice mode (3–4 d)** | `paper/` engine, ledger, fills at bid/ask, PRACTICE badge, N-9 boundary test | Full buy/sell cycle in practice with live quotes; zero calls to order endpoints (tested) |
-| **N3 Guided trade + rules (4–5 d)** | Dollar-based trade flow, protected limit, N-1…N-7 in Rust with tests, journal capture | Guided buy in practice and in real mode goes through the unchanged native gate; every N-test passes |
-| **N4 Coach engine (4–6 d)** | LLM client in Rust, consent, key storage, tool registry (read-only) + test, cache, spend cap, fake client, explain-term, company "plain English" card | Coach answers grounded questions with citations; tool-registry test proves there's no write path |
-| **N5 Coach everywhere (4–6 d)** | Pre-trade review + golden-set evals, daily brief, NL screener, NL alerts, rebalance assistant (batch drafts) | 40-scenario eval suite passes on the fake; rebalance proposal → batch preview → one native confirm |
-| **N6 Learn + review (3–4 d)** | Lessons, lesson links, monthly review, thesis revisit prompts, graduation checklist | A user can go from first run → practice → first real trade guided end to end |
+| Phase | Status | Scope | Done when |
+|---|---|---|---|
+| **N0 Spec (1–2 d)** | Done | Update PLAN/IPC/SAFETY/UI_SPEC/DB_SCHEMA with this design; check §8 gaps against the OpenAPI file; agree on D-N1…D-N7 | Docs merged; TASKS.md has N-tasks |
+| **N1 Foundations (3–4 d)** | Done | Mode state (Guided/Pro) + N-8; profile + plan storage; glossary component + static glossary; Today screen with a rules-based (no-AI) health card; `daily_closes` recorder | A new user sets a plan and sees plan health without any AI |
+| **N2 Practice mode (3–4 d)** | Done | `paper/` engine, ledger, fills at bid/ask, PRACTICE badge, N-9 boundary test | Full buy/sell cycle in practice with live quotes; zero calls to order endpoints (tested) |
+| **N3 Guided trade + rules (4–5 d)** | Done | Dollar-based trade flow, protected limit, N-1…N-7 in Rust with tests, journal capture | Guided buy in practice and in real mode goes through the unchanged native gate; every N-test passes |
+| **N4 Coach engine (4–6 d)** | Done | LLM client in Rust, consent, key storage, tool registry (read-only) + test, cache, spend cap, fake client, explain-term, company "plain English" card | Coach answers grounded questions with citations; tool-registry test proves there's no write path |
+| **N5 Coach everywhere (4–6 d)** | Done | Pre-trade review + golden-set evals, daily brief, NL screener, NL alerts, rebalance assistant (batch drafts) | 40-scenario eval suite passes on the fake; rebalance proposal → batch preview → one native confirm |
+| **N6 Learn + review (3–4 d)** | Done | Lessons, lesson links, monthly review, thesis revisit prompts, graduation checklist | A user can go from first run → practice → first real trade guided end to end |
 
 Phase 6 of the original plan (research, ETB shorts, option instructions) is **done**
 and is Pro-mode functionality. In Guided mode, research feeds the coach, and shorts and

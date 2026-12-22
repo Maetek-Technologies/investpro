@@ -1,5 +1,9 @@
 # Phase 3 live checklist (task P3-11)
 
+> Originated in Phase 3 (P3-11) and updated for current releases (`v0.3.0`, desktop and Android):
+> easy-to-borrow shorts on margin accounts are enabled (since P6-03) and key replacement uses
+> Settings → Account → **Replace API key…** (since P8-03).
+
 You run this by hand on **production** with the `prod` build and your own ClearStreet
 key. Nobody else runs it: no agent, no script, no CI (CLAUDE.md rule 8). Some steps in
 Parts B and C send real requests to ClearStreet. They are kept small: 1 share of a cheap,
@@ -13,7 +17,7 @@ a few API behaviours the spec doesn't document.
 There are four parts. Do them in order, and stop at the first failure:
 
 - **Part A: no funds needed, nothing is sent.** The live toggle, dialogs, preview,
-  validation, blocked shorts, the key paste. Safe on an unfunded account at any time.
+  validation, short-sale checks, the key replace. Safe on an unfunded account at any time.
 - **Part B: one real request, expected to be rejected.** Only while the account has
   **no money**. It checks how a buying-power rejection comes back.
 - **Part C: real orders (needs funds).** Place, replace and cancel 1-share orders, then
@@ -24,11 +28,10 @@ At the end, fill in "Undocumented API behaviour" and "What to send back".
 
 ## Before you start
 
-- Check out the branch to test and run `pnpm install`.
-- **What's built:** P3-01…P3-10 and the safety audit fixes are merged on `p3-phase3`.
-  Open orders have **Replace** and **Cancel** buttons, the top bar has **Cancel all (n)**,
-  and UNKNOWN rows have **Check now** (and, once not found, **Dismiss** / **Send
-  again…**).
+- Check out the release commit or branch to test (e.g. `main`) and run `pnpm install`.
+- **What's built:** open orders have **Replace** and **Cancel** buttons, the top bar has
+  **Cancel all (n)**, and UNKNOWN rows have **Check now** (and, once not found, **Dismiss**
+  / **Send again…**).
 - Port 1420 is used by another project on this machine, so every `tauri dev` command
   below moves the dev server to 1440. The prod build:
   ```bash
@@ -52,7 +55,7 @@ At the end, fill in "Undocumented API behaviour" and "What to send back".
   around $10–12). "Far price" below means about **30% under the last price**, rounded to
   cents (for example last $11.00 → limit `7.70`). If ClearStreet rejects a price as too far
   from the market, note the error and try 20% under, then 10% under. Always **buy**, never
-  sell: there's no position, so a sell would be a short, and Phase 3 blocks shorts anyway.
+  sell: there's no position, so a sell would open a short.
 - For Parts B and C, run during regular market hours (9:30–16:00 New York time) on a
   trading day, so DAY orders behave normally. Part A works at any time.
 
@@ -162,22 +165,27 @@ search, quote and `validate_order`.
    - [ ] Same: nothing sent.
 6. Turn live trading off. Leave the batch for now (Part B uses it, or click Remove).
 
-### A6. Shorts are blocked in Phase 3 (S-7, P3-03)
+### A6. Short-sale rules (S-7, P6-03)
 
-1. With no position in the stock: **Sell, 1, Limit**, any price.
-   - [ ] A red callout reads "Can't short {SYM}: short selling arrives in Phase 6."
-   - [ ] **Preview batch** is disabled. You can't get to a preview, so nothing can be sent.
-2. Optional: try a hard-to-borrow name, for example a heavily shorted meme stock.
-   - [ ] Still blocked, with the same Phase 6 message (the flag blocks every short before
-         the borrow checks).
+1. With no position in an **easy-to-borrow** stock on a **margin** account: **Sell, 1, Limit**,
+   any price (do not submit).
+   - [ ] Since P6-03, an ETB short on a margin account is **allowed** in Pro mode: an amber
+         callout reads "This opens a short of 1 share(s)." with the borrow rate when
+         available (and a Rule 201 warning if `short_sale_restricted` is `true` or `null`),
+         and **Add to batch** / **Preview batch** are enabled. On a **cash** account, a red
+         callout blocks it ("Can't short {SYM}: …") and **Preview batch** is disabled.
+2. Optional: try a hard-to-borrow, not-shortable, or short-prohibited name (or an option
+   contract you do not hold long).
+   - [ ] Blocked before preview with a red callout explaining why ("hard to borrow",
+         "not shortable", "prohibited", or option writing blocked); **Preview batch** is
+         disabled.
 
-### A7. A key paste turns live trading off (SAFETY.md §7)
+### A7. Replacing a key turns live trading off (SAFETY.md §7, P8-03)
 
 1. Turn live trading **on**.
-2. Open the Connect screen. There is no menu item for it yet, so open the dev tools
-   (right-click → Inspect Element, or ⌥⌘I), go to the Console, and run
-   `location.assign('/connect')`. The page reloads on the Connect screen. (Reloading the
-   page doesn't change live trading: the flag lives in Rust.)
+2. Go to **Settings → Account** and click **Replace API key…**.
+   - [ ] Live trading turns **off** immediately (no dialog) and the Connect screen opens
+         (with a **Keep the current key** button if you cancel).
 3. Paste the **same** key and click **Connect**.
    - [ ] You land on the Portfolio page with **LIVE TRADING OFF**. Any preview from before
          can't be submitted ("Preview expired. Preview again." or no preview at all).
@@ -406,9 +414,10 @@ limitation, accepted).
       never sends. Submitting opens a system confirmation dialog."
 - [ ] Option symbol (`TSLA  270115C00250000`): quantity hint "Whole contracts.", and the
       symbol keeps both spaces in a monospace font.
-- [ ] Short callouts (seeded instruments, account 19816, SELL more than held): the
-      callouts render, and every short shows the Phase 6 block. `GME`, `NOSH`, `PROH`
-      should all be blocked.
+- [ ] Short callouts (seeded instruments, margin account 19816, SELL more than held):
+      since P6-03, easy-to-borrow shorts on margin accounts are allowed and show the amber
+      short callout with the borrow rate (and Rule 201 note when applicable); `GME` (HTB),
+      `NOSH` (not shortable), and `PROH` (prohibited) are all blocked with red callouts.
 
 ### D4. Batch preview and expiry
 
@@ -464,8 +473,6 @@ curl -s -X POST http://localhost:4011/__mock/scenario -d '{"submit":"timeout"}' 
 - [ ] Set it back: `curl -s -X POST http://localhost:4011/__mock/scenario -d '{"submit":"ok"}'`
 
 ### D7. Phase 2 follow-ups
-
-These are on branch `p2-followups` (commit `26d49a6`). Check them once it's merged.
 
 - [ ] **Exchange names**: the instrument page header and the dashboard "Recent fills" meta
       line show NASDAQ / NYSE / AMEX / NYSE Arca / Cboe BZX, not raw MICs. An unknown MIC

@@ -156,7 +156,7 @@
     <main id="main">
       <section class="guide-hero">
         <div class="wrap">
-          <p class="eyebrow">User guide · InvestPro 0.2</p>
+          <p class="eyebrow">User guide · InvestPro 0.3</p>
           <h1>Everything you need to use InvestPro.</h1>
           <p class="lede">
             From connecting your account to placing your first guided trade. Written for people, not
@@ -188,22 +188,23 @@
             <h2>Welcome</h2>
             <p>
               <strong
-                >Your investments, on your desktop. Clear, calm, and built to protect your
+                >Your investments, on your desktop or phone. Clear, calm, and built to protect your
                 money.</strong
               >
             </p>
             <p>
-              InvestPro is a free, open-source desktop app for trading with your ClearStreet account
-              — and it's the rare trading app that cares as much about how it feels to use as what
-              it can do.
+              InvestPro is a free, open-source desktop and Android app for trading with your
+              ClearStreet account — and it's the rare trading app that cares as much about how it
+              feels to use as what it can do.
             </p>
             <p>
               <strong>Easy on the eyes, easy on the mind.</strong> A clean, dark interface designed
               to be calm instead of loud. Numbers line up so you can read them at a glance, and
               colors always mean the same thing: green for gains, red for losses, a gentle violet
               whenever you're playing with practice money, teal for the AI coach, and amber whenever
-              something is live. Everything works with just your keyboard, and the app runs fast and
-              native on your computer — no web browser in sight.
+              something is live. Everything works with just your keyboard on desktop and with clean
+              touch layouts on a phone, running fast and native on your computer or Android device —
+              no web browser in sight.
             </p>
             <p>
               <strong>Two ways to trade.</strong> <em>Pro mode</em> is the full toolkit for
@@ -221,12 +222,12 @@
               open the app. Every trade needs your explicit confirmation in a pop-up the app can't
               fake or skip, and a record is saved before anything is sent. If your internet blips
               mid-trade, InvestPro follows up until it knows exactly what happened — no mystery
-              orders, no duplicates. And your account key is locked away in your computer's own
-              secure storage, never shared, never shown, never logged.
+              orders, no duplicates. And your account key is locked away in your device's own secure
+              storage, never shared, never shown, never logged.
             </p>
             <p>
-              <strong>Works on Mac, Windows, and Linux.</strong> Free, open source, no account
-              required, no subscription, no middleman.
+              <strong>Works on Mac, Windows, Linux, and Android.</strong> Free, open source, no
+              account required, no subscription, no middleman.
             </p>
             <div class="callout callout-live" role="note">
               <strong>InvestPro places real orders with real money.</strong> It is a tool, not
@@ -239,9 +240,12 @@
 
             <h3>Install and launch</h3>
             <p>
-              InvestPro runs on macOS, Windows and Linux.
+              InvestPro runs on macOS, Windows, Linux and Android (7.0+, arm64). On Android,
+              download the signed APK from the Releases page and open it; because it isn't from
+              Google Play, Android will ask you to allow installs from your browser or Files app the
+              first time.
               <a href="index.html#download">Download instructions</a> are on the home page. When you
-              first open it, you'll see the <strong>Connect</strong> screen.
+              first open InvestPro, you'll see the <strong>Connect</strong> screen.
             </p>
 
             <h3>Connect your ClearStreet account</h3>
@@ -254,9 +258,10 @@
               <li>Press <strong>Connect</strong>.</li>
             </ol>
             <p>
-              Your key is stored in your computer's own secure storage (the macOS Keychain, Windows
-              Credential Manager, or the Linux Secret Service). It is never shown again, never
-              written to a file, and never sent anywhere except ClearStreet.
+              Your key is stored in your device's own secure storage (the macOS Keychain, Windows
+              Credential Manager, the Linux Secret Service, or the Android Keystore — with cloud
+              backup and device transfer turned off on Android). It is never shown again, never
+              written to a plain file, and never sent anywhere except ClearStreet.
             </p>
             <p>
               <strong>On Linux without a keychain:</strong> InvestPro saves your key in an encrypted
@@ -276,15 +281,20 @@
               </li>
               <li>
                 <strong>Existing installs</strong> start in <strong>Pro mode</strong>. You can
-                switch modes any time from the chip in the top bar.
+                switch modes any time from the chip in the top bar (or inside the top bar's
+                <strong>Account and status</strong> sheet on a phone).
               </li>
             </ul>
 
-            <h3>The main window</h3>
+            <h3>Moving around</h3>
+            <p><strong>On desktop:</strong></p>
             <ul class="list">
               <li>
-                <strong>Top bar</strong> — account picker, search (⌘K / Ctrl+K), market status
-                ("Market open · closes 16:00 ET"), the <strong>LIVE TRADING</strong> switch, the red
+                <strong>Top bar</strong> — account picker (when you have more than one account),
+                search (⌘K / Ctrl+K), market status ("Market open · closes 16:00 ET"), the
+                <strong>Guided</strong> / <strong>Pro</strong> mode chip, the
+                <strong>PRACTICE</strong> or <strong>REAL MONEY</strong> chip (in Guided mode), the
+                <strong>LIVE TRADING</strong> switch (hidden while using practice money), the red
                 <strong>Cancel all</strong> button, and the ✦ button (Omni AI in Pro mode, the Coach
                 in Guided mode).
               </li>
@@ -293,6 +303,32 @@
                 <strong>Status bar</strong> — connection health, how fresh each kind of data is
                 ("Quotes 2s ago"), and when your key expires. If data gets old, it turns amber and
                 says "stale".
+              </li>
+            </ul>
+            <p><strong>On a phone (Android):</strong></p>
+            <ul class="list">
+              <li>
+                <strong>Top bar</strong> — the <strong>Account and status</strong> button (with a
+                connection dot; opens a sheet with your account picker, mode and money chips, market
+                status and data freshness), the <strong>Search</strong> button (opens a full-screen
+                search sheet), <strong>PRACTICE</strong> or the
+                <strong>LIVE TRADING</strong> switch, and <strong>Cancel all</strong> (always
+                visible).
+              </li>
+              <li>
+                <strong>Bottom bar and More sheet</strong> — the first four screens sit in the
+                bottom bar; <strong>More</strong> opens a sheet with the rest of your screens,
+                <strong>Omni AI</strong> / <strong>Coach</strong>, and any available update notice.
+              </li>
+              <li>
+                <strong>Cards and touch</strong> — tables stack into cards so you don't have to
+                scroll sideways (only the option chain scrolls sideways, with strikes fixed),
+                controls are 48 px touch targets, and price and quantity fields open the decimal
+                keypad.
+              </li>
+              <li>
+                <strong>Back button</strong> — closes any open sheet, modal or dock first, then goes
+                back a page, then leaves the app.
               </li>
             </ul>
           </section>
@@ -309,10 +345,15 @@
                 <h3>Live trading starts off — every time</h3>
                 <p>
                   While the top-bar switch reads LIVE TRADING OFF, nothing can be submitted: no new
-                  orders, no replaces, no option instructions. Turning it on needs a click on the
-                  switch and <em>Turn on</em> in a system dialog. Turning it off is one click. It
-                  also turns itself off when your key expires, is removed or locked, when you switch
-                  accounts or paste a new key, and when you close the window to the tray.
+                  orders, no replaces, no option instructions. Turning it on needs a click or tap on
+                  the switch and <em>Turn on</em> in a system dialog — plus your
+                  <strong>fingerprint or screen-lock PIN on Android</strong> (a phone without a
+                  screen lock cannot turn live trading on). Turning it off is one click or tap, no
+                  confirmation. It also turns itself off when your key expires, is removed or
+                  locked, when you switch accounts or modes, when you paste a new key, when you
+                  close the window to the tray on desktop, or when you leave the app on Android
+                  (Home, app switcher, notification shade, split screen, or screen lock — opening
+                  the chart keeps live trading on).
                 </p>
               </li>
               <li>
@@ -329,10 +370,10 @@
                 <p>
                   Submit, replace, cancel, cancel all and option instructions each open a dialog
                   that lists exactly what will be sent. Nothing goes to ClearStreet until you press
-                  the confirm button. No keyboard shortcut can submit an order, turn on live
-                  trading, or cancel all. Order changes are never retried automatically — if
-                  ClearStreet's answer doesn't arrive, the order shows as UNKNOWN and you decide
-                  what to do next.
+                  the confirm button (pressing Escape, Back, or tapping outside sends nothing). No
+                  keyboard shortcut can submit an order, turn on live trading, or cancel all. Order
+                  changes are never retried automatically — if ClearStreet's answer doesn't arrive,
+                  the order shows as UNKNOWN and you decide what to do next.
                 </p>
               </li>
               <li>
@@ -349,7 +390,8 @@
           <section id="mode">
             <h2>3. Choosing your mode</h2>
             <p>
-              The chip in the top bar ("Guided" or "Pro") opens
+              The chip in the top bar ("Guided" or "Pro" — inside the
+              <strong>Account and status</strong> sheet on a phone) opens
               <strong>Settings → Mode</strong>.
             </p>
             <ul class="list">
@@ -372,9 +414,12 @@
           <section id="guided">
             <h2>4. Guided mode</h2>
             <p>
-              Guided mode's side nav:
+              Guided mode's screens:
               <strong>Today, Discover, Holdings, Trade, Journal, Learn</strong>, then
-              <strong>Practice</strong> (only with practice money) and <strong>Settings</strong>.
+              <strong>Practice</strong> (only with practice money) and <strong>Settings</strong>. On
+              desktop these are in the side nav; on a phone
+              <strong>Today, Discover, Holdings, Trade</strong> sit in the bottom bar and the rest
+              (plus <strong>Coach</strong>) are under <strong>More</strong>.
             </p>
             <p>
               While you're using practice money, a violet <strong>PRACTICE</strong> badge appears
@@ -532,7 +577,8 @@
 
             <h3>Setting it up</h3>
             <p>
-              Open the coach (✦ in the top bar, or ⌘J / Ctrl+J) and press
+              Open the coach (✦ in the top bar, or ⌘J / Ctrl+J on desktop;
+              <strong>More → Coach</strong> on a phone, where it opens full screen) and press
               <em>Set up the coach</em>. The consent screen lists <em>exactly</em> what is sent to
               Anthropic (your plan, holdings, journal, prices, your questions) and what never is
               (your API keys, your account number or name). Then paste your Anthropic key — it must
@@ -583,11 +629,13 @@
           <section id="pro">
             <h2>6. Pro mode</h2>
             <p>
-              Pro mode's side nav:
+              Pro mode's screens:
               <strong
                 >Portfolio, Orders, Markets, Watchlists, Screeners, Options, Research,
                 Alerts</strong
-              >, then <strong>Settings</strong>.
+              >, then <strong>Settings</strong>. On desktop these are in the side nav; on a phone
+              <strong>Portfolio, Orders, Markets, Watchlists</strong> sit in the bottom bar and the
+              rest (plus <strong>Omni AI</strong>) are under <strong>More</strong>.
             </p>
 
             <h3>6.1 Portfolio</h3>
@@ -604,7 +652,7 @@
               QQQ, DIA, IWM), the US economic calendar for the next 7 days, and top headlines.
             </p>
 
-            <h3>6.3 Placing orders</h3>
+            <h3 id="placing-orders">6.3 Placing orders</h3>
             <p>
               The <strong>Orders</strong> screen has the order ticket on the left and the batch
               preview and order lists on the right.
@@ -663,8 +711,15 @@
                 straight from a row.
               </li>
               <li>
-                <strong>Screeners</strong> — build filters (field, operator, value), run them, sort
-                results, save screeners, and send results to a watchlist.
+                <strong>Screeners</strong> — build filters (field, operator, value) in a collapsible
+                filters card (or a bottom sheet on a phone; it collapses automatically after a run
+                finds results, showing a summary of the filters and sort), pick
+                <strong>Sort by</strong> and <strong>Order</strong> (saved with the screener; new
+                screeners default to largest market value first), see company logos beside results
+                (fetched directly by InvestPro so the app window never contacts other sites), save
+                screeners, and check rows (or <strong>Select all loaded results</strong>) before
+                pressing <strong>Send to watchlist…</strong> (with nothing checked, every loaded
+                result is sent).
               </li>
             </ul>
 
@@ -683,7 +738,8 @@
                 <strong>Option instructions</strong> — for held long contracts, an
                 <em>Instruction…</em> button opens a dialog: Exercise / Do not exercise / Contrary
                 exercise, and a quantity. It goes through the same native confirmation, and results
-                are kept in the Instructions list on the Orders page.
+                are kept in the Instructions list on both the <strong>Options</strong> and
+                <strong>Orders</strong> pages.
               </li>
             </ul>
 
@@ -697,14 +753,31 @@
             <h3>6.7 Alerts</h3>
             <p>
               Create rules like "price above 215.00", "moves 5% from previous close", or "position
-              P&amp;L below −$500". Fired alerts raise a desktop notification and highlight the row.
-              Note: alerts are only checked while InvestPro is running — turn on
-              <strong>tray mode</strong> in Settings to keep them running in the background.
+              P&amp;L below −$500". Fired alerts raise a notification and highlight the row.
             </p>
+            <ul class="list">
+              <li>
+                <strong>On desktop</strong>, alerts are only checked while InvestPro is running —
+                turn on <strong>tray mode</strong> in Settings to keep them running in the
+                background.
+              </li>
+              <li>
+                <strong>On Android</strong>, turn on
+                <strong>Watch price alerts in the background</strong> in Settings → Notifications
+                (or from the Alerts screen) to run a background foreground service with a
+                notification you can stop at any time. Price alerts keep checking every 15 seconds
+                while the market is open (60 seconds when closed), even when the app is off screen
+                or closed. P&amp;L alerts and option-expiry reminders are checked while the app is
+                open. Notification permission is asked only when you turn watching on or save your
+                first alert, and the Alerts screen says plainly whenever alerts are not being
+                watched.
+              </li>
+            </ul>
 
             <h3>6.8 Omni AI</h3>
             <p>
-              The ✦ button opens <strong>Omni</strong>, ClearStreet's own AI chat. It can suggest
+              The ✦ button on desktop (or <strong>More → Omni AI</strong> on a phone, where it opens
+              full screen) opens <strong>Omni</strong>, ClearStreet's own AI chat. It can suggest
               orders, changes and cancels, open charts and screeners — but it only
               <em>fills in the forms</em>. "Omni only fills in the form. Nothing is sent without
               your preview and system confirmation." Omni needs a one-time consent screen before it
@@ -713,23 +786,41 @@
 
             <h3>6.9 Chart window</h3>
             <p>
-              <strong>Open chart</strong> on an instrument opens a separate window with the
-              TradingView Advanced Chart. It's for display only — order prices always come from
-              ClearStreet, and chart data may differ from ClearStreet prices.
+              <strong>Open chart</strong> on an instrument opens a separate window on desktop — or a
+              dedicated chart screen (<code>ChartActivity</code>) on Android — with the TradingView
+              Advanced Chart. It's for display only — order prices always come from ClearStreet, and
+              chart data may differ from ClearStreet prices. On Android, opening the chart and
+              pressing Back keeps live trading on.
             </p>
           </section>
 
           <section id="settings">
             <h2>7. Settings</h2>
+            <p>Cards in order:</p>
+            <ul class="list">
+              <li>
+                <strong>Guided mode:</strong> <strong>Mode</strong>, <strong>Safety</strong>,
+                <strong>Account</strong>, <strong>Trading</strong>, <strong>Polling</strong>,
+                <strong>Notifications</strong>, <strong>Omni</strong>, <strong>Coach</strong>,
+                <strong>Updates</strong>, <strong>About</strong>.
+              </li>
+              <li>
+                <strong>Pro mode:</strong> <strong>Safety</strong>, <strong>Account</strong>,
+                <strong>Trading</strong>, <strong>Polling</strong>, <strong>Notifications</strong>,
+                <strong>Omni</strong>, <strong>Updates</strong>, <strong>About</strong>,
+                <strong>Mode</strong>.
+              </li>
+            </ul>
             <p>
-              Cards in order: <strong>Safety</strong> (reopen the safety tour),
-              <strong>Mode</strong> (Guided/Pro, practice/real), <strong>Account</strong> (connected
+              What each card covers: <strong>Mode</strong> (Guided/Pro, practice/real),
+              <strong>Safety</strong> (reopen the safety tour), <strong>Account</strong> (connected
               account, replace or delete your key), <strong>Trading</strong> (row density, default
               order type and time in force), <strong>Polling</strong> (read-only update intervals),
-              <strong>Notifications</strong> (alert notifications, option-expiry reminders, tray
-              mode), <strong>Coach</strong> (Guided only: status, spend, monthly limit, models,
-              key), <strong>Omni</strong>, <strong>Updates</strong>, and
-              <strong>About</strong> (version, build, logs folder).
+              <strong>Notifications</strong> (alert notifications, option-expiry reminders, and tray
+              mode on desktop or <strong>Watch price alerts in the background</strong> on Android),
+              <strong>Omni</strong>, <strong>Coach</strong> (Guided only: status, spend, monthly
+              limit, models, key), <strong>Updates</strong>, and <strong>About</strong> (version,
+              build, and <strong>Open logs folder</strong> on desktop).
             </p>
             <ul class="list">
               <li>
@@ -737,19 +828,24 @@
                 Disconnect deletes the saved key after you confirm.
               </li>
               <li>
-                <strong>Updates</strong>: release builds check quietly once at launch. Installing
-                always asks in a system dialog, turns live trading off, and waits until no order is
-                being sent.
+                <strong>Updates</strong>: release builds check quietly once at launch. On desktop,
+                installing always asks in a system dialog, turns live trading off, and waits until
+                no order is being sent. On Android, an available update shows under
+                <strong>More</strong> and in <strong>Settings → Updates</strong> with
+                <strong>Open release page</strong> — download and open the new APK to install it
+                over the existing app (same signing key, keeping your settings, alerts and saved
+                key).
               </li>
               <li>
-                <strong>Logs</strong> (About → Open logs folder) cover the last 7 days and never
-                include your API key.
+                <strong>Logs</strong> (desktop only: <strong>About → Open logs folder</strong>)
+                cover the last 7 days and never include your API key.
               </li>
             </ul>
           </section>
 
           <section id="shortcuts">
             <h2>8. Keyboard shortcuts</h2>
+            <p>Keyboard shortcuts apply on desktop.</p>
             <table>
               <thead>
                 <tr>
@@ -763,7 +859,7 @@
                   <td>Focus search</td>
                 </tr>
                 <tr>
-                  <td>⌘1…⌘8 / Ctrl+1…8</td>
+                  <td>⌘1…⌘8 / Ctrl+1…8 (Pro) · ⌘1…⌘7 / Ctrl+1…7 (Guided)</td>
                   <td>Side nav items, in order</td>
                 </tr>
                 <tr>
@@ -788,6 +884,11 @@
               There is deliberately <strong>no shortcut</strong> that submits an order, turns on
               live trading, or cancels all.
             </p>
+            <p>
+              <strong>On Android</strong>, the system <strong>Back</strong> button closes an open
+              sheet, modal or dock (Omni / Coach) first, then goes back to the previous page, then
+              leaves the app.
+            </p>
           </section>
 
           <section id="troubleshooting">
@@ -808,13 +909,13 @@
               </li>
               <li>
                 <strong>An order shows UNKNOWN.</strong> See
-                <a href="#pro">Placing orders</a> above. InvestPro never resubmits on its own; check
-                the order list before acting on it again.
+                <a href="#placing-orders">Placing orders</a> above. InvestPro never resubmits on its
+                own; check the order list before acting on it again.
               </li>
               <li>
                 <strong>Errors show a request ID.</strong> If you report a problem, include the
-                request ID shown under the error — it's in the log files (Settings → About → Open
-                logs folder).
+                request ID shown under the error — on desktop it's also in the log files (Settings →
+                About → Open logs folder).
               </li>
               <li>
                 <strong>Something looks like a bug?</strong> "Something went wrong inside InvestPro.
@@ -829,8 +930,8 @@
           <section id="glossary">
             <h2>10. Glossary</h2>
             <p>
-              Terms with a dotted underline in Guided mode are glossary chips — hover or focus them
-              for a plain-language definition, and "Read more" where a lesson covers the idea.
+              Terms with a dotted underline in Guided mode are glossary chips — hover, focus or tap
+              them for a plain-language definition, and "Read more" where a lesson covers the idea.
             </p>
             <ul class="list">
               <li>

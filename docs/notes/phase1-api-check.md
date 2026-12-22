@@ -1,5 +1,7 @@
 # Phase 1 real API check (task P1-06)
 
+> **Historical record (Phase 1, 2026-12-05):** run completed on 2026-12-05 (see Findings at the bottom); original instructions are preserved below.
+
 You run this by hand with your own ClearStreet key. It is **read-only**: Phase 1 has no
 code that can submit, cancel or change orders. Never run it in CI.
 

@@ -3,17 +3,17 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>InvestPro: a careful desktop trading app for ClearStreet</title>
+    <title>InvestPro: a careful trading app for ClearStreet</title>
     <meta
       name="description"
-      content="InvestPro is a free, open-source desktop app for trading with a ClearStreet account. Pro mode for full order entry, Guided mode with a plan, practice money, an optional AI coach and lessons."
+      content="InvestPro is a free, open-source desktop and Android app for trading with a ClearStreet account. Pro mode for full order entry, Guided mode with a plan, practice money, an optional AI coach and lessons."
     />
     <meta name="color-scheme" content="dark" />
     <meta name="theme-color" content="#0b0e13" />
     <meta property="og:title" content="InvestPro" />
     <meta
       property="og:description"
-      content="A careful desktop trading app for ClearStreet accounts. Free and open source."
+      content="A careful desktop and Android trading app for ClearStreet accounts. Free and open source."
     />
     <meta property="og:type" content="website" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
@@ -47,11 +47,11 @@
       <section class="hero" id="top">
         <div class="wrap">
           <p class="eyebrow">Free and open source · Apache 2.0</p>
-          <h1>A careful desktop trading app for your ClearStreet account.</h1>
+          <h1>A careful trading app for your ClearStreet account.</h1>
           <p class="lede">
-            InvestPro has two modes. <strong>Pro</strong> is a full order-entry terminal.
-            <strong>Guided</strong> is for newer investors: you make a plan, practice with pretend
-            money, and can ask an optional AI coach what things mean.
+            InvestPro runs on desktop and Android and has two modes. <strong>Pro</strong> is a full
+            order-entry terminal. <strong>Guided</strong> is for newer investors: you make a plan,
+            practice with pretend money, and can ask an optional AI coach what things mean.
           </p>
           <div class="cta">
             <a
@@ -68,9 +68,16 @@
             >
               Download for Windows
             </a>
+            <a
+              class="btn"
+              id="dl-android"
+              href="https://github.com/Maetek-Technologies/investpro/releases/latest"
+            >
+              Download for Android
+            </a>
           </div>
           <p class="fine" id="dl-note">
-            Mac with Apple silicon (M1 or later) · Windows 10 or 11, 64-bit ·
+            Mac with Apple silicon (M1 or later) · Windows 10 or 11, 64-bit · Android 7.0+ (arm64) ·
             <a href="https://github.com/Maetek-Technologies/investpro/releases">All releases</a>
           </p>
 
@@ -101,7 +108,7 @@
               <h3>A plan, practice money and a coach</h3>
               <p>
                 Answer a few questions to get a plan you can edit. Practice with pretend money at
-                real prices, trade in five plain steps with sensible limits, and keep a journal of
+                real prices, trade in six plain steps with sensible limits, and keep a journal of
                 why you bought.
               </p>
             </article>
@@ -142,20 +149,21 @@
               <h3>Watchlists, screeners, alerts</h3>
               <p>
                 Watchlists with live quotes, screeners over ClearStreet's data, and price and
-                profit-and-loss alerts with desktop notifications.
+                profit-and-loss alerts with desktop notifications and background price-alert
+                watching on Android.
               </p>
             </article>
             <article class="feature">
               <h3>Charts</h3>
               <p>
-                TradingView charts in their own window, for looking only. Order prices always come
-                from ClearStreet, never from the chart.
+                TradingView charts in their own window (or a separate chart screen on Android), for
+                looking only. Order prices always come from ClearStreet, never from the chart.
               </p>
             </article>
             <article class="feature">
               <h3>Practice money</h3>
               <p>
-                A paper-trading account that lives on your computer and fills at real ClearStreet
+                A paper-trading account that lives on your device and fills at real ClearStreet
                 prices, so you can learn without risking anything.
               </p>
             </article>
@@ -196,8 +204,10 @@
             <li>
               <h3>Live trading is off at every launch</h3>
               <p>
-                Turning it on needs a confirm in a system dialog. It switches itself off when your
-                key changes or expires, you switch accounts, or the connection drops.
+                Turning it on needs a confirm in a system dialog (plus your fingerprint or
+                screen-lock PIN on Android). It switches itself off when your key changes, expires
+                or is revoked, when you switch accounts or modes, when you hide the window to the
+                tray, or when you leave the app on Android.
               </p>
             </li>
             <li>
@@ -245,15 +255,16 @@
             <article class="feature">
               <h3>Kept in your keychain</h3>
               <p>
-                Your ClearStreet and Anthropic keys are stored in the macOS Keychain or Windows
-                Credential Manager. They are never written to files or logs.
+                Your ClearStreet and Anthropic keys are stored in the macOS Keychain, Windows
+                Credential Manager, Linux Secret Service (or an encrypted file) or the Android
+                Keystore. They are never written to plain files or logs.
               </p>
             </article>
             <article class="feature">
               <h3>No middleman</h3>
               <p>
-                The app talks directly to ClearStreet from your computer. There is no InvestPro
-                server and no account to create.
+                The app talks directly to ClearStreet from your device. There is no InvestPro server
+                and no account to create.
               </p>
             </article>
             <article class="feature">
@@ -275,7 +286,10 @@
               <h3>You'll need</h3>
               <ul class="list">
                 <li>A ClearStreet brokerage account and an API key from ClearStreet.</li>
-                <li>A Mac with Apple silicon, or a 64-bit Windows 10 or 11 PC.</li>
+                <li>
+                  A Mac with Apple silicon, a 64-bit Windows 10 or 11 PC, or an Android 7.0+ (arm64)
+                  phone. (Linux can be built from source.)
+                </li>
                 <li>
                   Optional, for the coach: your own
                   <a href="https://console.anthropic.com/">Anthropic API key</a>.
@@ -285,8 +299,8 @@
             <article class="card">
               <h3>Installing</h3>
               <p>
-                The app isn't signed by Apple or Microsoft yet, so your computer will warn you the
-                first time.
+                Desktop builds aren't signed by Apple or Microsoft yet, and the Android APK isn't on
+                Google Play, so your device will warn you the first time.
               </p>
               <ul class="list">
                 <li>
@@ -298,10 +312,18 @@
                   <strong>Windows:</strong> run the <code>-setup.exe</code>. If SmartScreen appears,
                   click <em>More info</em>, then <em>Run anyway</em>.
                 </li>
+                <li>
+                  <strong>Android:</strong> download and open the <code>.apk</code>. Android will
+                  ask to allow installs from your browser or Files app: tap <em>Settings</em> →
+                  allow from this source → back → <em>Install</em>. If Play Protect warns that it
+                  doesn't recognise the app, tap <em>More details</em> → <em>Install anyway</em>.
+                </li>
               </ul>
               <p class="fine">
-                After that, InvestPro checks for signed updates by itself and always asks before
-                installing one.
+                On desktop, InvestPro checks for signed in-app updates by itself and always asks
+                before installing one. On Android, it tells you when a newer release is out and
+                opens the Releases page so you can download and install the new APK over the old one
+                (same signing key, keeping your data).
               </p>
             </article>
           </div>
@@ -364,8 +386,10 @@
             };
             var mac = find(/_aarch64\.dmg$/);
             var win = find(/_x64-setup\.exe$/);
+            var android = find(/_android-arm64\.apk$/);
             if (mac) document.getElementById("dl-mac").href = mac;
             if (win) document.getElementById("dl-win").href = win;
+            if (android) document.getElementById("dl-android").href = android;
             var v = (rel.tag_name || "").replace(/^v/, "");
             if (v) {
               var note = document.getElementById("dl-note");

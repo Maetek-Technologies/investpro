@@ -23,6 +23,7 @@ InvestPro for Android.
   alerts are not being watched.
 - On Android, Settings → Updates says when a newer release exists and opens its page.
   Updates are installed by hand from the APK (same signing key, data kept).
+- On Android, an InvestPro adaptive launcher icon and monochrome notification icon.
 
 ### Fixed
 
@@ -99,8 +100,8 @@ practice money.
   attention. A glossary with dotted-underline terms across Guided screens.
 - **Practice** (N2): a local paper-trading account filled from real ClearStreet prices,
   with its own orders, holdings and reset. Switching to real money asks in a native dialog.
-- **Guided trade, trading rules and journal** (N3): a five-step trade (what, why, how
-  much, checks, confirm). Rules enforced in Rust: a 10% position limit that needs your
+- **Guided trade, trading rules and journal** (N3): a six-step trade (what, why, how
+  much, how, coach check, review and confirm). Rules enforced in Rust: a 10% position limit that needs your
   acknowledgment, a 35% ceiling, a 30-second cool-off above 20%, and checks for chasing a
   spike, selling after a drop, wash sales and day trades. The **Journal** keeps each
   trade's reason, the checks shown and what happened next.
